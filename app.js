@@ -42,7 +42,7 @@
   };
 
   /* ---------- o que vem do banco ---------- */
-  const D = { users: {}, online: {}, fichas: {}, npcs: {}, pecas: {}, pecasGM: {}, travas: {}, cena3d: null, mural: {}, pedidos: {}, rolagens: {}, regras: null, modo: '', banidos: {}, arteLib: {}, posicoes: {}, objetos: {}, objPriv: {}, pistas3d: {} };
+  const D = { nexLivre: false, users: {}, online: {}, fichas: {}, npcs: {}, pecas: {}, pecasGM: {}, travas: {}, cena3d: null, mural: {}, pedidos: {}, rolagens: {}, regras: null, modo: '', banidos: {}, arteLib: {}, posicoes: {}, objetos: {}, objPriv: {}, pistas3d: {} };
   const ouvintes = {};
   const ouve = (k, f) => { (ouvintes[k] ||= new Set()).add(f); return () => ouvintes[k].delete(f); };
   const avisa = k => { for (const f of [...(ouvintes[k] || [])]) { try { f(D[k]); } catch (e) { ouvintes[k].delete(f); console.warn(e); } } };
@@ -84,7 +84,7 @@
         enviado[id] = JSON.stringify(f);
       }
       D.fichas = novo;
-      avisa('fichas'); render.voz(); publicaPerfis(); if (SV.isGM) migraTravas();
+      avisa('fichas'); render.voz(); publicaPerfis(); if (SV.isGM) migraTravas(); avisaHabPerfil();
     };
     if (SV.isGM) db.on('fichas', fichas); else db.query('fichas', 'dono', me, fichas);
     db.on('npcs', v => { D.npcs = v || {}; avisa('npcs'); render.mesa(); });
@@ -101,6 +101,8 @@
     db.on('notas/' + me + '/arte', v => { D.arteLib = v && typeof v === 'object' ? v : {}; avisa('arteLib'); SV.M && SV.M.sincArte && SV.M.sincArte(); });
     db.on('mesa/cena3d', v => { D.cena3d = v || null; avisa('cena3d'); });
     db.on('mesa/cheia', v => { D.cheia = v || null; desenhaCheia(); cheiaNoMapa(); render.mesa(); });
+    /* o mestre libera (ou não) os jogadores para mudarem o NEX da própria ficha */
+    db.on('mesa/nexLivre', v => { D.nexLivre = v === true; avisa('nexLivre'); });
     /* textos secretos (pistas, notas de lugar, o Lacre): só o mestre lê; o código público só tem as chaves */
     if (SV.isGM) db.on('mestre/textos', v => { D.segredos = v && typeof v === 'object' ? v : {}; avisa('segredos'); render.mesa(); });
     db.on('mesa/regras', v => { const j = v && v.json ? v.json : null, m = (v && typeof v.modo === 'string' && v.modo) || ''; if (j !== D.regras || !D.regrasOk) { D.regras = j; D.regrasOk = true; avisa('regras'); } if (m !== D.modo) { D.modo = m; avisa('modo'); } });
@@ -156,7 +158,9 @@
     const out = {};
     if (SV.isGM) {
       Object.assign(out, { nivel: +f.nivel || 1, nex: +f.nex || 0, perfil: String(f.perfil || ''), ocupacao: String(f.ocupacao || ''), mec: mecDe(f), evol: !!f.evolAberta });
-      const hp = {}; for (const n of NIVEIS_HP) if (f.habPerfil && f.habPerfil[n]) hp[n] = String(f.habPerfil[n]); out.habPerfil = Object.keys(hp).length ? hp : null;
+      /* a escolha que o jogador acabou de gravar fica, mesmo que a cópia do mestre ainda não tenha chegado (a ficha não tem como apagar uma escolha) */
+      const sm = hpDe(D.fichas[f.id] && D.fichas[f.id].meta && D.fichas[f.id].meta.habPerfil);
+      const hp = {}; for (const n of NIVEIS_HP) { if (f.habPerfil && f.habPerfil[n]) hp[n] = String(f.habPerfil[n]); else if (sm[n] && String(f.perfil || '') === String((D.fichas[f.id].meta || {}).perfil || '')) hp[n] = sm[n]; } out.habPerfil = Object.keys(hp).length ? hp : null;
       return out;
     }
     const m = D.fichas[f.id] && D.fichas[f.id].meta;
@@ -165,6 +169,7 @@
       return out;
     }
     for (const k of TRAVADOS) if (m[k] !== undefined && m[k] !== null) out[k] = m[k];
+    if (D.nexLivre) out.nex = Math.max(0, Math.min(99, Math.round(+f.nex || 0))); // o mestre liberou: o jogador muda o NEX da própria ficha
     if (m.evol !== undefined) out.evol = m.evol;
     out.mec = m.evol === true ? mecDe(f) : (m.mec ?? null);
     const hp = hpDe(m.habPerfil);
@@ -257,6 +262,45 @@
     npcPublico(f); atualizaPecaDaFicha(f);
     return true;
   }
+  /* habilidade de perfil pendente: quando o mestre conclui a evolução, a janela das três opções abre na tela do dono da ficha,
+     em qualquer aba. Abre uma vez por nível em cada visita ao site; "Escolher depois" fecha, e a bolinha na aba Fichas
+     e o botão em Habilidades continuam lembrando até escolher. */
+  const PERFIS_HP = ['executor', 'analista', 'vigilante'];
+  const hpAvisado = new Set();
+  let abaPronta = false;
+  function pendentesHP(x) {
+    const m = (x && x.meta) || {}, f = (x && x.f) || {};
+    if ((f.papel || 'pj') !== 'pj' || !PERFIS_HP.includes(String(m.perfil || f.perfil || ''))) return [];
+    const hp = Object.assign(hpDe(f.habPerfil), hpDe(m.habPerfil)), nv = +m.nivel || +f.nivel || 1;
+    return NIVEIS_HP.filter(n => +n <= nv && !hp[n]);
+  }
+  function avisaHabPerfil() {
+    if (SV.isGM || !SV.me) return;
+    let total = 0, abrir = null;
+    for (const [id, x] of Object.entries(D.fichas)) {
+      if (!x || !x.f || x.f.dono !== SV.me.uid) continue;
+      const p = pendentesHP(x); total += p.length;
+      if (p.length && abaPronta && !hpAvisado.has(id + ':' + p[0])) { hpAvisado.add(id + ':' + p[0]); abrir ||= { id, n: p[0], nome: x.f.nome || 'Seu personagem' }; }
+    }
+    const b = document.querySelector('#abas [data-aba="fichas"] .bolinha');
+    if (b) { b.hidden = !total; b.textContent = total > 9 ? '9+' : total; b.title = total ? 'Habilidade de perfil para escolher' : ''; }
+    if (abrir) { SV.toast(abrir.nome + ' chegou ao nível ' + abrir.n + ': escolha a nova habilidade.'); SV.F.abrir(abrir.id); }
+  }
+  /* cópia de segurança: o mestre baixa a mesa num arquivo JSON (sem os áudios, que são grandes) */
+  async function baixaBackup(b) {
+    const CAM = ['mesa', 'mestre', 'users', 'fichas', 'npcs', 'pecas', 'pecas_gm', 'rolagens', 'pedidos', 'sons', 'call/cfg'];
+    const t0 = b.textContent; b.disabled = true; b.textContent = 'Juntando…';
+    const out = { versao: 1, feito: new Date().toISOString(), por: SV.me.nome, obs: 'Cópia da mesa de São Valentim do Vale. Os arquivos de áudio (sons_arq) não entram.', dados: {} }, falhas = [];
+    for (const c of CAM) { try { out.dados[c] = await SV.db.get(c); } catch (e) { falhas.push(c); } }
+    out.dados.notas = {};
+    for (const u of Object.keys(D.users || {})) { try { const v = await SV.db.get('notas/' + u); if (v) out.dados.notas[u] = v; } catch (e) { falhas.push('anotações de ' + nomeDe(u)); } }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+    a.download = 'sao-valentim-copia-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+    b.disabled = false; b.textContent = t0;
+    SV.toast(falhas.length ? 'Cópia baixada, sem: ' + falhas.join(', ') + '.' : 'Cópia da mesa baixada.');
+  }
   let pedidoAbrir = null;
   SV.F = {
     /* o que os outros jogadores mostram dos personagens deles: nome, retrato, idade, aparência, breve descrição */
@@ -276,6 +320,9 @@
     sessao() { return SV.isGM && SV.central && SV.central.sessao ? SV.central.sessao() : null; },
     reconhecer(npcId) { if (SV.isGM && SV.central && SV.central.reconhecer) SV.central.reconhecer(npcId); },
     isGM: () => !!SV.isGM,
+    nexLivre: () => !!D.nexLivre,
+    onNexLivre(cb) { return ouve('nexLivre', () => cb()); },
+    setNexLivre(v) { if (SV.isGM) SV.db.set('mesa/nexLivre', v ? true : null).catch(e => SV.toast('Não deu para mudar (' + (e.code || e.message) + ').', 'err')); },
     segredos: () => (SV.isGM && D.segredos) || {},
     onSegredos(cb) { return ouve('segredos', () => cb()); },
     me: () => ({ uid: SV.me.uid, nome: SV.me.nome }),
@@ -290,7 +337,7 @@
         vistos.add(f.id);
         grava(f);
       }
-      setTimeout(publicaPerfis, 0);
+      setTimeout(publicaPerfis, 0); setTimeout(avisaHabPerfil, 0);
       for (const id of Object.keys(D.fichas)) {
         if (vistos.has(id)) continue;
         const f = D.fichas[id].f;
@@ -556,7 +603,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=60' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=35' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=36' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
@@ -683,6 +730,9 @@
       cheiaHTML = `<div class="cartao"><h2>Textos secretos <small>só o mestre lê</small></h2>
         <p class="vazio">${nSeg ? nSeg + ' textos carregados (pistas, notas de lugar e o Lacre).' : 'Nenhum texto carregado: as pistas e as notas do mapa aparecem vazias. Importe o arquivo segredos-mestre.json (guardado só no seu computador).'}</p>
         <form class="compor" data-form="segredos"><input class="campo" type="file" name="arq" accept=".json,application/json" style="padding:7px"><button class="btn red" type="submit">Importar</button></form></div>`;
+      cheiaHTML += `<div class="cartao"><h2>Cópia de segurança <small>só o mestre</small></h2>
+        <p class="vazio">Baixa um arquivo com a mesa: fichas, peças, mapa, pistas, objetos, textos secretos, trilha, regras dos sons e anotações. Os arquivos de áudio não entram. Guarde no seu computador: o arquivo tem os segredos do mestre.</p>
+        <div class="acoes"><button class="btn sm" type="button" data-acao="backup">Baixar cópia da mesa</button></div></div>`;
       cheiaHTML += `<div class="cartao"><h2>Limpar a mesa <small>apaga para todos</small></h2>
         <div class="limpa-op"><label class="chave"><input type="checkbox" data-limpa="mesa/mural" checked><span>Mural de avisos</span></label>
         <label class="chave"><input type="checkbox" data-limpa="rolagens" checked><span>Rolagens</span></label>
@@ -708,7 +758,9 @@
         const arq = f.elements.arq.files[0]; if (!arq) { SV.toast('Escolha o arquivo segredos-mestre.json.'); return; }
         try {
           const o = JSON.parse(await arq.text()); if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('formato');
-          const limpo = {}; for (const [k, v] of Object.entries(o)) if (/^[A-Za-z0-9_-]{1,60}$/.test(k) && typeof v === 'string') limpo[k] = v.slice(0, 8000);
+          const limpo = {}; for (const [k, v] of Object.entries(o)) if (/^[A-Za-z0-9_-]{1,60}$/.test(k) && typeof v === 'string') limpo[k] = v.slice(0, k === 'npcs_dica' ? 60000 : 8000);
+          /* o cartão dos NPCs no mapa (npcs_dica) não vem nesse arquivo: reimportar não apaga */
+          if (!limpo.npcs_dica && D.segredos && typeof D.segredos.npcs_dica === 'string') limpo.npcs_dica = D.segredos.npcs_dica;
           await SV.db.set('mestre/textos', limpo); SV.toast(Object.keys(limpo).length + ' textos importados.');
         } catch (err) { SV.toast('Arquivo inválido (' + (err.code || err.message) + ').', 'err'); }
         f.reset(); return;
@@ -733,6 +785,7 @@
       const d = b.dataset;
       if (d.tira) SV.db.remove('mesa/mural/' + d.tira);
       if (d.acao === 'cheia-tira' && SV.isGM) SV.db.remove('mesa/cheia');
+      if (d.acao === 'backup' && SV.isGM) baixaBackup(b);
       if (d.acao === 'limpar' && SV.isGM) {
         const ps = [...box.querySelectorAll('[data-limpa]:checked')].map(x => x.dataset.limpa);
         const nomes = { 'mesa/mural': 'o mural', rolagens: 'as rolagens', pedidos: 'os pedidos e mensagens' };
@@ -792,7 +845,7 @@
   }
   /* sons automáticos: o mestre liga ambientes conforme o mapa, o período, o clima e a água */
   const OPC = { mapa: [['', 'qualquer mapa'], ['cidade', 'Cidade'], ['remanso', 'Remanso'], ['mata', 'Mata'], ['estrada', 'Estrada'], ['sonho', 'O Sonho'], ['c-cemiterio', 'Cemitério'], ['c-igreja', 'Igreja Matriz de Remanso'], ['c-praca', 'Praça'], ['c-altar', 'Altar de Remanso'], ['c-prefeitura', 'Prefeitura e Cartório'], ['c-radio', 'Rádio Vale Alto'], ['c-armazem', 'Armazém Pozzobon'], ['c-iracema', 'Casa da Iracema'], ['c-nonna', 'Casa da Nonna Gema'], ['c-salao', 'Salão Paroquial (Filodrammatica)'], ['c-paroquial', 'Casa Paroquial'], ['c-delegacia', 'Delegacia e Brigada Militar'], ['c-posto', 'Posto de Saúde'], ['c-escola', 'Escola'], ['c-pousada', 'Pousada da Lúcia'], ['c-macedo', 'Casa dos Macedo'], ['c-dalmolin', 'Casa dos Dal Molin'], ['c-tonico', 'Casa do Seu Tonico'], ['c-construtora', 'Construtora'], ['c-serraria', 'Serraria'], ['c-cooperativa', 'Cooperativa'], ['c-canteiro', 'Canteiro da UHE']],
-    periodo: [['', 'dia ou noite'], ['dia', 'Dia'], ['noite', 'Noite']], clima: [['', 'com ou sem neblina'], ['neblina', 'Neblina'], ['limpo', 'Sem neblina']],
+    periodo: [['', 'qualquer hora'], ['dia', 'Dia'], ['noite', 'Noite (e madrugada)'], ['madrugada', 'Madrugada']], clima: [['', 'com ou sem neblina'], ['neblina', 'Neblina'], ['limpo', 'Sem neblina']],
     agua: [['', 'qualquer água'], ['seca', 'Seca'], ['normal', 'Normal'], ['cheia', 'Cheia']] };
   function cartaoAuto() {
     const S0 = SV.sons, A = S0.auto || {}, regras = Object.entries(A.regras || {}), amb = S0.todos().filter(x => x.tipo === 'ambiente');
@@ -1196,6 +1249,7 @@
     SV._iniciou = true; if (SV.isGM && SV.central) SV.central.inicia(); if (SV.isGM && SV.trilha) SV.trilha.inicia();
     render.voz(); render.mesa(); badges();
     irAba(SV.ls.get('aba', 'mapa'));
+    abaPronta = true; avisaHabPerfil();
     setInterval(() => { if (aba === 'mesa') render.mesa(); }, 30000);
   }
   SV._ = { D, ouve, avisa, esc, quando, nomeDe, ehGM, avatar, ini, lista, grava, irAba: a => irAba(a), aba: () => aba, notaRapida: () => notaRapida(), notas: { novaN, abreN, mexeN } };

@@ -296,9 +296,9 @@
        Sons ligados à mão pelo mestre nunca são desligados pelo automático. */
     cenaAtual() {
       const c = this.cena || {};
-      return { mapa: c.cen ? c.cen : c.sonho ? 'sonho' : c.rem ? 'remanso' : c.mata ? 'mata' : c.estr ? 'estrada' : 'cidade', periodo: c.noite ? 'noite' : 'dia', clima: c.nevoa ? 'neblina' : 'limpo', agua: c.nivel || 'normal' };
+      return { mapa: c.cen ? c.cen : c.sonho ? 'sonho' : c.rem ? 'remanso' : c.mata ? 'mata' : c.estr ? 'estrada' : 'cidade', periodo: c.madr ? 'madrugada' : c.noite ? 'noite' : 'dia', clima: c.nevoa ? 'neblina' : 'limpo', agua: c.nivel || 'normal' };
     },
-    regraVale(r, a) { return (!r.mapa || r.mapa === a.mapa) && (!r.periodo || r.periodo === a.periodo) && (!r.clima || r.clima === a.clima) && (!r.agua || r.agua === a.agua); },
+    regraVale(r, a) { return (!r.mapa || r.mapa === a.mapa) && (!r.periodo || r.periodo === a.periodo || (r.periodo === 'noite' && a.periodo === 'madrugada')) && (!r.clima || r.clima === a.clima) && (!r.agua || r.agua === a.agua); },
     autoAplica() {
       if (!SV.isGM || !this.auto || this.auto.ligado === false) return;
       const a = this.cenaAtual(), quer = {};

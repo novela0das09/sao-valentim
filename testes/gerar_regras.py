@@ -1,8 +1,10 @@
-"""Gera database.rules.json (versão revisada em 15/11/2026). Rode: python regras.py <saída>"""
+"""Gera database.rules.json (versão revisada em 27/11/2026). Rode: python gerar_regras.py <saída>"""
 import json, sys
 GM = "root.child('mesa/mestres/' + auth.uid).val() === true"
 DENTRO = "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true"
 SO_GM = f"auth != null && {GM}"
+# o mestre liga em mesa/nexLivre: aí o jogador pode mudar o NEX da própria ficha (o .validate de nex segura 0 a 99)
+NEX_LIVRE = "root.child('mesa/nexLivre').val() === true"
 NIVEIS = ['2', '3', '5', '7', '9', '10']
 PREF = "((newData.parent().parent().child('perfil').val() === 'executor' && newData.val().beginsWith('ex-')) || (newData.parent().parent().child('perfil').val() === 'analista' && newData.val().beginsWith('an-')) || (newData.parent().parent().child('perfil').val() === 'vigilante' && newData.val().beginsWith('vi-')))"
 
@@ -15,7 +17,7 @@ jogador_ficha = (
     " && (!newData.exists() || ("
     "newData.child('dono').val() === auth.uid && newData.child('papel').val() === 'pj'"
     " && (data.exists()"
-    f" ? ({mesmo('nivel')} && {mesmo('nex')} && {mesmo('perfil')} && {mesmo('ocupacao')} && {mesmo('evol')}"
+    f" ? ({mesmo('nivel')} && ({mesmo('nex')} || {NEX_LIVRE}) && {mesmo('perfil')} && {mesmo('ocupacao')} && {mesmo('evol')}"
     f" && (data.child('evol').val() === true || {mesmo('mec')})"
     f" && {hp_mantem})"
     " : (newData.child('nivel').val() === 1 && newData.child('nex').val() === 0 && newData.child('evol').val() !== true && !newData.child('habPerfil').exists()))"
@@ -27,16 +29,18 @@ hp_valida["$outro"] = {".validate": False}
 R = {"rules": {
   ".read": False, ".write": False,
   "mesa": {
-    ".read": "auth != null",
-    "mestres": {"$uid": {
+    # banido não lê a mesa; só a lista de mestres (para a entrada) e a própria marca de banido (para ver o aviso)
+    ".read": DENTRO,
+    "mestres": {".read": "auth != null", "$uid": {
       ".write": f"auth != null && ({GM} || ($uid === auth.uid && !root.child('mesa/mestres').exists()))",
       ".validate": "newData.val() === true"}},
-    "banidos": {".write": SO_GM, "$uid": {".validate": "newData.val() === true"}},
+    "banidos": {".write": SO_GM, "$uid": {".read": "auth != null && auth.uid === $uid", ".validate": "newData.val() === true"}},
     "travas": {".write": SO_GM},
     "mural": {".write": SO_GM},
     "cena3d": {".write": SO_GM},
     "regras": {".write": SO_GM},
     "cheia": {".write": SO_GM},
+    "nexLivre": {".write": SO_GM, ".validate": "newData.isBoolean()"},
   },
   "mestre": {".read": SO_GM, ".write": SO_GM},
   "users": {".read": DENTRO, "$uid": {".write": "auth != null && auth.uid === $uid"}},

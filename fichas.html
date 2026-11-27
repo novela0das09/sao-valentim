@@ -79,6 +79,8 @@ button { cursor: pointer; }
 .tag { max-width: 100%; }
 .tag select, .tag input { min-width: 0; background: var(--panel-2); border: 1px solid var(--line); padding: 3px 4px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--paper); max-width: 190px; }
 .tag input { width: 52px; }
+.tag.nex-ctl { gap: 4px; }
+.tag.nex-ctl .mini { width: 22px; height: 22px; }
 .tag.perfil { background: var(--blood); border-color: var(--blood); color: var(--on-blood); }
 .tag.perfil select { background: rgba(0, 0, 0, 0.25); border-color: rgba(255, 255, 255, 0.25); color: #fff; }
 .recursos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -949,6 +951,7 @@ button.cond.nova { animation: condNova 1.4s ease-out; }
 .esc-hab .pe { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
 .hab-niveis { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; }
 .hab-niveis .pend { color: var(--red); }
+.bloco > .hab-niveis { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line-2); background: var(--panel); }
 .mesa-alvo { display: grid; place-items: center; margin: 4px 0 10px; }
 .mesa-alvo svg { width: min(240px, 70vw); height: auto; }
 .ma-prato { fill: #2a1f17; stroke: #6b5442; stroke-width: 3; }
@@ -1475,12 +1478,14 @@ function aprenderRitual(f, id, relId) {
   S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'ritual', o: 'Aprendeu o ritual ' + R.nome, tot: '✶', v: '', det: 'Preço: ' + preco });
   salvar(); renderTudo(); toast(f.nome + ' aprendeu ' + R.nome + '. Preço: ' + preco + '.');
 }
+/* meta da cerimônia de 3º círculo (a mesma que conjurar() usa) */
+const metaRit = id => (id === 'ancora-temporal' || id === 'martirio-de-sangue') ? 15 : id === 'lacre' ? 30 : (CIRCULO[3].alvo || 20);
 function conjurar(f, id) {
   const R = RITUAIS[id], C = CIRCULO[R.c];
   const falta = faltaRit(f, id); if (falta.length) { toast('Falta ' + falta.join(', ') + ' para conjurar.'); return; }
   if (R.c === 3) {
     if (f.pd.v < C.pd) { toast('Precisa de ' + C.pd + ' PD para começar a cerimônia.'); return; }
-    f.pd.v -= C.pd; novoProl(R.nome, (id === 'ancora-temporal' || id === 'martirio-de-sangue') ? 15 : id === 'lacre' ? 30 : C.alvo, 'ritual'); S.prol.quem = [f.id];
+    f.pd.v -= C.pd; novoProl(R.nome, metaRit(id), 'ritual'); S.prol.quem = [f.id];
     usarPreset(f, 'ritual'); toast('Cerimônia de ' + R.nome + ' começou: ' + C.pd + ' PD pagos. Role até chegar na meta.'); return;
   }
   if (f.pd.v < C.pd) { toast('Precisa de ' + C.pd + ' PD para conjurar ' + R.nome + '.'); return; }
@@ -1496,7 +1501,7 @@ function blocoRituais(f) {
       UIS.edit ? h('button', { class: 'mini', type: 'button', 'aria-label': 'Esquecer ' + R.nome, style: { width: '20px', height: '20px', background: 'transparent', borderColor: 'rgba(255,255,255,.35)', color: '#fff' }, onclick: () => { f.rit = f.rit.filter(y => y !== id); salvar(); renderFicha(); } }, '×') : null),
       h('div', { class: 'card-b' }, h('p', { html: R.txt }),
         h('dl', { class: 'hab-meta' }, h('dt', null, 'Execução'), h('dd', null, R.exec), h('dt', null, 'Alcance'), h('dd', null, R.alc), h('dt', null, 'Duração'), h('dd', null, R.dur), R.res ? [h('dt', null, 'Resistência'), h('dd', null, R.res)] : null,
-          h('dt', null, 'Custo'), h('dd', null, C.pd + ' PD' + (R.c === 3 ? ' (repartidos entre quem conjura)' : '')), h('dt', null, 'Teste'), h('dd', null, 'Mente + ' + (PER_N.ocultismo || 'Ocultismo') + (C.dt ? ', DT ' + C.dt : ', prolongado')), h('dt', null, 'Componente'), h('dd', null, R.comp)),
+          h('dt', null, 'Custo'), h('dd', null, C.pd + ' PD' + (R.c === 3 ? ' (repartidos entre quem conjura)' : '')), h('dt', null, 'Teste'), h('dd', null, 'Mente + ' + (PER_N.ocultismo || 'Ocultismo') + (C.dt ? ', DT ' + C.dt : ': cerimônia prolongada, cada teste que passa soma a RA até a meta ' + metaRit(id))), h('dt', null, 'Componente'), h('dd', null, R.comp)),
         h('p', { style: { fontSize: '11.5px', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--muted)' } }, 'Adaptado de ' + R.base),
         MODO.narr ? (falta.length ? h('p', { style: { fontSize: '12.5px', color: 'var(--red)' } }, 'Falta ' + falta.join(', ')) : null) : h('div', { class: 'row' }, h('button', { class: 'btn sm red', type: 'button', disabled: falta.length || f.pd.v < C.pd || null, title: falta.length ? 'Falta ' + falta.join(', ') : '', onclick: () => conjurar(f, id) }, R.c === 3 ? 'Começar cerimônia (' + C.pd + ' PD)' : 'Conjurar (' + C.pd + ' PD)'),
           falta.length ? h('span', { style: { fontSize: '12.5px', color: 'var(--red)' } }, 'Falta ' + falta.join(', ')) : null)));
@@ -2261,7 +2266,10 @@ function renderFicha() {
         h('span', { class: 'tag' }, RG.hab === 'alpha' ? 'Ocupação' : 'Vocação', ocSel),
         h('span', { class: 'tag' }, 'Nível', h('input', { type: 'number', id: 'f-nivel', min: 1, max: 10, value: f.nivel, 'aria-label': 'Nível', disabled: !UIS.edit || !ehMestre() || null, title: 'Mude pelo botão Evoluir, para ficar no histórico (ou em Editar ficha)', onchange: e => { const ant = f.nivel; set('nivel', Math.max(1, Math.min(10, +e.target.value || 1))); if (ant !== f.nivel) { f.evol.unshift({ t: Date.now(), versao: RG.nome, de: ant, para: f.nivel, mud: ['Nível mudado à mão na edição'] }); salvar(); } renderTudo(); } })),
         patVal().some(Boolean) ? h('span', { class: 'tag', title: 'Patamar' }, PATAMAR_N[patamar(f)]) : null,
-        h('span', { class: 'tag', title: 'Exposição paranormal, separada do nível.' }, 'NEX', h('input', { type: 'number', id: 'f-nex', min: 0, max: 99, step: 5, value: f.nex, 'aria-label': 'NEX', disabled: !ehMestre() || null, title: 'O NEX sobe pelo mestre', onchange: e => { if (!ehMestre()) return; const ant = f.nex; set('nex', Math.max(0, Math.min(99, +e.target.value || 0))); if (ant !== f.nex) { f.evol.unshift({ t: Date.now(), versao: RG.nome, de: f.nivel, para: f.nivel, mud: ['NEX ' + ant + '% → ' + f.nex + '%'] }); salvar(); renderFicha(); } } }), '%'),
+        h('span', { class: 'tag nex-ctl', title: 'Exposição paranormal, separada do nível.' + (podeNex(f) ? '' : ' Quem muda é o mestre.') }, 'NEX',
+          podeNex(f) ? h('button', { class: 'mini', type: 'button', id: 'f-nex-menos', 'aria-label': 'Diminuir o NEX em 5', disabled: (f.nex || 0) <= 0 || null, onclick: () => mudaNex(f, (f.nex || 0) - 5) }, '−') : null,
+          h('input', { type: 'number', id: 'f-nex', min: 0, max: 99, step: 5, value: f.nex, 'aria-label': 'NEX', disabled: !podeNex(f) || null, title: podeNex(f) ? 'Mude o NEX (fica no histórico)' : 'O NEX sobe pelo mestre', onchange: e => mudaNex(f, +e.target.value || 0) }),
+          podeNex(f) ? h('button', { class: 'mini', type: 'button', id: 'f-nex-mais', 'aria-label': 'Aumentar o NEX em 5', disabled: (f.nex || 0) >= 99 || null, onclick: () => mudaNex(f, (f.nex || 0) + 5) }, '+') : null, '%'),
         h('span', { class: 'tag' }, h('select', { id: 'f-tipo', 'aria-label': 'Tipo de personagem', disabled: !ehMestre() || null, onchange: e => { if (!ehMestre()) return; f.tipo = e.target.value; if (f.tipo === 'agente' && !Object.keys(f.ferr || {}).length) f.ferr = ferrAgente(); salvar(); renderTudo(); } }, h('option', { value: 'sobrevivente', selected: f.tipo !== 'agente' || null }, 'Sobrevivente'), h('option', { value: 'agente', selected: f.tipo === 'agente' || null }, 'Agente da Ordem')))),
       seletorCor(f)));
   // atributos
@@ -2286,7 +2294,7 @@ function renderFicha() {
   const pericias = h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Perícias'), h('div', { class: 'pericias' }, lista),
     h('p', { class: 'legenda' }, 'd4 destreinado · d6 treinado · d8 especialista · d10 mestre · d12 grão-mestre. Toque numa perícia para rolar.'));
   // habilidades
-  const habs = h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Habilidades'), h('div', { class: 'cards' }, (f.hab || []).filter(k => HAB[k]).map(k => cardHab(f, k)),
+  const habs = h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Habilidades'), blocoHabPerfil(f), h('div', { class: 'cards' }, (f.hab || []).filter(k => HAB[k]).map(k => cardHab(f, k)),
     UIS.edit && ehMestre() ? formHab(f) : null,
     podeMexerMec() ? h('div', { class: 'add-hab' }, h('select', { id: 'f-addhab', 'aria-label': 'Habilidade para adicionar' }, h('option', { value: '' }, 'Adicionar habilidade…'), opcoesHab(f)),
       h('button', { class: 'btn sm', type: 'button', onclick: () => { const v = $('#f-addhab').value; if (v) addHab(f, v); } }, 'Adicionar')) : null));
@@ -2350,6 +2358,19 @@ function formHab(f) {
 }
 /* ===================== progressão: nível, NEX e histórico ===================== */
 const fotoFicha = f => clone({ nivel: f.nivel, nex: f.nex, atr: f.atr, per: f.per, apt: f.apt, pv: f.pv.m, pd: f.pd.m, hab: f.hab });
+/* NEX: o mestre muda em qualquer ficha; o jogador muda o da própria ficha só quando o mestre libera (Fichas → Regras).
+   Toda mudança entra no histórico da ficha, com quem mudou. */
+const nexLivre = () => { try { return !!(PONTE && PONTE.nexLivre && PONTE.nexLivre()); } catch (e) { return false; } };
+const podeNex = f => !!f && (ehMestre() || (nexLivre() && (f.papel || 'pj') === 'pj' && (!PONTE || !f.dono || f.dono === PONTE.me().uid)));
+function mudaNex(f, v) {
+  if (!podeNex(f)) { toast('O NEX muda pelo mestre.'); renderFicha(); return; }
+  const ant = f.nex || 0, novo = Math.max(0, Math.min(99, Math.round(+v || 0)));
+  if (novo === ant) { renderFicha(); return; }
+  f.nex = novo;
+  f.evol.unshift({ t: Date.now(), versao: RG.nome, de: f.nivel, para: f.nivel, mud: ['NEX ' + ant + '% → ' + novo + '% (' + (ehMestre() ? 'mestre' : 'jogador') + ')'] });
+  salvar(); renderFicha();
+  const fx = faixaNex(novo); if (faixaNex(ant)[0] !== fx[0]) toast(f.nome + ': NEX ' + novo + '%, faixa ' + fx[1] + '.');
+}
 function difFicha(a, f) {
   const b = fotoFicha(f), out = [];
   if (a.nex !== b.nex) out.push('NEX ' + a.nex + '% → ' + b.nex + '%');
@@ -3751,7 +3772,7 @@ function blocoCasa() {
       linha('Armas e itens de 2016', 'catálogo na ficha', 'Faca +1, machado +3, bastão +1, pé de cabra +2, pá +2 (Físico + Luta); pistola +2, espingarda +3 (Físico + Pontaria).'),
       linha('Falha em ritual cobra a RB em PD', h('input', { type: 'checkbox', id: 'g-ritfalha', checked: C.ritualFalhaCusto !== false || null, onchange: e => { C.ritualFalhaCusto = e.target.checked; up(); } }), 'Ligado: quem falha perde PD igual à RB (como sempre foi). Desligado: a falha só não faz efeito.'),
       linha('Mesa de Pontaria (×2)', h('span', { class: 'row' }, h('input', { type: 'checkbox', id: 'g-x2', checked: C.pontariaX2 !== false || null, onchange: e => { C.pontariaX2 = e.target.checked; up(); } }), ' alvo ', h('input', { type: 'number', id: 'g-x2r', min: 5, max: 50, value: C.alvoX2 ?? 25, onchange: e => { C.alvoX2 = Math.max(5, Math.min(50, +e.target.value || 25)); up(); } }), '% do raio'), 'Em ataque com Pontaria, o dado que cai no alvo do centro vale o dobro. Com 25% do raio, cada dado tem cerca de 8% de chance.'),
-      linha('Rituais', 'teste estendido de Ocultismo, DT 7', 'Soma a RA até a pontuação alvo (10 simples, 20 médio, 30 grande). Falhou: a RB vira dano de PD em quem conjura.')),
+      linha('Rituais', '1º círculo DT 7 · 2º círculo DT 9 · 3º círculo cerimônia', 'Mente + Ocultismo, pagando os PD antes. 1º e 2º círculo: um teste contra a DT. 3º círculo: cerimônia prolongada (paga 6 PD para começar), cada teste que passa soma a RA até a meta 20 (15 em Âncora Temporal e Martírio de Sangue). Falhou: a RB vira dano de PD em quem conjura.')),
       h('div', { class: 'campo', style: { marginTop: '8px' } }, 'Benefício de cada nível (aplicado à mão na evolução)'),
       h('table', { class: 'tab-reg' }, Array.from({ length: 9 }, (_, i) => i + 2).map(n => h('tr', null, h('td', { style: { width: '40px' } }, n), h('td', null, h('input', { class: 'larga', value: C.beneficios[n] || '', onchange: e => { C.beneficios[n] = e.target.value; salvar(); } }))))),
       h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { S.regras.casa = CASA_PADRAO(); up(); } }, 'Voltar aos valores sugeridos')))) : null];
@@ -3768,6 +3789,9 @@ function renderRegras() {
   fill($('#regras'),
     h('div', { class: 'guia-top' }, h('h1', null, 'Regras da campanha'),
       h('p', { class: 'lead' }, 'Escolha qual versão das regras a mesa usa. Trocar de versão não apaga nada das fichas: só muda como as regras são aplicadas.')),
+    PONTE && PONTE.setNexLivre && ehMestre() ? h('div', { class: 'card' }, h('div', { class: 'card-b' },
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'g-nexlivre', checked: nexLivre() || null, onchange: e => { PONTE.setNexLivre(e.target.checked); } }), 'Jogadores podem mudar o NEX da própria ficha'),
+      h('p', { class: 'legenda', style: { margin: '4px 0 0' } }, 'O mestre muda o NEX de qualquer ficha sempre. Com isto ligado, cada jogador também muda o da própria ficha (só a dele). Toda mudança fica no histórico da ficha, com quem mudou.'))) : null,
     h('div', { class: 'opcoes' }, [['beta', VERSOES.beta.nome, VERSOES.beta.fonte], ['alpha', VERSOES.alpha.nome, VERSOES.alpha.fonte], ['custom', 'Personalizada', 'O mestre define cada valor.']].map(([k, n, t]) => opc(R0.versao === k, () => { R0.versao = k; salvar(); aplicarVersao(); renderTudo(); }, h('b', null, n), h('span', null, t)))),
     h('div', { class: 'card' }, h('div', { class: 'card-b' }, h('table', { class: 'tab-reg' }, h('tr', null, h('th', null, 'Regra'), h('th', null, 'Valor')), linhas))),
     h('h2', null, 'Perícias'), nomesL, visL,
@@ -4249,7 +4273,9 @@ if (PONTE) {
   /* modo da cena: o mestre escolhe (livre, combate, investigação) e a ficha de todos se reorganiza */
   if (PONTE.modo) { UIS.foco = PONTE.modo(); UIS.focoVer = !!UIS.foco; if (PONTE.isGM()) S.cena.combate = UIS.foco === 'combate'; }
   const offM = PONTE.onModo && PONTE.onModo(m => setFoco(m, true));
-  addEventListener('pagehide', () => { try { off(); off2(); offM && offM(); } catch (e) {} });
+  /* o mestre liberou ou travou o NEX dos jogadores: a ficha mostra ou esconde os botões */
+  const offN = PONTE.onNexLivre && PONTE.onNexLivre(() => { const a = document.activeElement; if (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName)) renderTudo(); });
+  addEventListener('pagehide', () => { try { off(); off2(); offM && offM(); offN && offN(); } catch (e) {} });
   for (const f of S.fichas) sincronizado[f.id] = JSON.stringify(f);
 }
 if (UIS.modo === 'regras' && PONTE && !PONTE.isGM()) UIS.modo = 'mesa';
