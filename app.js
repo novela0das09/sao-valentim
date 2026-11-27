@@ -483,6 +483,8 @@
       if (p.x == null) { delete p.x; delete p.z; }
       if (dados.arte && typeof dados.arte === 'object') { p.arte = dados.arte; p.alt = +dados.alt || 1.75; }
       if (dados.estado && dados.estado !== 'normal') p.estado = dados.estado;
+      if (p.x != null && Number.isFinite(+dados.y)) p.y = Math.round(+dados.y * 100) / 100; // andar, dentro de um prédio
+      if (p.x != null && Number.isFinite(+dados.r)) p.r = Math.round(+dados.r * 100) / 100;
       if (dados.cena === 'mata' || dados.cena === 'estrada' || /^c-[a-z0-9-]+$/.test(String(dados.cena || ''))) p.cena = dados.cena;
       (publica ? D.pecas : D.pecasGM)[id] = p;
       SV.db.set((publica ? 'pecas/' : 'pecas_gm/') + id, p).catch(e => SV.toast('Não deu para pôr a peça (' + (e.code || e.message) + ').', 'err'));
@@ -495,6 +497,8 @@
     posicoes: () => (SV.isGM ? D.posicoes || {} : {}),
     fichasPJ: () => (SV.isGM ? Object.values(D.fichas).map(x => x && x.f).filter(f => f && f.papel === 'pj').map(f => f.id) : []),
     porFicha: (fid, onde) => SV.F.porNoMapa(fid, false, onde),
+    /* para as cópias do NPC nos cenários: nome, cor, se os jogadores já podem ver e o estado (só o mestre) */
+    fichaInfo(fid) { const f = SV.isGM && D.fichas[fid] && D.fichas[fid].f; return f ? { nome: nomeCurto(f), cor: f.cor || '', tipo: f.papel || 'npc', publica: pecaPublica(f), estado: estadoPeca(f) } : null; },
     arteLib() { return Object.entries(D.arteLib || {}).filter(([, x]) => x && x.arte).map(([k, x]) => ({ chave: k, nome: String(x.nome || k), arte: x.arte, alt: x.alt })).sort((a, b) => a.nome.localeCompare(b.nome)); },
     async salvarArte(id, arte, alt) {
       const p = D.pecas[id] || D.pecasGM[id];

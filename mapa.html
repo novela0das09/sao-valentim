@@ -1710,10 +1710,10 @@ $('#arte-ok').onclick = async () => {
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 let arrasto = null;
 function ndc(e) { const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
-function pegar(e) { ndc(e); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(standees.filter(s => (s.cena || 'vale') === cenaAqui()).map(s => s.card), false)[0]; return h?.object.userData.standee || null; }
+function pegar(e) { ndc(e); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(standees.filter(s => (s.cena || 'vale') === cenaAqui() && s.g.visible).map(s => s.card), false)[0]; return h?.object.userData.standee || null; }
 canvas.addEventListener('pointerdown', e => { if (e.button !== 0) return; const s = pegar(e); if (!s || (PM && !PM.podeMover(s.id))) return; arrasto = s; controls.enabled = false; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
 canvas.addEventListener('pointermove', e => {
-  if (arrasto) { ndc(e); ray.setFromCamera(ptr, camera); const ch = modoCen ? CEN[modoCen].chao : modoMata ? chaoM : modoEstr ? chaoE : chao, h = ch && ray.intersectObject(ch, true)[0]; if (h && modoCen && CEN[modoCen].limita && !CEN[modoCen].limita(arrasto.g.position.x, arrasto.g.position.z, h.point.x, h.point.z)) return; if (h && modoCen) { const yF = CEN[modoCen].alt(h.point.x, h.point.z, h.point.y); arrasto.yAndar = yF; arrasto.g.position.set(h.point.x, yF + 0.13, h.point.z); if (PM) PM.mover(arrasto.id, h.point.x, h.point.z, false, undefined, yF); return; } if (h) { arrasto.g.position.set(h.point.x, altC(arrasto.cena, h.point.x, h.point.z) + 0.13, h.point.z); if (PM) PM.mover(arrasto.id, h.point.x, h.point.z); } return; }
+  if (arrasto) { ndc(e); ray.setFromCamera(ptr, camera); const ch = modoCen ? CEN[modoCen].chao : modoMata ? chaoM : modoEstr ? chaoE : chao, h = ch && ray.intersectObject(ch, true)[0]; if (modoCen) { arrastaNoCen(h); return; } if (h) { arrasto.g.position.set(h.point.x, altC(arrasto.cena, h.point.x, h.point.z) + 0.13, h.point.z); if (PM) PM.mover(arrasto.id, h.point.x, h.point.z); } return; }
   if (e.pointerType === 'mouse') { const s = pegar(e); canvas.style.cursor = s && (!PM || PM.podeMover(s.id)) ? 'grab' : ''; }
 });
 // rodinha do mouse em cima de uma figura: vira de frente / de costas (fora de uma figura, a rodinha continua dando zoom)
@@ -1726,6 +1726,32 @@ window.addEventListener('wheel', e => {
   const agora = performance.now(); if (agora - ultVirada < 280) return; ultVirada = agora;
   s.costas = !s.costas; if (aoVirar) aoVirar(s);
 }, { capture: true, passive: false });
+/* arrastar dentro de um cenário. Nos prédios o chão de fora tem um buraco do tamanho da casa: em vez dele, a peça anda num plano
+   na altura do andar em que ela está (entra pela porta, anda pelos cômodos, passa por baixo da escada sem subir nela)
+   e sobe ou desce a escada degrau por degrau quando entra pela ponta certa. */
+const _plArr = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _vArr = new THREE.Vector3();
+const andarDe = s => s.yAndar ?? (s.alvo && s.alvo.y != null ? +s.alvo.y : s.g.position.y - 0.13);
+function altPeca(c, x0, z0, x, z, yh) {
+  for (const e of c.escadasP || []) {
+    const dentro = (px, pz) => px > e.x0 && px < e.x1 && pz > Math.min(e.z0, e.z1) && pz < Math.max(e.z0, e.z1);
+    if (!dentro(x, z)) continue;
+    const ye = e.y0 + (e.y1 - e.y0) * (e.z1 - z) / (e.z1 - e.z0);
+    if (yh > e.y0 - 0.3 && yh < e.y1 + 0.3 && (dentro(x0, z0) ? Math.abs(ye - yh) < 2.2 : Math.abs(ye - yh) < 0.8)) return ye; // já estava na escada, ou entrou pela ponta do andar dela
+    return yh; // por baixo ou por cima da escada: continua no andar
+  }
+  return c.alt(x, z, yh);
+}
+function arrastaNoCen(hChao) {
+  const c = CEN[modoCen], s = arrasto, y0 = andarDe(s), x0 = s.g.position.x, z0 = s.g.position.z;
+  let px, pz;
+  if (!c.pegada && hChao) { px = hChao.point.x; pz = hChao.point.z; }
+  else { _plArr.constant = -y0; const pt = ray.ray.intersectPlane(_plArr, _vArr); if (!pt) return; px = pt.x; pz = pt.z; }
+  if (Math.hypot(px, pz) > (c.raio || 80) + 6) return; // olhando para o horizonte: o ponto foi longe demais
+  if (c.limita && !c.limita(x0, z0, px, pz)) return;
+  const yF = c.pegada ? altPeca(c, x0, z0, px, pz, y0) : c.alt(px, pz, y0);
+  s.yAndar = yF; s.g.position.set(px, yF + 0.13, pz);
+  if (PM) PM.mover(s.id, px, pz, false, undefined, yF);
+}
 const soltar = () => { if (!arrasto) return; if (PM) PM.mover(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, true, arrasto.face, modoCen && arrasto.yAndar != null ? arrasto.yAndar : undefined); arrasto.yAndar = null; arrasto = null; controls.enabled = true; canvas.style.cursor = ''; guardar(); };
 canvas.addEventListener('pointerup', soltar); canvas.addEventListener('pointercancel', soltar);
 
@@ -3009,7 +3035,14 @@ function quadroCen(t, dt) {
   const alvo = controls.target; c.sol.position.set(alvo.x - 30, alvo.y + 60, alvo.z + 25); c.sol.target.position.copy(alvo);
   for (const s of standees) {
     if (s.cena !== modoCen) continue;
-    if (s.alvo && s !== arrasto) { const p = s.g.position, k = Math.min(1, dt * 10); p.x += (s.alvo.x - p.x) * k; p.z += (s.alvo.z - p.z) * k; p.y = c.alt(p.x, p.z, s.alvo.y ?? p.y - 0.13) + 0.13; }
+    if (s.alvo && s !== arrasto) { const p = s.g.position, k = Math.min(1, dt * 10); p.x += (s.alvo.x - p.x) * k; p.z += (s.alvo.z - p.z) * k;
+      if (c.pegada && s.alvo.y != null) p.y += (+s.alvo.y + 0.13 - p.y) * k; // no prédio, vale a altura de quem arrastou (escada, andar de cima)
+      else p.y = c.alt(p.x, p.z, s.alvo.y ?? p.y - 0.13) + 0.13; }
+    if (c.andares) { // figura de um andar escondido (o mestre olhando um andar de baixo) some junto com o andar
+      const fy = s === arrasto ? andarDe(s) : s.g.position.y - 0.13; let A0 = null;
+      for (const A of c.andares) if (A.y <= fy + 0.3 && (!A0 || A.y > A0.y)) A0 = A;
+      s.g.visible = !A0 || A0.g.visible;
+    } else if (!s.g.visible) s.g.visible = true;
     poseFigura(s, camera.position.x - s.g.position.x, camera.position.z - s.g.position.z);
   }
   if (c.tetos) for (const tt of c.tetos) { // olhando de cima para dentro do cômodo, o teto (e o telhado) some
@@ -3695,7 +3728,7 @@ function predio(c, o) {
       CX.telhado(c, g, 0, A.y + H + 0.14, 0, W, D, th, o.telha || matTelha, W >= D);
     }
   });
-  c.pegada = [X0, Z0, X0 + W, Z0 + D];
+  c.pegada = [X0, Z0, X0 + W, Z0 + D]; c.escadasP = escadas;
   { // soco (barra mais escura embaixo, com vão nas portas) e cunhais nos quatro cantos: tira o ar de caixa
     const T0 = AND.find(A => A.y === 0) || AND[0], topo = AND[AND.length - 1].y + (AND[AND.length - 1].h ?? 3.2), mS = o.matSoco || CX.matTex(o.soco || 'pedra', W / 3, 0.25, o.socoCor ?? 0xb8b2a8), mC = o.matCunhal || mS;
     const pts = T0.portas || [{ lado: 's', pos: W / 2, l: 1.4 }];
@@ -4759,7 +4792,7 @@ function travaCamJogador(c) {
 const porId = new Map();
 let focoPend = null;
 function mudaCena(s, cn, x, z, y) {
-  if (s.g.parent) s.g.parent.remove(s.g); s.cena = cn; grupoCena(cn).add(s.g);
+  if (s.g.parent) s.g.parent.remove(s.g); s.cena = cn; grupoCena(cn).add(s.g); s.g.visible = true; s.yAndar = null;
   s.g.position.set(x, altC(cn, x, z, y) + 0.13, z); s.alvo = { x, z, y }; s.ult = null;
 }
 const ondeEsta = s => (s.cena || 'vale') === cenaAqui();
@@ -4829,8 +4862,59 @@ async function arrumarNPCs(turno) {
     if (pc && pc.visivel === false && _rotOcultos[id]) { delete _rotOcultos[id]; await espera(150); PM.setVisivel(id, true); voltaram++; }
   }
   db.set('mestre/rotinaOcultos', _rotOcultos).catch(() => {});
-  avisoMarc(`${TURNO_NOME[turno]}: ${n} NPC${n === 1 ? '' : 's'} nos lugares` + (foram ? `, ${foram} foram para casa` : '') + (voltaram ? `, ${voltaram} voltaram` : '') + '.'); setTimeout(() => avisoMarc(''), 3500);
+  const nc = await arrumarCopias(turno);
+  avisoMarc(`${TURNO_NOME[turno]}: ${n} NPC${n === 1 ? '' : 's'} nos lugares` + (foram ? `, ${foram} foram para casa` : '') + (voltaram ? `, ${voltaram} voltaram` : '') + (nc ? `, ${nc} dentro dos cenários` : '') + '.'); setTimeout(() => avisoMarc(''), 3500);
   return n;
+}
+/* ---------- cópias dos NPCs dentro dos cenários ----------
+   Além da peça do vale, o NPC pode ter uma cópia em cada cenário (a Lúcia na cozinha da pousada, a Nonna na sala dela…),
+   cada uma com o lugar de dia, de noite e de madrugada. A tabela fica no banco do mestre (mestre/rotinaCen):
+   { 'c_<ficha>_<cenário>': { fid, cena, dia: {x, z, y, r} | null, noite: …, madrugada: … } }.
+   Quando o horário muda, cada cópia vai para o lugar do horário; sem lugar, ela some para os jogadores (o mestre vê clarinha).
+   NPC que os jogadores ainda não conhecem (peça escondida na ficha) fica escondido também na cópia. */
+let _rotCen = null;
+async function rotCen(recarrega) {
+  if (!_rotCen || recarrega) { try { _rotCen = (await window.parent.SV.db.get('mestre/rotinaCen')) || {}; } catch (e) { _rotCen = _rotCen || {}; } }
+  return _rotCen;
+}
+const ehCopia = id => /^c_/.test(String(id || ''));
+async function arrumarCopias(turno) {
+  if (!PM || !PM.isGM() || !PM.fichaInfo) return 0;
+  const rc = await rotCen(true), pecas = PM.pecas(); let n = 0;
+  for (const [cid, r] of Object.entries(rc)) {
+    if (!r || !r.fid || !ehCen(r.cena)) continue;
+    const info = PM.fichaInfo(r.fid); if (!info) continue; // a ficha foi apagada: a cópia fica parada
+    const p = r[turno], pc = pecas[cid], quer = !!p && info.publica && info.estado !== 'morto';
+    const est = info.estado !== 'normal' ? info.estado : null;
+    if (!pc) { if (!p) continue; PM.novaPeca(cid, { nome: info.nome, cor: info.cor, tipo: info.tipo, ficha: r.fid, cena: r.cena, x: p.x, z: p.z, y: p.y || 0, r: p.r, estado: est || 'normal' }, quer); n++; continue; }
+    if (p) { const o = { x: p.x, z: p.z, y: p.y || 0, cena: r.cena }; if (p.r != null) o.r = p.r; if ((pc.estado || null) !== est) o.estado = est; PM.editar(cid, o); if (quer) n++; }
+    if ((pc.visivel !== false) !== quer) await PM.setVisivel(cid, quer, true);
+  }
+  return n;
+}
+/* o mestre põe uma cópia do NPC no cenário em que está: ela já entra na tabela com o lugar deste horário */
+async function novaCopia(s) {
+  const fid = s.dados && s.dados.ficha, cn = modoCen, info = fid && PM.fichaInfo && PM.fichaInfo(fid); if (!info || !cn) return;
+  const c = CEN[cn], cid = 'c_' + fid + '_' + cn.slice(2), turno = turnoAtual(), [x, z] = pontoNovo(2);
+  const y = c.andares && c.andarSel != null ? c.andarSel : c.alt(x, z, controls.target.y - 1), pos = { x: r2(x), z: r2(z), y: r2(y) };
+  const rc = await rotCen(true); rc[cid] = Object.assign({ fid, cena: cn }, rc[cid] || {}, { [turno]: pos });
+  try { await window.parent.SV.db.set('mestre/rotinaCen/' + cid, rc[cid]); } catch (e) { avisoMarc('Não deu para guardar a cópia (' + (e.code || e.message) + ').'); return; }
+  if (!PM.pecas()[cid]) PM.novaPeca(cid, { nome: info.nome, cor: info.cor, tipo: info.tipo, ficha: fid, cena: cn, x: pos.x, z: pos.z, y: pos.y, estado: info.estado }, info.publica);
+  else { PM.editar(cid, Object.assign({ cena: cn }, pos)); if (info.publica) PM.setVisivel(cid, true, true); }
+  avisoMarc(info.nome + ': cópia ' + (EM_CENA[cn] || '') + ' (' + TURNO_NOME[turno].toLowerCase() + '). Arraste e toque em "Guardar os lugares".'); setTimeout(() => avisoMarc(''), 5000);
+}
+/* guarda onde as cópias deste cenário estão agora como o lugar delas neste horário (escondida = não fica aqui neste horário) */
+async function guardarLugares() {
+  const turno = turnoAtual(), cn = modoCen, rc = await rotCen(true), up = {}; let n = 0;
+  for (const s of porId.values()) {
+    if (!ehCopia(s.id) || s.cena !== cn) continue;
+    if (!rc[s.id]) up[s.id + '/fid'] = s.dados.ficha, up[s.id + '/cena'] = cn;
+    up[s.id + '/' + turno] = s.dados && s.dados.visivel === false ? null : { x: r2(s.g.position.x), z: r2(s.g.position.z), y: r2(andarDe(s)), r: r2(s.face || 0) }; n++;
+  }
+  if (!n) { avisoMarc('Não há cópias de NPC neste cenário.'); setTimeout(() => avisoMarc(''), 3000); return; }
+  try { await window.parent.SV.db.update('mestre/rotinaCen', up); _rotCen = null; avisoMarc(`${TURNO_NOME[turno]}: lugar de ${n} cópia${n === 1 ? '' : 's'} guardado ${EM_CENA[cn] || ''}. As escondidas ficam fora deste cenário neste horário.`); }
+  catch (e) { avisoMarc('Não deu para guardar (' + (e.code || e.message) + ').'); }
+  setTimeout(() => avisoMarc(''), 5000);
 }
 const TURNO_NOME = { dia: 'Dia', noite: 'Noite', madrugada: 'Madrugada' };
 const turnoAtual = () => (madr ? 'madrugada' : noite ? 'noite' : 'dia');
@@ -4907,7 +4991,7 @@ function renderLista() {
   const box = $('#ch-list'), gm = PM.isGM(), eu = PM.me();
   if (box.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
   box.innerHTML = '';
-  const lista = [...porId.values()].filter(s => gm || s.dados?.dono === eu).sort((a, b) => ((b.dados?.dono === eu) - (a.dados?.dono === eu)) || ((a.dados?.tipo === 'pj' ? 0 : 1) - (b.dados?.tipo === 'pj' ? 0 : 1)) || a.nome.localeCompare(b.nome));
+  const lista = [...porId.values()].filter(s => (gm || s.dados?.dono === eu) && (!ehCopia(s.id) || ondeEsta(s))).sort((a, b) => ((b.dados?.dono === eu) - (a.dados?.dono === eu)) || ((a.dados?.tipo === 'pj' ? 0 : 1) - (b.dados?.tipo === 'pj' ? 0 : 1)) || a.nome.localeCompare(b.nome));
   const bt = (txt, title, fn, pressed) => { const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = txt; b.title = title; b.setAttribute('aria-label', title); if (pressed != null) b.setAttribute('aria-pressed', String(pressed)); b.onclick = fn; return b; };
   for (const s of lista) {
     const d = s.dados || {}, minha = d.dono === eu;
@@ -4921,7 +5005,7 @@ function renderLista() {
       nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.nome;
       const sub = document.createElement('small');
       const onde = ondeEsta(s) ? '' : ' · ' + EM_CENA[s.cena || 'vale'];
-      sub.textContent = (minha ? 'você' + (d.trava ? ' · presa pelo mestre' : '') : d.tipo === 'pj' ? (PM.nomeDe(d.dono) || 'jogador').split(' ')[0] : d.tipo === 'inimigo' ? 'ameaça' + (d.visivel === false ? ' · escondida' : '') : 'NPC' + (d.visivel === false ? ' · escondido' : '')) + onde;
+      sub.textContent = (ehCopia(s.id) ? 'cópia · ' : '') + (minha ? 'você' + (d.trava ? ' · presa pelo mestre' : '') : d.tipo === 'pj' ? (PM.nomeDe(d.dono) || 'jogador').split(' ')[0] : d.tipo === 'inimigo' ? 'ameaça' + (d.visivel === false ? ' · escondida' : '') : 'NPC' + (d.visivel === false ? ' · escondido' : '')) + onde;
       nm.append(sub);
     }
     if (nm.tagName === 'INPUT' && !ondeEsta(s)) { const w = document.createElement('span'); w.className = 'nm'; const sm2 = document.createElement('small'); sm2.textContent = EM_CENA[s.cena || 'vale']; w.append(nm, sm2); nm = w; }
@@ -4935,14 +5019,16 @@ function renderLista() {
     if (gm) {
       acts.append(bt(d.trava ? '🔒' : '🔓', d.trava ? 'Soltar a peça' : 'Prender a peça (o jogador não move)', () => PM.setTrava(s.id, !d.trava), !!d.trava));
       if (d.tipo !== 'pj') acts.append(bt(d.visivel === false ? 'Mostrar' : 'Esconder', d.visivel === false ? 'Mostrar para os jogadores' : 'Esconder dos jogadores', () => PM.setVisivel(s.id, d.visivel === false)));
+      if (modoCen && d.ficha && d.tipo !== 'pj' && !ehCopia(s.id) && !porId.has('c_' + d.ficha + '_' + modoCen.slice(2))) acts.append(bt('Cópia', 'Pôr uma cópia de ' + s.nome + ' aqui, com lugar neste horário', () => novaCopia(s)));
     }
-    if (gm || minha) acts.append(bt('×', 'Tirar ' + s.nome + ' do mapa', () => PM.remover(s.id)));
+    if (gm || minha) acts.append(bt('×', ehCopia(s.id) ? 'Tirar esta cópia de ' + s.nome + ' (sai da rotina do cenário)' : 'Tirar ' + s.nome + ' do mapa', () => { PM.remover(s.id); if (ehCopia(s.id)) { window.parent.SV.db.remove('mestre/rotinaCen/' + s.id).catch(() => {}); _rotCen = null; } }));
     row.append(i, nm, acts); box.append(row);
   }
   if (!lista.length) { const p = document.createElement('p'); p.textContent = 'Nenhuma peça no mapa ainda.'; box.append(p); }
   const fora = lista.filter(s => s.dados?.tipo === 'pj' && !ondeEsta(s));
   if (gm && PM.posicoes) {
     const turno = turnoAtual(), b1 = bt('NPCs nos lugares (' + turno + ')', 'Põe cada NPC onde ele costuma estar ' + ({ dia: 'de dia', noite: 'à noite', madrugada: 'de madrugada (quase todos em casa)' })[turno], () => arrumarNPCs(turno)); b1.classList.add('grupo'); box.append(b1);
+    if (modoCen && lista.some(s => ehCopia(s.id))) { const bg = bt('Guardar os lugares (' + turno + ')', 'Guarda onde as cópias deste cenário estão agora como o lugar delas ' + ({ dia: 'de dia', noite: 'à noite', madrugada: 'de madrugada' })[turno] + '. Cópia escondida = não fica aqui neste horário.', () => guardarLugares()); bg.classList.add('grupo'); box.append(bg); }
     const b2 = bt('Jogadores no ônibus', 'Põe as peças de todos os jogadores no corredor do ônibus (estrada)', () => jogadoresNoOnibus()); b2.classList.add('grupo'); box.append(b2);
     const b3 = bt(SUSTO_UI.aberto ? 'Fechar susto' : 'Susto na pousada', 'À noite, na saída da pousada: alguém observa do outro lado da rua, olha, vira a esquina e some', () => { SUSTO_UI.aberto = !SUSTO_UI.aberto; renderLista(); }); b3.classList.add('grupo'); box.append(b3);
     if (SUSTO_UI.aberto) formSusto(box, bt);
