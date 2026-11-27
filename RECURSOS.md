@@ -68,12 +68,13 @@ Este guia diz onde cada coisa mora e como acrescentar recursos sem quebrar o que
 | `sons/estado/auto` | o que as regras automáticas ligaram | todos | mestre |
 | `sons/auto/regras/<id>` | regras automáticas | todos | mestre |
 | `sons/auto/ligado` | liga e desliga o automático | todos | mestre |
+| `sons/vol` | volume dos sons e da música, igual para todos (`{ sons, musica }`, de 0 a 1) | todos | mestre |
 | `sons_priv/<uid>` | último som privado para aquela pessoa | ela e o mestre | mestre |
 
 - **Sons prontos:** gerados no navegador, sem arquivo. Estão em `AMB` (ambientes em loop) e `EFE` (efeitos). A lista com os nomes é `SV.SONS_PRONTOS`.
   - Para criar um som pronto: escreva a função em `AMB` ou `EFE` e some `['chave', 'Nome', 'ambiente' | 'efeito']` na lista.
 - **Sons do mestre:** a aba Sons tem upload de MP3 ou OGG (até 3 MB). O som fica disponível para todos.
-- **Volume e mudo:** são de cada aparelho (guardados no navegador) e não mexem na call.
+- **Volume e mudo:** o volume dos sons e o da música são do mestre e valem para todos (`sons/vol`, aba Sons → Volume da mesa). Silenciar é de cada aparelho (guardado no navegador). Nada disso mexe na call.
 - **Regras automáticas:**
   - Cada regra tem `{ nome, mapa, periodo, clima, agua, sons }`. Campo vazio vale qualquer.
   - Quem aplica é o navegador do mestre (`autoAplica`), toda vez que a cena ou o estado do som muda. Ele só desliga o que a própria regra ligou.
@@ -84,7 +85,7 @@ Este guia diz onde cada coisa mora e como acrescentar recursos sem quebrar o que
 - **Catálogo:** fica em `mestre/trilha` (só o mestre lê), com as sessões, as notas de direção e os vilões. O código público não tem esses textos. Vem do arquivo `segredos-trilha.json`, que fica só no computador do mestre e fora do Git (o `.gitignore` cobre `segredos*.json`). Reimportar mantém os arquivos anexados e as escolhas feitas no painel.
 - **Arquivo de cada música:** o `+` ao lado da faixa envia o MP3 (até 15 MB). Música grande vai em partes de 4 MB: `sons_arq/<id>`, `sons_arq/<id>_p1`, `sons_arq/<id>_p2`… (cabe nas regras que já estão no ar). Cada aparelho guarda uma cópia no navegador (IndexedDB), então a música baixa uma vez só.
 - **Canal de música:** `sons/estado/musica = { id, loop, n, t }`. Toca uma por vez, com troca suave. `{ corte: true }` corta seco; `{ silencio: true }` faz a música e os ambientes sumirem devagar, e os efeitos e sons privados continuam. "Ambiente" tira a música e reaplica os sons automáticos da cena.
-- **Volume da música:** separado do volume dos sons, em cada aparelho (aba Sons → No seu aparelho).
+- **Volume da música:** separado do volume dos sons; o mestre define e vale para todos (aba Sons → Volume da mesa).
 
 ## Regras do banco (`database.rules.json`)
 Cole o arquivo em Firebase → Realtime Database → Regras e publique. Os caminhos novos desta versão são:

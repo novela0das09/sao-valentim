@@ -815,7 +815,7 @@
     const amb = todos.filter(x => x.tipo === 'ambiente'), efe = todos.filter(x => x.tipo !== 'ambiente' && x.tipo !== 'musica');
     const pad = (x, modo) => `<button class="pad${loops[x.id] ? ' on' : ''}" type="button" data-som="${esc(x.id)}" data-modo="${modo}" ${gm ? '' : 'disabled'} aria-pressed="${!!loops[x.id]}"><b>${esc(x.nome)}</b><small>${modo === 'loop' ? (loops[x.id] ? 'tocando' : 'ambiente') : 'efeito'}${x.pronto ? '' : ' · arquivo'}</small>${gm && !x.pronto ? `<span class="del" role="button" tabindex="0" data-apaga-som="${esc(x.id)}" aria-label="Apagar ${esc(x.nome)}">×</span>` : ''}</button>`;
     const mus = S.musicaAtual(), tocando = (mus ? ['♪ ' + (S.item(mus.id) || { nome: 'Música' }).nome] : []).concat(Object.keys(loops).map(id => (S.item(id) || { nome: 'Som' }).nome));
-    box.innerHTML = `<div class="titulo-pg"><h1>Sons</h1><p>${gm ? 'O que você tocar aqui toca para todos ao mesmo tempo. Ambientes ficam em loop; efeitos tocam uma vez.' : 'O mestre controla os sons da mesa. Aqui você ajusta o volume no seu aparelho.'}</p></div>
+    box.innerHTML = `<div class="titulo-pg"><h1>Sons</h1><p>${gm ? 'O que você tocar aqui toca para todos ao mesmo tempo. Ambientes ficam em loop; efeitos tocam uma vez.' : 'O mestre controla os sons e o volume da mesa. Aqui você pode silenciar no seu aparelho.'}</p></div>
       <div class="mesa"><div class="col">
       ${gm ? `<div class="cartao"><h2>Ambientes <small>toque para ligar ou desligar</small></h2><div class="pads">${amb.map(x => pad(x, 'loop')).join('')}</div>
         <div class="acoes"><button class="btn sm" type="button" data-acao="parar">Parar todos</button></div></div>
@@ -824,10 +824,13 @@
         ${cartaoPrivado()}${cartaoAuto()}` :
         `<div class="cartao"><h2>Tocando agora</h2>${tocando.length ? `<div class="lista">${tocando.map(n => `<div class="rol"><b>${esc(n)}</b></div>`).join('')}</div>` : '<p class="vazio">Silêncio no vale.</p>'}</div>`}
       </div><div class="col">
+      ${gm ? `<div class="cartao"><h2>Volume da mesa <small>vale para todos</small></h2>
+        <div class="faixa"><span>Sons</span><input type="range" min="0" max="1" step="0.05" value="${S.vol}" data-vol aria-label="Volume dos ambientes e efeitos para todos"><b>${Math.round(S.vol * 100)}%</b></div>
+        <div class="faixa"><span>Música</span><input type="range" min="0" max="1" step="0.05" value="${S.musVol}" data-musvol aria-label="Volume da música para todos"><b>${Math.round(S.musVol * 100)}%</b></div>
+        <p class="vazio">O volume que você deixar aqui é o mesmo no aparelho de todo mundo. Os jogadores só podem silenciar.</p></div>` : ''}
       <div class="cartao"><h2>No seu aparelho</h2>
-        <div class="faixa"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value="${S.vol}" data-vol aria-label="Volume dos sons"><b>${Math.round(S.vol * 100)}%</b></div>
-        <div class="faixa"><span>Música</span><input type="range" min="0" max="1" step="0.05" value="${S.musVol}" data-musvol aria-label="Volume da música"><b>${Math.round(S.musVol * 100)}%</b></div>
-        <label class="chave"><input type="checkbox" data-mudo ${S.mudo ? 'checked' : ''}><span>Silenciar os sons da mesa<small>A call continua normal.</small></span></label>
+        ${gm ? '' : `<p class="vazio">O mestre define o volume da mesa: sons ${Math.round(S.vol * 100)}%, música ${Math.round(S.musVol * 100)}%.</p>`}
+        <label class="chave"><input type="checkbox" data-mudo ${S.mudo ? 'checked' : ''}><span>Silenciar os sons da mesa<small>Só no seu aparelho. A call continua normal.</small></span></label>
         ${S.ac && S.ac.state === 'running' ? '' : '<p class="vazio">O navegador só libera o som depois do primeiro toque na página. Toque em qualquer lugar.</p>'}</div>
       ${gm ? `<div class="cartao"><h2>Seus arquivos <small>até 3 MB cada</small></h2>
         <p class="vazio">MP3 ou OGG curtos funcionam melhor. Ficam guardados na mesa e aparecem acima.</p>

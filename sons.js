@@ -167,8 +167,9 @@
     async apagar(id) { try { const d = await this.abre(); if (d) d.transaction('a', 'readwrite').objectStore('a').delete(id); } catch {} }
   };
   const S = (SV.sons = {
-    ac: null, master: null, vol: clamp(SV.ls.get('somVol', 0.8), 0, 1), mudo: !!SV.ls.get('somMudo', false), bloqueado: false,
-    musVol: clamp(SV.ls.get('musVol', 0.7), 0, 1), musG: null, musH: null, musN: '',
+    /* volume dos sons e da música: o mestre decide e vale para todos (sons/vol). Silenciar é de cada aparelho. */
+    ac: null, master: null, vol: 0.8, mudo: !!SV.ls.get('somMudo', false), bloqueado: false,
+    musVol: 0.7, musG: null, musH: null, musN: '',
     lib: {}, estado: {}, tocando: new Map(), buffers: new Map(), ultimoEfeito: SV.ls.get('somUltimo', ''), listeners: new Set(),
     avisa() { for (const f of this.listeners) try { f(); } catch {} },
     onChange(f) { this.listeners.add(f); return () => this.listeners.delete(f); },
@@ -183,12 +184,19 @@
       return this.ac;
     },
     aplicaVol() { if (this.master) { this.master.gain.setTargetAtTime(this.mudo ? 0 : this.vol, this.ac.currentTime, 0.1); this.musG.gain.setTargetAtTime(this.musVol, this.ac.currentTime, 0.1); } },
-    setMusVol(v) { this.musVol = clamp(v, 0, 1); SV.ls.set('musVol', this.musVol); this.aplicaVol(); this.avisa(); },
-    setVol(v) { this.vol = clamp(v, 0, 1); SV.ls.set('somVol', this.vol); this.aplicaVol(); this.avisa(); },
+    /* só o mestre muda o volume; vai para o banco e todo mundo aplica o mesmo */
+    gravaVol() { clearTimeout(this.tVol); this.tVol = setTimeout(() => { this.tVol = null; SV.db.set('sons/vol', { sons: this.vol, musica: this.musVol, t: Date.now() }).catch(() => SV.toast('Não deu para gravar o volume.', 'err')); }, 250); },
+    setMusVol(v) { if (!SV.isGM) return; this.musVol = clamp(v, 0, 1); this.aplicaVol(); this.gravaVol(); },
+    setVol(v) { if (!SV.isGM) return; this.vol = clamp(v, 0, 1); this.aplicaVol(); this.gravaVol(); },
     setMudo(m) { this.mudo = !!m; SV.ls.set('somMudo', this.mudo); this.aplicaVol(); this.avisa(); },
     init() {
       SV.db.on('sons/lib', v => { this.lib = v || {}; this.avisa(); this.aplica(); });
       SV.db.on('sons/estado', v => { this.estado = v || {}; this.aplica(); this.avisa(); this.autoAplica(); });
+      SV.db.on('sons/vol', v => {
+        if (SV.isGM && this.tVol) return; // o mestre está mexendo: vale o que está na tela dele
+        this.vol = v && v.sons != null ? clamp(+v.sons, 0, 1) : 0.8; this.musVol = v && v.musica != null ? clamp(+v.musica, 0, 1) : 0.7;
+        this.aplicaVol(); this.avisa();
+      });
       /* som privado: cada jogador só lê o próprio canal (regras do banco) */
       if (SV.me && SV.me.uid) SV.db.on('sons_priv/' + SV.me.uid, v => { this.priv = v || null; this.tocaPriv(); });
       /* sons automáticos: as regras ficam na mesa; só o mestre aplica (evita ordens repetidas) */
