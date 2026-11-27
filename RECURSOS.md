@@ -93,3 +93,9 @@ Cole o arquivo em Firebase → Realtime Database → Regras e publique. Os camin
 - `mesa/cheia`;
 - a validação de `pedidos` (só o mestre manda mensagem marcada como dele);
 - as travas de `fichas/<id>`: jogador não muda `nivel`, `nex`, `perfil` nem `ocupacao`, e ficha nova de jogador nasce com nível 1 e NEX 0.
+
+## Peças dentro dos cenários e cópias dos NPCs (27/11/2026)
+
+- **Arrastar dentro das casas:** a peça entra pela porta e anda pelos cômodos. Ela anda na altura do andar em que está, sobe ou desce a escada degrau por degrau quando entra pela ponta certa e passa por baixo da escada sem subir. Olhando um andar (botões Andar), as peças dos andares escondidos somem junto.
+- **Cópias dos NPCs:** além da peça do vale, um NPC pode ter uma cópia em cada cenário (`c_<ficha>_<cenário>`), com o lugar de dia, de noite e de madrugada. A tabela fica em `mestre/rotinaCen` (só o mestre). Quando o mestre muda o horário, cada cópia vai para o lugar do horário; sem lugar, ela se esconde. NPC escondido na ficha fica escondido também nas cópias; NPC morto não aparece.
+- **No painel Peças, dentro de um cenário:** "Cópia" põe uma cópia do NPC ali, com lugar no horário atual; "Guardar os lugares" grava onde as cópias estão como o lugar delas no horário atual (cópia escondida = fora daquele cenário naquele horário); "×" numa cópia tira a cópia e a linha dela da tabela.
