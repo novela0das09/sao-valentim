@@ -3737,9 +3737,15 @@ function predio(c, o) {
     if (!o.semCunhal) for (const [x, z] of [[X0, Z0], [X0 + W, Z0], [X0, Z0 + D], [X0 + W, Z0 + D]]) CX.caixa(g, 0.34, topo + 0.05, 0.34, x, 0, z, mC, 0, false);
   }
   /* escadas: degraus de um andar para o outro, ao longo de z (sobem na direção -z) */
-  for (const e of escadas) { const n = Math.max(6, Math.round((e.y1 - e.y0) / 0.18)), dz = (e.z1 - e.z0) / n, m = CX.matTex('madeira', 1, 1, 0x5e4330);
-    for (let i = 0; i < n; i++) CX.caixa(g, e.x1 - e.x0, (e.y1 - e.y0) / n * (i + 1), Math.abs(dz) + 0.01, (e.x0 + e.x1) / 2, e.y0, e.z1 - dz * (i + 0.5), m, 0, i % 4 === 0);
-    const cor = CX.matTex('madeira', 1, 1, 0x3e2a1e); const cc = CX.caixa(g, 0.05, 0.05, Math.hypot(e.z1 - e.z0, e.y1 - e.y0), e.x0 + 0.03, 0, (e.z0 + e.z1) / 2, cor); cc.rotation.x = Math.atan2(e.y1 - e.y0, e.z1 - e.z0); cc.position.y = (e.y0 + e.y1) / 2 + 0.95; }
+  for (const e of escadas) { const n = Math.max(6, Math.round((e.y1 - e.y0) / 0.18)), dz = (e.z1 - e.z0) / n, m = CX.matTex('madeira', 1, 1, 0xa07a52), mb = CX.matTex('madeira', 1, 1, 0xc49a6a);
+    for (let i = 0; i < n; i++) { const h = (e.y1 - e.y0) / n * (i + 1), zc = e.z1 - dz * (i + 0.5);
+      CX.caixa(g, e.x1 - e.x0, h, Math.abs(dz) + 0.01, (e.x0 + e.x1) / 2, e.y0, zc, m, 0, i % 4 === 0);
+      CX.caixa(g, e.x1 - e.x0 + 0.02, 0.035, Math.abs(dz) + 0.05, (e.x0 + e.x1) / 2, e.y0 + h - 0.03, zc - Math.sign(dz) * 0.02, mb, 0, false); } // a borda clara de cada degrau: dá para ver a escada de cima
+    /* corrimão dos dois lados, com balaústres, e uma luz em cima da escada (o vão da escada costuma ficar escuro) */
+    const cor = CX.matTex('madeira', 1, 1, 0x4e3424), L = Math.hypot(e.z1 - e.z0, e.y1 - e.y0), ang = Math.atan2(e.y1 - e.y0, e.z1 - e.z0);
+    for (const xr of [e.x0 + 0.04, e.x1 - 0.04]) { const cc = CX.caixa(g, 0.06, 0.06, L, xr, 0, (e.z0 + e.z1) / 2, cor, 0, false); cc.rotation.x = ang; cc.position.y = (e.y0 + e.y1) / 2 + 0.95;
+      for (let i = 0; i <= n; i += 2) { const t = i / n, z = e.z1 + (e.z0 - e.z1) * t, y = e.y0 + (e.y1 - e.y0) * t; CX.caixa(g, 0.04, 0.95, 0.04, xr, y, z, cor, 0, false); } }
+    const l = new THREE.PointLight(0xffd9a0, 0, 7, 1.6); l.position.set((e.x0 + e.x1) / 2, Math.max(e.y0, e.y1) + 2.2, (e.z0 + e.z1) / 2); g.add(l); (c.luzes ||= []).push({ l, i: 1.2 }); }
   if (o.placa) { const p = CX.texto([].concat(o.placa), Math.min(W * 0.5, 5), 0.8, { fundo: o.placaFundo || '#1d2620', cor: '#e8e2cc', fonte: 54 }); p.position.set(0, 2.85, D / 2 + 0.11); g.add(p); }
   /* a altura do chão: o andar mais alto que fica abaixo da dica (a peça ou a câmera dizem em que altura estão) */
   c.alt = (x, z, yh = 0) => {
