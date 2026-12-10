@@ -3556,7 +3556,7 @@ cenario({
 cenario({
   id: 'c-altar', nome: 'Altar de Remanso', para: 'o altar de Remanso', curto: 'Altar de Remanso', em: 'no altar de Remanso', grupo: 'Chefes', dica: 'a Vazia · sessão 12',
   sub: 'Remanso · o fundo do vale', interno: true, nevoaVerde: true, ceu: 0x1a2622, neblinaCor: 0x22302a, densD: 0.04, densN: 0.05,
-  nota: 'O altar de pedra no círculo central; três círculos ligados por linhas de nomes e um quarto sem ligação; a mão esquerda de criança em cera preta. R1–R3 (painel) são de onde saem os Rostos Lisos. Há um tripé para o vídeo do Ícaro e um varal para as fotos do Kuuro. A escolha final não é automática.',
+  nota: 'O altar de pedra no círculo central; três círculos ligados por linhas de nomes e um quarto sem ligação; a mão esquerda de criança em cera preta. R1–R3 (painel) são de onde saem os Rostos Lisos. Há um tripé com uma câmera e um varal de fotos. A escolha final não é automática.',
   alt: (x, z) => (Math.hypot(x, z) < 3.2 ? 0.4 : 0), longe: 45, polar: 0.7,
   cams: [['O altar', { pos: [0, 3.5, 11], alvo: [0, 1, 0] }], ['Os círculos', { pos: [0, 13, 4], alvo: [0, 0, 0] }], ['A mão de cera', { pos: [1.5, 1.6, 2], alvo: [0.4, 0.95, 0.3] }], ['As passagens', { pos: [-9, 2, 9], alvo: [-12, 1.5, -2] }]],
   painel(c) { return `<div class="pc-l"><button class="btn${CEN_EST.alMasc ? ' on' : ''}" type="button" data-al-masc>A máscara dourada</button><button class="btn${c.verRotulos ? ' on' : ''}" type="button" data-cem-num>R1–R3</button></div>`; },
@@ -3585,7 +3585,7 @@ cenario({
     c.agua = new THREE.Mesh(new THREE.RingGeometry(9.5, 26, 48), new THREE.MeshStandardMaterial({ color: 0x24302a, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.85, normalMap: TEX.lodo ? repetida(TEX.lodo, 6, 6) : null })); c.agua.rotation.x = -Math.PI / 2; c.agua.position.y = 0.12; c.agua.userData.semColisao = true; g.add(c.agua);
     /* a máscara dourada (o mestre mostra) */
     { const t = new THREE.TextureLoader().load('img/vazia.png'); t.colorSpace = THREE.SRGBColorSpace; c.masc = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, fog: false })); c.masc.position.set(0, 2.6, 0); c.masc.visible = false; c.masc.userData.semColisao = true; g.add(c.masc); c.mascL = new THREE.PointLight(0xffd27a, 0, 16, 1.4); c.mascL.position.set(0, 2.8, 0.8); g.add(c.mascL); }
-    /* tripé com a câmera do vídeo do Ícaro e o varal com as fotos do Kuuro */
+    /* tripé com câmera e varal de fotos */
     { const m = new THREE.MeshStandardMaterial({ color: 0x1e1e1e, metalness: 0.5, roughness: 0.4 }); for (let i = 0; i < 3; i++) { const p = CX.cil(g, 0.012, 0.012, 1.5, 5 + Math.cos(i * 2.1) * 0.25, 0, 3 + Math.sin(i * 2.1) * 0.25, m, 5); p.rotation.z = Math.cos(i * 2.1) * 0.15; p.rotation.x = Math.sin(i * 2.1) * -0.15; } CX.caixa(g, 0.28, 0.16, 0.14, 5, 1.45, 3, m); }
     { const corda = CX.cil(g, 0.006, 0.006, 4, -5, 1.9, 3, new THREE.MeshStandardMaterial({ color: 0x7a6a50 }), 4); corda.rotation.z = Math.PI / 2; corda.position.y = 1.9;
       for (let i = 0; i < 5; i++) CX.quadro(g, -6.6 + i * 0.8, 1.88, 3.02, 0, 0.3, 0.22); }

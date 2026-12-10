@@ -307,14 +307,23 @@
     return `${barraModo()}<div class="c-barra-top"><label class="c-check"><input type="checkbox" data-c="extras"${C.extras ? ' checked' : ''}> Mostrar NPCs e inimigos visíveis</label><span class="vazio">Os botões − e + mudam a ficha na hora, e o jogador vê.</span></div>
       ${lista.length ? `<div class="c-grade combate">${lista.map(card).join('')}</div>` : '<p class="vazio">Nenhuma ficha para acompanhar.</p>'}`;
   }
+  const linhaPJ = f => `<div class="c-jog-f"><b>${esc(f.nome)}</b><span>PV ${esc(f.pv.v)}/${esc(f.pv.m)} · PD ${esc(f.pd.v)}/${esc(f.pd.m)}</span><button class="btn sm" type="button" data-c="abrir" data-fid="${esc(f.id)}">Abrir ficha</button><button class="btn sm${C.arqConf === f.id ? ' red' : ''}" type="button" data-c="arq-pj" data-fid="${esc(f.id)}" title="Guarda a ficha inteira no arquivo do mestre e tira o personagem da mesa. Nada é apagado.">${C.arqConf === f.id ? 'Confirmar: arquivar ' + esc(f.nome) + '?' : 'Arquivar'}</button></div>`;
+  function vArquivo() {
+    if (!C.arq) { if (!C.arqLendo) { C.arqLendo = true; SV.F.arquivo().then(a => { C.arq = a || {}; C.arqLendo = false; desenha(); }); } return ''; }
+    const l = Object.entries(C.arq).filter(([, a]) => a && a.ficha).sort((a, b) => (a[1].quando || 0) - (b[1].quando || 0));
+    if (!l.length) return '';
+    return `<section class="cartao c-arq"><h2>Arquivo · personagens que saíram <small>só você vê · nada foi apagado</small></h2>
+      ${l.map(([fid, a]) => `<div class="c-jog-f"><b>${esc(a.nome || 'Sem nome')}</b><span>temporada ${esc(a.temporada || '1')} · ${esc(a.jogador || 'sem jogador')} · arquivado ${esc(_.quando(a.quando))}</span><button class="btn sm" type="button" data-c="arq-volta" data-fid="${esc(fid)}" title="Devolve a ficha, a peça do mapa e o perfil para a mesa.">Restaurar</button></div>`).join('')}</section>`;
+  }
   function vJogadores() {
     const jog = Object.entries(_.D.users || {}).filter(([u, x]) => x && !_.ehGM(u)).sort((a, b) => String(a[1].nome).localeCompare(b[1].nome));
-    if (!jog.length) return '<p class="vazio">Nenhum jogador entrou na mesa ainda.</p>';
-    return `<div class="c-jogs">${jog.map(([u, x]) => {
+    if (!jog.length) return '<p class="vazio">Nenhum jogador entrou na mesa ainda.</p>' + vArquivo();
+    const semDono = pjs().filter(f => !f.dono || !(_.D.users || {})[f.dono]);
+    return `<p class="vazio">Jogador que saiu da campanha: use <b>Arquivar</b> na ficha. A ficha, a peça e o perfil vão para o arquivo do mestre e somem para os jogadores; nada é apagado e dá para restaurar.</p><div class="c-jogs">${jog.map(([u, x]) => {
       const fs = pjs().filter(f => f.dono === u), on = online(u);
       return `<section class="cartao c-jog"><h2>${esc(x.nome || 'Sem nome')} <small><span class="ponto${on ? ' on' : ''}"></span>${on ? 'online agora' : x.visto ? 'visto ' + esc(_.quando(x.visto)) : 'offline'}</small></h2>
-        ${fs.length ? fs.map(f => `<div class="c-jog-f"><b>${esc(f.nome)}</b><span>PV ${esc(f.pv.v)}/${esc(f.pv.m)} · PD ${esc(f.pd.v)}/${esc(f.pd.m)}</span><button class="btn sm" type="button" data-c="abrir" data-fid="${esc(f.id)}">Abrir ficha</button></div>`).join('') : '<p class="vazio">Ainda sem ficha.</p>'}</section>`;
-    }).join('')}</div>`;
+        ${fs.length ? fs.map(linhaPJ).join('') : '<p class="vazio">Ainda sem ficha.</p>'}</section>`;
+    }).join('')}${semDono.length ? `<section class="cartao c-jog"><h2>Fichas de jogador sem dono na mesa</h2>${semDono.map(f => linhaPJ(f)).join('')}</section>` : ''}</div>${vArquivo()}`;
   }
   function itemEv(id, e, curto) {
     const acoes = curto ? '' : `<div class="c-ev-ac">
@@ -512,6 +521,11 @@
     if (a.startsWith('rel-') && cliqueRel(a, b)) return;
     if (a === 'nota-rapida') { e.stopPropagation(); _.notaRapida(); }
     else if (a === 'abrir') SV.F.abrir(fid);
+    else if (a === 'arq-pj') {
+      if (C.arqConf !== fid) { C.arqConf = fid; desenha(); setTimeout(() => { if (C.arqConf === fid) { C.arqConf = ''; desenha(); } }, 6000); return; }
+      C.arqConf = ''; b.disabled = true; SV.F.arquivar(fid).then(() => { C.arq = null; desenha(); });
+    }
+    else if (a === 'arq-volta') { b.disabled = true; SV.F.restaurar(fid).then(() => { C.arq = null; desenha(); }); }
     else if (a === 'cena-modo') { if (SV.F.setModo) { SV.F.setModo(b.dataset.m || ''); SV.toast(b.dataset.m ? 'Modo de ' + (b.dataset.m === 'combate' ? 'combate' : 'investigação') + ' aberto para a mesa.' : 'Cena livre.'); } desenha(); }
     else if (a === 'menos' || a === 'mais') ajusta(fid, b.dataset.r, a === 'mais' ? 1 : -1);
     else if (a === 'expandir') { C.abertos[fid] = !C.abertos[fid]; desenha(); }

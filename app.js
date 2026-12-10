@@ -237,9 +237,48 @@
     perfisEnviados = j;
     (Object.keys(out).length ? SV.db.set('users/' + me + '/pj', out) : SV.db.remove('users/' + me + '/pj')).catch(() => { perfisEnviados = null; });
   }
+  /* personagens arquivados (temporada anterior): o mestre guarda a ficha inteira em mestre/arquivo e só a lista de ids
+     fica pública, em users/<mestre>/arquivados, para que o navegador de um jogador antigo não recrie a ficha */
+  const arquivados = () => { const s = new Set(); for (const [u, x] of Object.entries(D.users || {})) if (ehGM(u) && x && x.arquivados && typeof x.arquivados === 'object') for (const id of Object.keys(x.arquivados)) s.add(id); return s; };
+  async function arquivar(fid, temporada) {
+    if (!SV.isGM) return false;
+    const db = SV.db, ler = async c => { try { return await db.get(c); } catch (e) { return null; } };
+    const ficha = await ler('fichas/' + fid);
+    if (!ficha) { SV.toast('Essa ficha não está mais na mesa.'); return false; }
+    const dono = ficha.dono || '', pc = 'f_' + fid;
+    const pacote = { temporada: String(temporada || '1'), quando: Date.now(), nome: String(ficha.nome || 'Sem nome'), dono, jogador: nomeDe(dono),
+      ficha, peca: await ler('pecas/' + pc), pecaGM: await ler('pecas_gm/' + pc), perfil: dono ? await ler('users/' + dono + '/pj/' + fid) : null, npc: await ler('npcs/' + fid) };
+    try { await db.set('mestre/arquivo/' + fid, pacote); } catch (e) { SV.toast('Não deu para arquivar (' + (e.code || e.message) + '). Nada foi tirado da mesa.', 'err'); return false; }
+    /* só tira da mesa depois de conferir que a cópia ficou no banco */
+    const conf = await ler('mestre/arquivo/' + fid);
+    if (!conf || !conf.ficha) { SV.toast('A cópia não foi confirmada no banco. Nada foi tirado da mesa.', 'err'); return false; }
+    await db.set('users/' + SV.me.uid + '/arquivados/' + fid, true).catch(() => {});
+    delete D.fichas[fid]; delete enviado[fid];
+    for (const c of ['fichas/' + fid, 'pecas/' + pc, 'pecas_gm/' + pc, 'npcs/' + fid]) await db.remove(c).catch(() => {});
+    SV.M && SV.M.remover && SV.M.remover(pc);
+    avisa('fichas'); avisa('arquivo');
+    SV.toast(pacote.nome + ' foi para o arquivo. Dá para restaurar na Central → Jogadores.');
+    return true;
+  }
+  async function restaurar(fid) {
+    if (!SV.isGM) return false;
+    let a = null; try { a = await SV.db.get('mestre/arquivo/' + fid); } catch (e) {}
+    if (!a || !a.ficha) { SV.toast('Não achei esse personagem no arquivo.'); return false; }
+    try {
+      await SV.db.remove('users/' + SV.me.uid + '/arquivados/' + fid);
+      await SV.db.set('fichas/' + fid, a.ficha);
+      if (a.peca) await SV.db.set('pecas/f_' + fid, a.peca);
+      if (a.pecaGM) await SV.db.set('pecas_gm/f_' + fid, a.pecaGM);
+      if (a.npc) await SV.db.set('npcs/' + fid, a.npc);
+      await SV.db.remove('mestre/arquivo/' + fid);
+    } catch (e) { SV.toast('Não deu para restaurar (' + (e.code || e.message) + ').', 'err'); return false; }
+    avisa('arquivo'); SV.toast(a.nome + ' voltou para a mesa.');
+    return true;
+  }
   /* grava uma ficha no banco, só se mudou */
   function grava(f) {
     const me = SV.me.uid;
+    if (arquivados().has(f.id)) return false;
     if (!SV.isGM) { f.dono ||= me; f.papel = 'pj'; }
     f.papel ||= 'pj'; f.dono ??= ''; f.criado ||= Date.now();
     const json = JSON.stringify(f);
@@ -305,10 +344,10 @@
   SV.F = {
     /* o que os outros jogadores mostram dos personagens deles: nome, retrato, idade, aparência, breve descrição */
     outros() {
-      const me = SV.me.uid, out = [];
+      const me = SV.me.uid, out = [], arq = arquivados();
       for (const [u, x] of Object.entries(D.users || {})) {
         if (u === me || !x || !x.pj || typeof x.pj !== 'object') continue;
-        for (const [id, p] of Object.entries(x.pj)) if (p && p.nome) out.push(Object.assign({}, p, { id, dono: u, jogador: x.nome || 'Jogador' }));
+        for (const [id, p] of Object.entries(x.pj)) if (p && p.nome && !arq.has(id)) out.push(Object.assign({}, p, { id, dono: u, jogador: x.nome || 'Jogador' }));
       }
       return out.sort((a, b) => (a.criado || 0) - (b.criado || 0) || String(a.nome).localeCompare(b.nome));
     },
@@ -320,6 +359,9 @@
     sessao() { return SV.isGM && SV.central && SV.central.sessao ? SV.central.sessao() : null; },
     reconhecer(npcId) { if (SV.isGM && SV.central && SV.central.reconhecer) SV.central.reconhecer(npcId); },
     isGM: () => !!SV.isGM,
+    arquivar, restaurar, arquivados,
+    async arquivo() { if (!SV.isGM) return {}; try { return (await SV.db.get('mestre/arquivo')) || {}; } catch (e) { return {}; } },
+    onArquivo(cb) { return ouve('arquivo', () => cb()); },
     nexLivre: () => !!D.nexLivre,
     onNexLivre(cb) { return ouve('nexLivre', () => cb()); },
     setNexLivre(v) { if (SV.isGM) SV.db.set('mesa/nexLivre', v ? true : null).catch(e => SV.toast('Não deu para mudar (' + (e.code || e.message) + ').', 'err')); },
@@ -606,8 +648,8 @@
       p.inert = k !== a;
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
-    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=62' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=36' + location.search.replace('?', '&'); }
+    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=63' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=37' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
