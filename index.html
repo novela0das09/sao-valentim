@@ -362,6 +362,36 @@ main { position: relative; min-height: 0; }
 .c-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .c-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; display: grid; gap: 4px; }
 .c-kpi b { font: 30px/1 var(--f-display); color: var(--paper); }
+/* quadro de pistas */
+.q-chip { background: var(--panel-2); border: 1px solid var(--line-2); color: var(--paper-2); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-family: inherit; cursor: pointer; margin: 2px 4px 2px 0; }
+.q-chip.on { border-color: var(--gold); color: var(--gold); background: rgba(225, 180, 90, 0.1); }
+.q-chip:disabled { opacity: .7; cursor: default; }
+.q-fil { margin-bottom: 10px; }
+.q-p { border-top: 1px solid var(--line); padding: 10px 0; }
+.q-p.falsa .q-p-t { text-decoration: line-through; text-decoration-color: var(--muted); }
+.q-p-l { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.q-p-t { background: none; border: 0; padding: 0; color: var(--paper); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.q-p-t:hover { color: var(--gold); }
+.q-tag { font: 11px var(--f-type); color: var(--muted); border: 1px solid var(--line-2); border-radius: 3px; padding: 1px 6px; }
+.q-tag.ok { color: var(--ok); border-color: rgba(127, 191, 106, .4); }
+.q-tag.falsa { color: var(--red); border-color: var(--red-soft); }
+.q-p-c { margin-top: 4px; font-size: 13px; color: var(--paper-2); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.q-seta { color: var(--gold); }
+.q-p-ed { margin-top: 8px; padding: 10px 12px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 4px; display: grid; gap: 8px; }
+.q-txt { margin: 0; white-space: pre-wrap; color: var(--paper-2); font-size: 13px; }
+.q-lin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.q-lin > b { font-size: 12px; color: var(--muted); margin-right: 6px; font-weight: 600; }
+.q-lab { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.q-c { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 6px; }
+.q-c-l { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.q-c-l span { color: var(--paper-2); font-size: 13px; flex: 1; }
+.q-c.fraca .q-c-l span { color: var(--gold); }
+.q-c .c-barra { display: block; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.q-c .c-barra i { display: block; height: 100%; background: var(--ok); }
+.q-c-p { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.q-c-p .ok { color: var(--ok); }
+.q-nova { margin-top: 12px; display: grid; gap: 8px; }
+.q-nova summary { cursor: pointer; color: var(--paper-2); }
 .c-kpi b small { font-size: 16px; color: var(--muted); }
 .c-kpi span { color: var(--paper-2); font-size: 13px; }
 .c-kpi.tem b { color: var(--gold); } .c-kpi.mal b { color: var(--red); }
@@ -598,7 +628,8 @@ main { position: relative; min-height: 0; }
 <script src="voz.js?v=2"></script>
 <script src="sons.js?v=7"></script>
 <script src="app.js?v=73"></script>
-<script src="central.js?v=5"></script>
+<script src="quadro.js?v=1"></script>
+<script src="central.js?v=6"></script>
 <script src="trilha.js?v=2"></script>
 <script src="siglas.js?v=1"></script>
 </body>
