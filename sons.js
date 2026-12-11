@@ -271,7 +271,7 @@
       if (n === this.musN && (quer === !!this.musH || this.musFalhou === n)) return;
       this.musN = n;
       const velho = this.musH; this.musH = null;
-      if (velho) velho.then(x => { if (!x) return; const rapido = m && m.corte; x.g.gain.setTargetAtTime(0.0001, this.ac.currentTime, rapido ? 0.03 : 1.2); setTimeout(() => { try { x.parar(); } catch {} x.g.disconnect(); }, rapido ? 300 : 5000); });
+      if (velho) velho.then(x => { if (!x) return; const rapido = m && m.corte; x.g.gain.setTargetAtTime(0.0001, this.ac.currentTime, rapido ? 0.03 : m && m.silencio && m.quieto ? 0.45 : 1.2); setTimeout(() => { try { x.parar(); } catch {} x.g.disconnect(); }, rapido ? 300 : 5000); });
       if (m && m.id && !m.corte && !m.silencio) {
         const h = this.toca(m.id, m.loop !== false, 1, this.musG);
         this.musH = h;
@@ -280,12 +280,15 @@
       this.avisa();
     },
     musicaAtual() { const m = this.estado && this.estado.musica; return m && m.id && !m.corte && !m.silencio ? m : null; },
-    musica(id, loop = true) { if (SV.isGM && id) SV.db.set('sons/estado/musica', { id, loop: !!loop, t: Date.now(), n: SV.uid() }); },
+    musica(id, loop = true) { if (SV.isGM && id) SV.db.update('sons/estado', { musica: { id, loop: !!loop, t: Date.now(), n: SV.uid() }, quieto: null }); },
     cortar() { if (SV.isGM) SV.db.set('sons/estado/musica', { corte: true, t: Date.now(), n: SV.uid() }); },
     /* silêncio: música e ambientes somem devagar; efeitos e sons privados continuam */
-    silencio() { if (SV.isGM) SV.db.update('sons/estado', { musica: { silencio: true, t: Date.now(), n: SV.uid() }, loops: null, auto: null }); },
+    silencio() { if (SV.isGM) SV.db.update('sons/estado', { musica: { silencio: true, quieto: true, t: Date.now(), n: SV.uid() }, loops: null, auto: null, quieto: true }); },
+    /* silêncio intencional: enquanto estiver ligado, nenhuma regra automática religa o som (o mestre decide quando o som volta) */
+    quieto() { return !!(this.estado && this.estado.quieto); },
+    voltarSom() { if (!SV.isGM) return; SV.db.set('sons/estado/quieto', null).then(() => { this.ultAuto = ''; this.autoAplica(); }); },
     /* volta para o ambiente do lugar: tira a música e reaplica os sons automáticos da cena */
-    ambiente() { if (!SV.isGM) return; SV.db.set('sons/estado/musica', { silencio: true, t: Date.now(), n: SV.uid() }).then(() => { this.ultAuto = ''; this.autoAplica(); }); },
+    ambiente() { if (!SV.isGM) return; SV.db.update('sons/estado', { musica: { silencio: true, t: Date.now(), n: SV.uid() }, quieto: null }).then(() => { this.ultAuto = ''; this.autoAplica(); }); },
     /* ---------- som privado ---------- */
     tocaPriv() {
       const p = this.priv; if (!p || !p.n || p.n === this.ultimoPriv) return;
@@ -308,7 +311,7 @@
     },
     regraVale(r, a) { return (!r.mapa || r.mapa === a.mapa) && (!r.periodo || r.periodo === a.periodo || (r.periodo === 'noite' && a.periodo === 'madrugada')) && (!r.clima || r.clima === a.clima) && (!r.agua || r.agua === a.agua); },
     autoAplica() {
-      if (!SV.isGM || !this.auto || this.auto.ligado === false) return;
+      if (!SV.isGM || !this.auto || this.auto.ligado === false || this.quieto()) return;
       const a = this.cenaAtual(), quer = {};
       for (const r of Object.values(this.auto.regras || {})) if (r && this.regraVale(r, a)) for (const id of Object.keys(r.sons || {})) quer[id] = 1;
       const loops = (this.estado && this.estado.loops) || {}, eram = (this.estado && this.estado.auto) || {}, muda = {};
@@ -324,7 +327,7 @@
     setAuto(on) { if (SV.isGM) SV.db.set('sons/auto/ligado', !!on); },
     /* comandos do mestre */
     efeito(id) { if (SV.isGM) SV.db.set('sons/estado/efeito', { id, t: Date.now(), n: SV.uid() }); },
-    loop(id, on) { if (!SV.isGM) return; on ? SV.db.set('sons/estado/loops/' + id, 1) : SV.db.update('sons/estado', { ['loops/' + id]: null, ['auto/' + id]: null }); },
+    loop(id, on) { if (!SV.isGM) return; on ? SV.db.update('sons/estado', { ['loops/' + id]: 1, quieto: null }) : SV.db.update('sons/estado', { ['loops/' + id]: null, ['auto/' + id]: null }); },
     pararTudo() { if (SV.isGM) SV.db.update('sons/estado', { loops: null, auto: null }); },
     pararEfeito() { if (!SV.isGM) return; SV.db.set('sons/estado/efeito', null); for (const h of this.efeitos || []) h.then(x => x && x.fim()); this.efeitos = []; },
     async subir(file, tipo, nome) {

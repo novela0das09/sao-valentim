@@ -863,7 +863,10 @@
     const mus = S.musicaAtual(), tocando = (mus ? ['♪ ' + (S.item(mus.id) || { nome: 'Música' }).nome] : []).concat(Object.keys(loops).map(id => (S.item(id) || { nome: 'Som' }).nome));
     box.innerHTML = `<div class="titulo-pg"><h1>Sons</h1><p>${gm ? 'O que você tocar aqui toca para todos ao mesmo tempo. Ambientes ficam em loop; efeitos tocam uma vez.' : 'O mestre controla os sons e o volume da mesa. Aqui você pode silenciar no seu aparelho.'}</p></div>
       <div class="mesa"><div class="col">
-      ${gm ? `<div class="cartao"><h2>Ambientes <small>toque para ligar ou desligar</small></h2><div class="pads">${amb.map(x => pad(x, 'loop')).join('')}</div>
+      ${gm ? `<div class="cartao c-quieto${S.quieto() ? ' on' : ''}"><h2>Silêncio <small>${S.quieto() ? 'segurado: nada volta sozinho' : 'o susto mais barato que existe'}</small></h2>
+        ${S.quieto() ? `<p class="vazio">Música e ambientes estão desligados para todos, e as regras automáticas esperam. Efeitos e sons privados continuam funcionando.</p><div class="acoes"><button class="btn" type="button" data-acao="voltar-som">Voltar o som do lugar</button></div>`
+          : `<p class="vazio">Música e ambientes somem em uns 2 segundos para todos e ficam assim até você mandar voltar. Tocar uma música ou ligar um ambiente também desfaz.</p><div class="acoes"><button class="btn red" type="button" data-acao="silencio">Silêncio</button></div>`}</div>
+        <div class="cartao"><h2>Ambientes <small>toque para ligar ou desligar</small></h2><div class="pads">${amb.map(x => pad(x, 'loop')).join('')}</div>
         <div class="acoes"><button class="btn sm" type="button" data-acao="parar">Parar todos</button></div></div>
         <div class="cartao"><h2>Efeitos <small>tocam uma vez para todos</small></h2><div class="pads">${efe.map(x => pad(x, 'efeito')).join('')}</div>
           <div class="acoes"><button class="btn sm" type="button" data-acao="parar-efeito">Parar efeito</button></div></div>
@@ -916,6 +919,8 @@
       if (del) { e.stopPropagation(); SV.sons.apagar(del.dataset.apagaSom); return; }
       const b = e.target.closest('button'); if (!b || !SV.isGM) return;
       if (b.dataset.acao === 'parar') SV.sons.pararTudo();
+      if (b.dataset.acao === 'silencio') { SV.sons.ctx(); SV.sons.silencio(); }
+      if (b.dataset.acao === 'voltar-som') SV.sons.voltarSom();
       if (b.dataset.acao === 'parar-efeito') SV.sons.pararEfeito();
       if (b.dataset.apagaRegra) { SV.sons.apagarRegra(b.dataset.apagaRegra); return; }
       const id = b.dataset.som;
