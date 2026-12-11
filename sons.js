@@ -293,7 +293,17 @@
     tocaPriv() {
       const p = this.priv; if (!p || !p.n || p.n === this.ultimoPriv) return;
       this.ultimoPriv = p.n;
-      if (Date.now() - (p.t || 0) < 15000) { if (p.id) { this.ctx(); this.toca(p.id, false, 1); } if (p.txt && SV.lab) SV.lab.mostraTexto(p.txt); else if (p.id) SV.toast('Você ouve algo…'); }
+      /* texto: vale pelo número da mensagem (n), não pelo relógio; aparece uma vez por aparelho, mesmo se a aba estava em segundo plano */
+      if (p.txt && SV.lab) {
+        let visto = ''; try { visto = localStorage.getItem('sv-priv-n') || ''; } catch (e) {}
+        if (visto === p.n) return;
+        try { localStorage.setItem('sv-priv-n', p.n); } catch (e) {}
+        if (p.id) { this.ctx(); this.toca(p.id, false, 1); }
+        SV.lab.mostraTexto(p.txt, p.id);
+        return;
+      }
+      /* só som: perde o sentido depois de um tempo; a janela é larga para tolerar relógios um pouco diferentes */
+      if (Math.abs(Date.now() - (p.t || 0)) < 60000) { this.ctx(); this.toca(p.id, false, 1); SV.toast('Você ouve algo…'); }
     },
     /* o mestre toca para uma ou mais pessoas; ele também ouve, para acompanhar a cena */
     privado(uids, id) {

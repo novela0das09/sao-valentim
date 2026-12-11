@@ -7,19 +7,19 @@
    { on, max, luz: { <fid>: n }, t } */
 (function () {
   const L = { lab: null, desenha: () => {}, sel: {}, atenuar: false };
-  try { L.atenuar = localStorage.getItem('sv-lab-atenuar') === '1'; } catch (e) {}
+  try { L.atenuar = localStorage.getItem('sv-lab-atenuar') === '1'; L.ultimo = localStorage.getItem('sv-lab-ultimo') || ''; } catch (e) {}
   const esc = s => SV.esc(s);
   const obj = v => (v && typeof v === 'object' ? v : {});
   const meus = () => (SV.F && SV.F.lista ? SV.F.lista() : []).filter(f => (f.papel || 'pj') === 'pj' && f.dono === (SV.me && SV.me.uid));
 
   /* ---------- tela do jogador ---------- */
-  let veu = null, pilula = null, carta = null, tCarta = 0;
+  let veu = null, pilula = null, carta = null;
   function monta() {
     if (veu) return;
     veu = document.createElement('div'); veu.id = 'lab-veu'; veu.setAttribute('aria-hidden', 'true');
     pilula = document.createElement('div'); pilula.id = 'lab-luz'; pilula.setAttribute('role', 'status');
     document.body.append(veu, pilula);
-    pilula.addEventListener('click', e => { if (e.target.closest('[data-atenuar]')) { L.atenuar = !L.atenuar; try { localStorage.setItem('sv-lab-atenuar', L.atenuar ? '1' : '0'); } catch (er) {} aplica(); } });
+    pilula.addEventListener('click', e => { if (e.target.closest('[data-reler]') && L.ultimo) { mostraTexto(L.ultimo); return; } if (e.target.closest('[data-atenuar]')) { L.atenuar = !L.atenuar; try { localStorage.setItem('sv-lab-atenuar', L.atenuar ? '1' : '0'); } catch (er) {} aplica(); } });
   }
   function aplica() {
     const lab = L.lab;
@@ -29,25 +29,27 @@
     /* a luz que vale é a do personagem com mais luz entre os do jogador (normalmente só há um) */
     const vals = fs.map(f => +obj(lab.luz)[f.id]).filter(n => !isNaN(n));
     const luz = vals.length ? Math.max(0, Math.min(max, Math.max(...vals))) : max, fr = luz / max;
-    /* raio da lanterna: de 75% da tela (luz cheia) a 18% (no escuro); o centro fica sempre legível */
-    const raio = Math.round(18 + 57 * fr), forca = L.atenuar ? 0.55 : luz === 0 ? 0.97 : 0.93;
+    /* raio da lanterna: de 75% da tela (luz cheia) a 30% (no escuro); o centro fica legível e o topo (abas, call, avisos) fica por cima do véu */
+    const raio = Math.round(30 + 45 * fr), forca = L.atenuar ? 0.55 : luz === 0 ? 0.95 : 0.9;
     veu.style.setProperty('--r', raio + '%'); veu.style.setProperty('--a', forca);
     veu.classList.toggle('apagada', luz === 0); veu.classList.add('on');
     document.documentElement.classList.add('lab-on');
     pilula.hidden = false;
-    pilula.innerHTML = `<span class="lab-chamas" aria-hidden="true">${'<i></i>'.repeat(Math.min(max, 10))}</span><b>${luz === 0 ? 'Escuro' : 'Luz ' + luz + '/' + max}</b><button type="button" data-atenuar aria-pressed="${L.atenuar}" title="Deixa a escuridão mais fraca só na sua tela">${L.atenuar ? 'Escurecer' : 'Atenuar'}</button>`;
+    pilula.innerHTML = `<span class="lab-chamas" aria-hidden="true">${'<i></i>'.repeat(Math.min(max, 10))}</span><b title="Quanto de luz seu personagem ainda tem. O mestre diz o que acontece quando ela acaba.">${luz === 0 ? 'Escuro' : 'Luz ' + luz + '/' + max}</b>${L.ultimo ? '<button type="button" data-reler title="Mostra de novo o último texto que só você recebeu">Reler</button>' : ''}<button type="button" data-atenuar aria-pressed="${L.atenuar}" title="Deixa a escuridão mais fraca só na sua tela">${L.atenuar ? 'Escurecer' : 'Atenuar'}</button>`;
     [...pilula.querySelectorAll('.lab-chamas i')].forEach((i, k) => i.classList.toggle('on', k < Math.round(Math.min(max, 10) * fr)));
   }
   /* texto que só este jogador vê (chega pelo canal privado) */
-  function mostraTexto(txt) {
+  function mostraTexto(txt, som) {
     if (!txt) return;
+    L.ultimo = String(txt); try { localStorage.setItem('sv-lab-ultimo', L.ultimo.slice(0, 1200)); } catch (e) {} if (L.lab && L.lab.on) aplica();
     if (carta) carta.remove();
     carta = document.createElement('div'); carta.id = 'lab-carta'; carta.setAttribute('role', 'alertdialog'); carta.setAttribute('aria-label', 'Só você vê');
     carta.innerHTML = `<small>Só você vê</small><p></p><button type="button" class="btn sm">Fechar</button>`;
     carta.querySelector('p').textContent = String(txt).slice(0, 1200);
-    carta.querySelector('button').addEventListener('click', () => { carta.remove(); carta = null; });
+    /* fica até a pessoa fechar; se o navegador tinha travado o som, o toque em Fechar toca de novo */
+    const travado = som && SV.sons && (!SV.sons.ac || SV.sons.ac.state !== 'running');
+    carta.querySelector('button').addEventListener('click', () => { carta.remove(); carta = null; if (travado) { SV.sons.ctx(); SV.sons.toca(som, false, 1); } });
     document.body.append(carta);
-    clearTimeout(tCarta); tCarta = setTimeout(() => { if (carta) { carta.classList.add('some'); setTimeout(() => { if (carta) { carta.remove(); carta = null; } }, 900); } }, 25000);
   }
 
   /* ---------- painel do mestre (Central → Labirinto) ---------- */
@@ -55,11 +57,12 @@
   function vista() {
     const lab = obj(L.lab), on = !!lab.on, max = Math.max(1, +lab.max || 6), luz = obj(lab.luz);
     const fs = (SV.F.lista ? SV.F.lista() : []).filter(f => (f.papel || 'pj') === 'pj');
-    const D = SV._ ? SV._.D : { users: {} }, jog = Object.entries(D.users || {}).filter(([u, x]) => x && !SV._.ehGM(u)).sort((a, b) => String(a[1].nome).localeCompare(b[1].nome));
+    const D = SV._ ? SV._.D : { users: {} }, donos = new Set(fs.map(f => f.dono)), jog = Object.entries(D.users || {}).filter(([u, x]) => x && !SV._.ehGM(u) && !(D.banidos || {})[u] && donos.has(u)).sort((a, b) => String(a[1].nome).localeCompare(b[1].nome));
     const sons = SV.sons ? SV.sons.todos() : [];
     const pj = u => fs.filter(f => f.dono === u).map(f => f.nome).join(', ');
     return `<section class="cartao lab-gm${on ? ' on' : ''}"><h2>Labirinto da Escuridão <small>${on ? 'ligado: os jogadores veem a lanterna' : 'desligado'}</small></h2>
         <p class="c-dica">Uma cena, não um mapa novo. Você narra os corredores; o site cuida da escassez de luz e do que cada um percebe sozinho. Use em qualquer lugar escuro da história: a mata à noite, o porão, o Remanso.</p>
+        <p class="c-dica">Combine antes, em uma frase, o que gasta luz (ex.: cada teste feito no escuro) e o que acontece quando ela acaba (ex.: um teste de medo). A luz não muda nenhuma regra sozinha: ela só mostra o que você decidiu.</p>
         <div class="c-rel-lin"><button class="btn ${on ? '' : 'red'}" type="button" data-c="lab-on">${on ? 'Desligar a cena' : 'Ligar a cena'}</button>
           <label>Luz máxima <select class="c-in" data-lab="max">${[3, 4, 5, 6, 8, 10].map(n => `<option value="${n}"${n === max ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           <button class="btn sm" type="button" data-c="lab-todos" data-d="-1" title="Cada personagem perde 1 de luz">Todos −1</button>
@@ -72,10 +75,12 @@
       </section>
       <section class="cartao"><h2>Só para alguém <small>cada um percebe uma coisa diferente</small></h2>
         ${jog.length ? `<div class="q-lin">${jog.map(([u, x]) => `<button class="q-chip${L.sel[u] ? ' on' : ''}" type="button" data-c="lab-sel" data-id="${esc(u)}" aria-pressed="${!!L.sel[u]}">${esc(x.nome || 'Jogador')}${pj(u) ? ' · ' + esc(pj(u)) : ''}</button>`).join('')}</div>
-          <label class="q-lab">O que só essa pessoa vê, ouve ou sente<textarea class="c-in" rows="3" id="lab-txt" placeholder="Ex.: a chama da sua vela se inclina para a esquerda, como se alguém respirasse ali."></textarea></label>
-          <div class="c-rel-lin"><label>Som junto (opcional) <select class="c-in" id="lab-som"><option value="">sem som</option>${sons.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select></label>
+          <label class="q-lab">O que só essa pessoa vê, ouve ou sente<textarea class="c-in" rows="3" id="lab-txt" data-lab="txt" placeholder="Ex.: a chama da sua vela se inclina para a esquerda, como se alguém respirasse ali.">${esc(L.rascunho || '')}</textarea></label>
+          <div class="c-rel-lin"><label>Som junto (opcional) <select class="c-in" id="lab-som" data-lab="som"><option value="">sem som</option>${sons.map(x => `<option value="${esc(x.id)}"${L.somSel === x.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
+          <label class="c-chk" title="Se o seu som vai para a call, os outros também ouvem. Use fone."><input type="checkbox" data-lab="junto"${L.junto ? ' checked' : ''}> Ouvir junto (só com fone)</label>
           <button class="btn sm red" type="button" data-c="lab-manda">Mandar só para quem está marcado</button></div>
-          <p class="c-dica">Os outros não recebem nada. Se for o mesmo texto para dois, a dúvida entre eles também é medo.</p>` : '<p class="vazio">Nenhum jogador entrou na mesa ainda.</p>'}
+          <p class="c-dica">Os outros não recebem nada. Se for o mesmo texto para dois, a dúvida entre eles também é medo. Se você compartilhar a tela na call, o que aparece aqui também aparece lá.</p>
+          ${L.log && L.log.length ? `<h3 class="lab-h3">Já mandado nesta sessão</h3><ul class="c-lista">${L.log.slice(0, 10).map(x => `<li><small>${esc(new Date(x.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))} · para ${esc(x.para)}</small> ${esc(x.txt || '(só som)')}</li>`).join('')}</ul>` : ''}` : '<p class="vazio">Nenhum jogador com personagem na mesa ainda.</p>'}
       </section>`;
   }
   function clique(a, b) {
@@ -92,17 +97,32 @@
       const us = Object.keys(L.sel).filter(u => L.sel[u]), t = ((document.getElementById('lab-txt') || {}).value || '').trim(), som = (document.getElementById('lab-som') || {}).value || '';
       if (!us.length) { SV.toast('Marque para quem vai.'); return true; }
       if (!t && !som) { SV.toast('Escreva o que a pessoa percebe ou escolha um som.'); return true; }
-      for (const u of us) SV.db.set('sons_priv/' + u, Object.assign({ t: Date.now(), n: SV.uid() }, som ? { id: som } : {}, t ? { txt: t.slice(0, 1200) } : {}));
-      if (som && SV.sons) { SV.sons.ctx(); SV.sons.toca(som, false, 1); }
-      SV.toast('Mandado só para ' + us.length + (us.length > 1 ? ' pessoas.' : ' pessoa.'));
-      const el = document.getElementById('lab-txt'); if (el) el.value = '';
+      const D = SV._ ? SV._.D : { users: {} }, para = us.map(u => ((D.users || {})[u] || {}).nome || 'jogador').join(', ');
+      b.disabled = true;
+      Promise.all(us.map(u => SV.db.set('sons_priv/' + u, Object.assign({ t: Date.now(), n: SV.uid() }, som ? { id: som } : {}, t ? { txt: t.slice(0, 1200) } : {})))).then(() => {
+        if (som && SV.sons && L.junto) { SV.sons.ctx(); SV.sons.toca(som, false, 1); }
+        const reg = { t: Date.now(), para, txt: t.slice(0, 300), som };
+        (L.log = L.log || []).unshift(reg);
+        SV.db.push('mestre/labLog', reg).catch(() => {});
+        L.rascunho = ''; SV.toast('Enviado para ' + para + '.'); L.desenha();
+      }).catch(e => { b.disabled = false; SV.toast('Não foi enviado (' + (e.code || e.message) + '). Tente de novo.', 'err'); });
       return true;
     }
     else return false;
     L.desenha(); return true;
   }
-  function muda(el) { if (el.dataset.lab === 'max') { const max = +el.value || 6, luz = Object.fromEntries(Object.entries(obj(obj(L.lab).luz)).map(([k, v]) => [k, Math.min(max, +v)])); salva({ max, luz }); return true; } return false; }
-  function liga(desenha) { L.desenha = desenha; }
+  function muda(el) {
+    if (el.dataset.lab === 'som') { L.somSel = el.value; return true; }
+    if (el.dataset.lab === 'junto') { L.junto = el.checked; return true; }
+    if (el.dataset.lab === 'max') { const max = +el.value || 6, luz = Object.fromEntries(Object.entries(obj(obj(L.lab).luz)).map(([k, v]) => [k, Math.min(max, +v)])); salva({ max, luz }); return true; } return false; }
+  function liga(desenha) {
+    L.desenha = desenha;
+    if (L.ligado || !SV.isGM) return; L.ligado = true;
+    /* o rascunho sobrevive aos redesenhos da Central */
+    document.addEventListener('input', e => { if (e.target && e.target.dataset && e.target.dataset.lab === 'txt') L.rascunho = e.target.value; });
+    /* registro do que foi mandado a quem (só o mestre lê), para manter a história coerente */
+    SV.db.on('mestre/labLog', v => { L.log = Object.values(obj(v)).filter(x => x && x.t).sort((a, b) => b.t - a.t).slice(0, 30); if (L.desenha) L.desenha(); });
+  }
 
   /* ouve o estado da cena (todos) */
   function inicia() {

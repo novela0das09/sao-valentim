@@ -46,7 +46,7 @@
           <div class="q-lin"><b>Aponta para</b>${conc.length ? conc.map(([id, c]) => chip(!!p.conc[id], 'q-liga', c.nome, `data-id="${esc(p.id)}" data-cid="${esc(id)}"`)).join('') : '<small>crie uma conclusão abaixo</small>'}</div>
           <div class="q-lin"><b>Quem já sabe</b>${fs.length ? fs.map(f => chip(p.desc || !!p.sabem[f.id], 'q-sabe', f.nome, `data-id="${esc(p.id)}" data-fid="${esc(f.id)}"${p.desc ? ' disabled' : ''}`, p.desc ? 'Revelada no mural: todos sabem' : '')).join('') : '<small>nenhum personagem na mesa</small>'}</div>
           <div class="q-lin">${chip(p.falsa, 'q-falsa', 'Pista falsa', `data-id="${esc(p.id)}"`, 'Leva a um beco sem saída de propósito; não conta para as conclusões')}
-            ${p.desc ? '' : `<button class="btn sm" type="button" data-c="q-revela" data-id="${esc(p.id)}" data-onde="${p.onde}" title="Publica o texto no mural para todos">Revelar no mural</button>`}
+            ${p.desc ? '' : `<button class="btn sm" type="button" data-c="q-revela" data-id="${esc(p.id)}" data-onde="${p.onde}" title="Publica o texto no mural para todos">${Q.conf === 'r:' + p.id ? 'Confirmar: mostrar a todos?' : 'Revelar no mural'}</button>`}
             ${p.onde === 'solta' ? `<button class="btn sm" type="button" data-c="q-apaga" data-id="${esc(p.id)}">${Q.conf === p.id ? 'Confirmar: apagar esta pista?' : 'Apagar'}</button>` : ''}</div>
           <label class="q-lab">Anotação só sua<input class="c-in" type="text" data-q="nota" data-id="${esc(p.id)}" value="${esc(p.nota)}" placeholder="Ex.: o Diego só conta isso se confiarem nele"></label>
         </div>` : ''}
@@ -91,6 +91,8 @@
     else if (a === 'q-sabe') { const x = p(); if (x) meta(id, 'sabem/' + b.dataset.fid, !x.sabem[b.dataset.fid]); }
     else if (a === 'q-falsa') { const x = p(); if (x) meta(id, 'falsa', !x.falsa); }
     else if (a === 'q-revela') {
+      if (Q.conf !== 'r:' + id) { Q.conf = 'r:' + id; setTimeout(() => { if (Q.conf === 'r:' + id) { Q.conf = ''; Q.desenha(); } }, 5000); Q.desenha(); return true; }
+      Q.conf = '';
       if (b.dataset.onde === 'mapa') SV.M.revelarPista3d(id);
       else { const s = Q.d.soltas[id]; if (s) SV.db.push('mesa/mural', { texto: (s.titulo ? s.titulo + '\n\n' : '') + (s.texto || ''), t: Date.now() }).then(() => { SV.db.update('mestre/quadro/soltas/' + id, { revelada: Date.now() }); SV.toast('Pista revelada no mural.'); }); }
     }

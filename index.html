@@ -393,26 +393,28 @@ main { position: relative; min-height: 0; }
 .q-nova { margin-top: 12px; display: grid; gap: 8px; }
 .q-nova summary { cursor: pointer; color: var(--paper-2); }
 /* labirinto: a lanterna na tela do jogador */
-#lab-veu { position: fixed; inset: 0; z-index: 8000; pointer-events: none; opacity: 0; transition: opacity 1.2s ease, background 1.6s ease;
+#lab-veu { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 1.2s ease, background 1.6s ease;
   background: radial-gradient(circle at 50% 55%, transparent calc(var(--r, 60%) - 16%), rgba(0, 0, 0, var(--a, .93)) var(--r, 60%)); }
 #lab-veu.on { opacity: 1; animation: lab-treme 5s ease-in-out infinite; }
 #lab-veu.apagada { background: radial-gradient(circle at 50% 55%, rgba(0, 0, 0, .35) 0, rgba(0, 0, 0, var(--a, .97)) var(--r, 18%)); }
 @keyframes lab-treme { 0%, 100% { filter: brightness(1); } 37% { filter: brightness(.9); } 41% { filter: brightness(1.04); } 70% { filter: brightness(.95); } }
 @media (prefers-reduced-motion: reduce) { #lab-veu.on { animation: none; } }
-#lab-luz { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 8001; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px;
+#lab-luz { position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px;
   background: rgba(10, 8, 8, .85); border: 1px solid var(--line-2); border-radius: 999px; color: var(--paper); font-size: 13px; }
 #lab-luz b { font-weight: 600; white-space: nowrap; }
 #lab-luz button { background: none; border: 1px solid var(--line-2); color: var(--paper-2); border-radius: 999px; padding: 2px 8px; font: 11px inherit; cursor: pointer; }
 .lab-chamas { display: flex; gap: 3px; }
 .lab-chamas i { width: 6px; height: 12px; border-radius: 50% 50% 40% 40%; background: var(--line-2); }
 .lab-chamas i.on { background: linear-gradient(#ffe2a0, #e1923a); box-shadow: 0 0 6px #e1923a88; }
-#lab-carta { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 8002; width: min(420px, calc(100vw - 32px)); padding: 18px 20px 14px;
+#lab-carta { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 65; width: min(420px, calc(100vw - 32px)); padding: 18px 20px 14px;
   background: #0d0a09f2; border: 1px solid var(--gold); border-radius: 6px; box-shadow: 0 10px 40px #000c; display: grid; gap: 10px; transition: opacity .9s; }
 #lab-carta small { font: 11px var(--f-type); color: var(--gold); letter-spacing: .08em; text-transform: uppercase; }
 #lab-carta p { margin: 0; font: 17px/1.5 var(--f-display); color: var(--paper); white-space: pre-wrap; }
 #lab-carta .btn { justify-self: end; }
 #lab-carta.some { opacity: 0; }
 .lab-gm.on { border-color: var(--gold); }
+.lab-h3 { font-size: 13px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+#lab-luz button + button { margin-left: -4px; }
 .lab-l { align-items: center; }
 .lab-barra { display: inline-block; width: 120px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .lab-barra i { display: block; height: 100%; background: linear-gradient(90deg, #e1923a, #ffe2a0); }
@@ -655,12 +657,12 @@ main { position: relative; min-height: 0; }
 <script src="config.js?v=2"></script>
 <script src="core.js?v=7"></script>
 <script src="voz.js?v=2"></script>
-<script src="sons.js?v=8"></script>
-<script src="app.js?v=73"></script>
-<script src="quadro.js?v=2"></script>
-<script src="lab.js?v=1"></script>
+<script src="sons.js?v=9"></script>
+<script src="app.js?v=74"></script>
+<script src="quadro.js?v=3"></script>
+<script src="lab.js?v=2"></script>
 <script src="central.js?v=8"></script>
 <script src="trilha.js?v=2"></script>
-<script src="siglas.js?v=1"></script>
+<script src="siglas.js?v=2"></script>
 </body>
 </html>

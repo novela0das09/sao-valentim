@@ -22,12 +22,17 @@
     for (const n of nos) {
       const t = n.nodeValue; RE.lastIndex = 0;
       if (!t || !RE.test(t) || !n.parentElement || pular(n.parentElement)) continue;
-      const frag = document.createDocumentFragment(); let i = 0; RE.lastIndex = 0;
+      /* só a primeira vez que a sigla aparece em cada bloco ganha o sublinhado; o resto fica como texto comum */
+      const bloco = n.parentElement.closest('p,li,td,th,label,h1,h2,h3,h4,section,div') || n.parentElement, ja = new Set();
+      const frag = document.createDocumentFragment(); let i = 0, mudou = false; RE.lastIndex = 0;
       for (let m; (m = RE.exec(t));) {
+        if (ja.has(m[1]) || bloco.querySelector('abbr.sigla[data-s="' + m[1] + '"]')) continue;
+        ja.add(m[1]); mudou = true;
         if (m.index > i) frag.append(t.slice(i, m.index));
-        const a = document.createElement('abbr'); a.className = 'sigla'; a.title = G[m[1]]; if (!n.parentElement.closest('button,a,label,summary,[role=button],[tabindex]')) a.tabIndex = 0; a.textContent = m[1];
+        const a = document.createElement('abbr'); a.className = 'sigla'; a.dataset.s = m[1]; a.title = G[m[1]]; if (!n.parentElement.closest('button,a,label,summary,[role=button],[tabindex]')) a.tabIndex = 0; a.textContent = m[1];
         frag.append(a); i = m.index + m[1].length;
       }
+      if (!mudou) continue;
       if (i < t.length) frag.append(t.slice(i));
       n.replaceWith(frag);
     }

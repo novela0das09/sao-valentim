@@ -64,7 +64,7 @@
 
   function assina() {
     const db = SV.db, me = SV.me.uid;
-    db.on('users', v => { D.users = v || {}; avisa('users'); render.mesa(); render.voz(); });
+    db.on('users', v => { D.users = v || {}; D.usersOk = true; avisa('users'); render.mesa(); render.voz(); });
     db.update('online/' + me, { t: Date.now() }).catch(() => {});
     db.onDisconnectRemove('online/' + me);
     db.on('online', v => { D.online = v || {}; render.mesa(); });
@@ -278,6 +278,8 @@
   /* grava uma ficha no banco, só se mudou */
   function grava(f) {
     const me = SV.me.uid;
+    /* a lista de arquivados mora em users: antes de ela chegar, espera (senão um navegador antigo recriaria a ficha arquivada) */
+    if (!D.usersOk) { clearTimeout(grava.espera); grava.espera = setTimeout(() => { for (const x of Object.values(D.fichas)) if (x && x.f && x.f.dono === SV.me.uid) grava(x.f); }, 1500); return false; }
     if (arquivados().has(f.id)) return false;
     if (!SV.isGM) { f.dono ||= me; f.papel = 'pj'; }
     f.papel ||= 'pj'; f.dono ??= ''; f.criado ||= Date.now();
@@ -649,7 +651,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=63' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=37' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=38' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
