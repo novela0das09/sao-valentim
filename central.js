@@ -24,7 +24,7 @@
     outros: svg('<circle cx="12" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>')
   };
   const PADRAO = { pvBaixo: 50, pvCrit: 25, pdBaixo: 50, pdCrit: 25, sessao: 1, aviso: true };
-  const VISTAS = [['geral', 'Visão geral'], ['combate', 'Combate'], ['jogadores', 'Jogadores'], ['relacoes', 'Relações'], ['pistas', 'Pistas'], ['notif', 'Notificações'], ['notas', 'Anotações'], ['hist', 'Histórico da sessão'], ['config', 'Configurações']];
+  const VISTAS = [['geral', 'Visão geral'], ['combate', 'Combate'], ['jogadores', 'Jogadores'], ['relacoes', 'Relações'], ['pistas', 'Pistas'], ['lab', 'Labirinto'], ['notif', 'Notificações'], ['notas', 'Anotações'], ['hist', 'Histórico da sessão'], ['config', 'Configurações']];
   const C = { cfg: Object.assign({}, PADRAO), ev: {}, est: {}, cur: {}, prev: {}, recentes: [], pronto: false, base: '', tDiff: 0, tDes: 0,
     vista: 'geral', f: { fid: '', cat: '', modo: 'ativas' }, hf: { fid: '', cat: '', s: '' }, abertos: {}, extras: false, sessaoConf: false, naoLidas: 0,
     rf: { npc: '', fid: '', d: '1', ve: '', vis: false, motivo: '', estado: '', nota: '' }, rconf: '', rfil: '', rab: {}, rnotas: {} };
@@ -63,6 +63,7 @@
     _.ouve('rolagens', () => { lerRolagens(); agendaDesenho(); });
     _.ouve('users', () => agendaDesenho());
     SV.quadro && SV.quadro.liga(() => { if (C.vista === 'pistas' || C.vista === 'geral') agendaDesenho(); });
+    SV.lab && SV.lab.liga(() => { if (C.vista === 'lab') agendaDesenho(); });
     SV.sons && SV.sons.onChange && SV.sons.onChange(() => { if (C.vista === 'geral') agendaDesenho(); });
     setInterval(() => { if (_.aba() === 'central' && !document.hidden) agendaDesenho(); }, 30000);
   }
@@ -203,11 +204,11 @@
   function desenha() {
     sino();
     const box = $('#p-central'); if (!box || !box.dataset.ok || !_ || _.aba() !== 'central') return;
-    if (box.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && (C.vista === 'config' || C.vista === 'relacoes' || C.vista === 'pistas')) return;
+    if (box.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && (C.vista === 'config' || C.vista === 'relacoes' || C.vista === 'pistas' || C.vista === 'lab')) return;
     const nAt = Object.values(C.ev).filter(e => ativo(e) && !e.lida).length;
     $('#c-abas').innerHTML = VISTAS.map(([k, n]) => `<button type="button" role="tab" data-v="${k}" aria-selected="${C.vista === k}" class="${C.vista === k ? 'on' : ''}">${n}${k === 'notif' && nAt ? ` <span class="c-n">${nAt}</span>` : ''}</button>`).join('');
     const corpo = $('#c-corpo'), st = box.scrollTop;
-    corpo.innerHTML = ({ geral: vGeral, combate: vCombate, jogadores: vJogadores, relacoes: vRelacoes, pistas: () => (SV.quadro ? SV.quadro.vista() : ''), notif: vNotif, hist: vHist, config: vConfig }[C.vista] || vGeral)();
+    corpo.innerHTML = ({ geral: vGeral, combate: vCombate, jogadores: vJogadores, relacoes: vRelacoes, pistas: () => (SV.quadro ? SV.quadro.vista() : ''), lab: () => (SV.lab ? SV.lab.vista() : ''), notif: vNotif, hist: vHist, config: vConfig }[C.vista] || vGeral)();
     box.scrollTop = st;
   }
   const medidor = (rec, v, m, cfg) => {
@@ -538,6 +539,7 @@
     const a = b.dataset.c, id = b.dataset.id, fid = b.dataset.fid;
     if (a.startsWith('rel-') && cliqueRel(a, b)) return;
     if (a.startsWith('q-') && SV.quadro && SV.quadro.clique(a, b)) return;
+    if (a.startsWith('lab-') && SV.lab && SV.lab.clique(a, b)) return;
     if (a === 'nota-rapida') { e.stopPropagation(); _.notaRapida(); }
     else if (a === 'abrir') SV.F.abrir(fid);
     else if (a === 'som-quieto') { SV.sons.ctx(); SV.sons.silencio(); }
@@ -567,6 +569,7 @@
   function muda(e) {
     const el = e.target;
     if (SV.quadro && SV.quadro.muda(el)) return;
+    if (SV.lab && SV.lab.muda(el)) return;
     if (el.dataset.rf) { const k = el.dataset.rf; C.rf[k] = k === 'vis' ? el.checked : el.value; if (k === 'npc' || k === 'fid') { C.rconf = ''; desenha(); } return; }
     if (el.dataset.rfil) { C.rfil = el.value; desenha(); return; }
     if (el.dataset.f) { C.f[el.dataset.f] = el.value; desenha(); return; }

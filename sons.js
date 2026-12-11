@@ -293,7 +293,7 @@
     tocaPriv() {
       const p = this.priv; if (!p || !p.n || p.n === this.ultimoPriv) return;
       this.ultimoPriv = p.n;
-      if (Date.now() - (p.t || 0) < 15000) { this.ctx(); this.toca(p.id, false, 1); SV.toast('Você ouve algo…'); }
+      if (Date.now() - (p.t || 0) < 15000) { if (p.id) { this.ctx(); this.toca(p.id, false, 1); } if (p.txt && SV.lab) SV.lab.mostraTexto(p.txt); else if (p.id) SV.toast('Você ouve algo…'); }
     },
     /* o mestre toca para uma ou mais pessoas; ele também ouve, para acompanhar a cena */
     privado(uids, id) {
