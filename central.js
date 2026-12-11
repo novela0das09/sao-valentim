@@ -62,7 +62,8 @@
     _.ouve('fichas', () => { agendaDiff(); agendaDesenho(); });
     _.ouve('rolagens', () => { lerRolagens(); agendaDesenho(); });
     _.ouve('users', () => agendaDesenho());
-    SV.quadro && SV.quadro.liga(() => { if (C.vista === 'pistas') agendaDesenho(); });
+    SV.quadro && SV.quadro.liga(() => { if (C.vista === 'pistas' || C.vista === 'geral') agendaDesenho(); });
+    SV.sons && SV.sons.onChange && SV.sons.onChange(() => { if (C.vista === 'geral') agendaDesenho(); });
     setInterval(() => { if (_.aba() === 'central' && !document.hidden) agendaDesenho(); }, 30000);
   }
 
@@ -276,11 +277,27 @@
         <div class="c-kpi"><b>Sessão ${esc(C.cfg.sessao)}</b><span><button class="btn sm${C.sessaoConf ? ' red' : ''}" type="button" data-c="nova-sessao">${C.sessaoConf ? 'Confirmar: começar a sessão ' + (+C.cfg.sessao + 1) + '?' : 'Nova sessão'}</button></span></div>
       </div>
       ${l.length ? atencao(l) : ''}
+      ${folhaSessao()}
       ${l.length ? `<div class="c-grade">${l.map(f => cardBase(f, { medidores: medidor('pv', +f.pv.v, +f.pv.m, C.cfg) + medidor('pd', +f.pd.v, +f.pd.m, C.cfg), fim: `<div class="c-pe"><button class="btn sm" type="button" data-c="abrir" data-fid="${esc(f.id)}">Abrir ficha</button></div>` })).join('')}</div>`
         : '<p class="vazio">Nenhuma ficha de jogador ainda. Quando os jogadores criarem as fichas, elas aparecem aqui.</p>'}
       <section class="cartao c-ultimos"><h2>Últimos acontecimentos <small>${ult.length ? '' : 'nada ainda'}</small></h2>
         ${ult.length ? `<ul class="c-lista">${ult.map(([id, e]) => itemEv(id, e, true)).join('')}</ul><button class="btn sm" type="button" data-v="notif">Ver todas as notificações</button>` : '<p class="vazio">Os alertas de PV e PD, as habilidades usadas e as condições aparecem aqui sozinhos.</p>'}
       </section>`;
+  }
+  /* folha da sessão: o essencial para conduzir sem caçar menus (pistas que faltam, o som agora, o silêncio) */
+  function folhaSessao() {
+    const r = SV.quadro ? SV.quadro.resumo() : null, S = SV.sons, m = S && S.musicaAtual && S.musicaAtual();
+    const loops = Object.keys((S && S.estado && S.estado.loops) || {}).map(id => (S.item(id) || { nome: 'Som' }).nome);
+    const quieto = S && S.quieto && S.quieto();
+    return `<section class="cartao c-folha"><h2>Folha da sessão <small>o essencial, numa tela</small></h2>
+      <div class="c-folha-g">
+        <div><b>Pistas que ainda faltam</b>${r && r.faltam.length ? `<ul class="c-lista">${r.faltam.slice(0, 6).map(p => `<li>${esc(p.tit)}</li>`).join('')}${r.faltam.length > 6 ? `<li><small>e mais ${r.faltam.length - 6}</small></li>` : ''}</ul>` : `<p class="vazio">${r && r.total ? 'Todas as pistas ligadas a conclusões já foram achadas.' : 'Ligue as pistas às conclusões na aba Pistas.'}</p>`}
+          ${r && r.perto.length ? `<p class="c-dica">${r.perto.map(x => `${esc(x.nome)}: ${x.tem}/${x.de}`).join(' · ')}</p>` : ''}
+          ${r && r.fracas.length ? `<p class="c-dica q-aviso">Menos de 3 pistas: ${esc(r.fracas.join(', '))}</p>` : ''}
+          <button class="btn sm" type="button" data-v="pistas">Abrir o quadro de pistas</button></div>
+        <div><b>Som agora</b><p class="vazio">${quieto ? 'Silêncio segurado.' : [m ? '♪ ' + (S.item(m.id) || { nome: 'Música' }).nome : '', ...loops].filter(Boolean).map(esc).join(' · ') || 'Nada tocando.'}</p>
+          ${S ? (quieto ? '<button class="btn sm" type="button" data-c="som-volta">Voltar o som do lugar</button>' : '<button class="btn sm red" type="button" data-c="som-quieto">Silêncio</button>') : ''}</div>
+      </div></section>`;
   }
   function vCombate() {
     const l = pjs();
@@ -523,6 +540,8 @@
     if (a.startsWith('q-') && SV.quadro && SV.quadro.clique(a, b)) return;
     if (a === 'nota-rapida') { e.stopPropagation(); _.notaRapida(); }
     else if (a === 'abrir') SV.F.abrir(fid);
+    else if (a === 'som-quieto') { SV.sons.ctx(); SV.sons.silencio(); }
+    else if (a === 'som-volta') SV.sons.voltarSom();
     else if (a === 'arq-pj') {
       if (C.arqConf !== fid) { C.arqConf = fid; desenha(); setTimeout(() => { if (C.arqConf === fid) { C.arqConf = ''; desenha(); } }, 6000); return; }
       C.arqConf = ''; b.disabled = true; SV.F.arquivar(fid).then(() => { C.arq = null; desenha(); });

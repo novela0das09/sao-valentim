@@ -102,5 +102,13 @@
     Q.desenha(); return true;
   }
   function muda(el) { if (el.dataset.q === 'nota') { meta(el.dataset.id, 'nota', el.value.trim().slice(0, 400)); return true; } return false; }
-  SV.quadro = { liga, vista, clique, muda };
+  /* resumo para a folha da sessão (Visão geral): o que ainda falta os jogadores acharem */
+  function resumo() {
+    const ps = pistas(), fs = pjs(), conc = Object.entries(Q.d.conc).filter(([, c]) => c);
+    const faltam = ps.filter(p => !p.falsa && Object.keys(p.conc).length && !quemSabe(p, fs).length);
+    const fracas = conc.filter(([id]) => ps.filter(p => !p.falsa && p.conc[id]).length < 3).map(([, c]) => c.nome);
+    const perto = conc.map(([id, c]) => { const l = ps.filter(p => !p.falsa && p.conc[id]); return { nome: c.nome, tem: l.filter(p => quemSabe(p, fs).length).length, de: l.length }; }).filter(x => x.de);
+    return { faltam, fracas, perto, total: ps.length };
+  }
+  SV.quadro = { liga, vista, clique, muda, resumo };
 })();
