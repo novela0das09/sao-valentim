@@ -1103,7 +1103,7 @@ function cidadeNova() {
   placaNoPoste('LEMBREM DE MARIANA', px + 3, pz + 5.2, Math.PI, { w: 3.3, h: 1.6, fundo: '#2b2b2b', cor: '#f4e7d6', estilo: 'pintada' });
   // comércio da Rua Principal
   const lojas = [
-    [-1, 3, 3, 'Mercado Bortolini', '#2c4a2e', 0xc94f2f, 'pintada', '#f4ecd8'], [-1, 24, 2, 'Bar do Nonô', '#2a1c10', 0x2f6b8a, 'rustica', '#f0c86a'], [-1, -72, 2, 'Farmácia', '#1d7a52', 0x3e8f73, 'luminoso', '#ffffff'],
+    [-1, 3, 3, 'Mercearia Pozzobon', '#2c4a2e', 0xc94f2f, 'pintada', '#f4ecd8'], [-1, 24, 2, 'Bar do Nonô', '#2a1c10', 0x2f6b8a, 'rustica', '#f0c86a'], [-1, -72, 2, 'Farmácia', '#1d7a52', 0x3e8f73, 'luminoso', '#ffffff'],
     [1, -86, 3, 'Ferragem Zanella', '#8a8f92', 0xb28a2f, 'ferrugem', '#1e2224'], [1, 26, 2, 'Padaria Gaúcha', '#a77a48', 0xd9a441, 'madeira', '#fff1d0'], [1, -48, 2, 'Correios', '#f0c419', 0xe1b33a, 'esmalte', '#1d3d6a'],
   ];
   for (const [lado, x0, wc, nome, fundo, cTol, estilo, corL] of lojas) {
@@ -1837,7 +1837,8 @@ function ruaDeRuinas(rz, xa, xb) {
     }
   }
 }
-const LISTA_1979 = ['Anselmo Cerutti (celebrante)', 'Regina Macedo', 'Aurélio Macedo', 'Alice Macedo', 'Jorge Macedo', 'Rosa Bortolini', 'Iracema Pozzobon', 'Ernesto Pozzobon', 'Giuseppe Dal Bosco', 'Lucia Ferrari', 'Antônio Zanella', 'Maria Rossetto', 'Pietro Bianchi', 'Teresa Basso', 'Luigi Colombo', 'Angela Fontana', 'Carlo Bertolini', 'Ana Tomasi', 'Vittorio Gallo', '______ (parente do jogador 3)', '______ (parente do jogador 4)', '______ (parente do jogador 5)', 'Olinda Sartori', 'Bruno Lazzari', 'Santina Pegoraro'];
+/* lista de 1979 (temporada 2): nomes legíveis + linhas que a água e a Vazia apagaram; quatro dessas linhas são as vagas reservadas para vínculos de personagem */
+const LISTA_1979 = ['Anselmo Cerutti (celebrante)', 'Regina Macedo', 'Aurélio Macedo', 'Rosa Bortolini', 'Iracema Pozzobon', 'Ettore Pozzobon', 'Giuseppe Dal Bosco', 'Lucia Ferrari', 'Antônio Zanella', 'Maria Rossetto', 'Pietro Bianchi', 'Teresa Basso', 'Luigi Colombo', 'Angela Fontana', 'Carlo Bertolini', 'Ana Tomasi', 'Vittorio Gallo', 'Olinda Sartori', 'Bruno Lazzari', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)'];
 function montaRemanso() {
   // chão do vale: lodo, lama rachada, terra e calçamento
   const W = 380, H = 300, geo = new THREE.PlaneGeometry(W, H, 190, 150); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, -5);
@@ -3268,12 +3269,12 @@ function aplicaEstCen(o) { if (!o || typeof o !== 'object') return; let mud = fa
         }
       };
       fila(-28, -6, 7, 22); fila(4.5, 6.5, 7, 22); fila(-28, -16, -6, 0); fila(4.5, 8, -14, -3); fila(-2.5 - 0.1, -2.5, -13, -3, '', 2.6, 3.2);
-      /* setor antigo (nordeste): lápides gastas, cruzes, mato alto e o túmulo do coroinha */
+      /* setor antigo (nordeste): lápides gastas, cruzes, mato alto e o túmulo sem retrato do Pe. Anselmo (o coroinha está enterrado embaixo, em segredo) */
       fila(12, 29, -23, -6, 'velha', 2.3, 2.9);
       for (let i = 0; i < 26; i++) { const x = 11 + rnd() * 19, z = -24 + rnd() * 18; inst('n', 'grass_large', x, altCem(x, z), z, rnd() * TAU, 0.5 + rnd() * 0.4, 'mato', null, cn); }
       { const tx = 20.5, tz = -14.8, y = altCem(tx, tz); CX.caixa(g, 0.9, 0.35, 1.7, tx, y - 0.05, tz + 0.6, CX.matTex('concreto', 1, 1, 0x9c968a));
         CX.modelo(g, 'g', 'gravestone-cross', tx, y, tz - 0.4, 0, 0.75, m => tinta(m, 0.7, 0x4a4a40, 0.25));
-        const ins = CX.texto(['BENEDITO DAL MOLIN', '★ 1967   ✝ 1979', 'coroinha'], 0.72, 0.42, { fundo: '#8d877a', cor: '#2b2822', borda: false, suja: true, fonte: 50 }); ins.position.set(tx, y + 0.33, tz + 1.46); ins.rotation.x = -Math.PI / 2 + 0.25; g.add(ins);
+        const ins = CX.texto(['PE. ANSELMO CERUTTI', '★ 1921   ✝ 1979', ''], 0.72, 0.42, { fundo: '#8d877a', cor: '#2b2822', borda: false, suja: true, fonte: 50 }); ins.position.set(tx, y + 0.33, tz + 1.46); ins.rotation.x = -Math.PI / 2 + 0.25; g.add(ins);
         const vela = new THREE.Group(); vela.position.set(tx + 0.25, y + 0.3, tz + 1.2); g.add(vela); c.vela = vela; vela.visible = false;
         CX.cil(vela, 0.03, 0.035, 0.22, 0, 0, 0, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 }), 8);
         const ch = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc46a })); ch.position.y = 0.26; ch.scale.y = 1.8; vela.add(ch);
@@ -3435,7 +3436,7 @@ const alt0 = y => () => y;
 cenario({
   id: 'c-igreja', nome: 'Igreja Matriz de Remanso', para: 'a igreja de Remanso', curto: 'Igreja Matriz', em: 'na igreja de Remanso', grupo: 'Chefes', dica: 'a Tragédia · sessão 7',
   sub: 'Remanso, 1979 · a igreja afogada', interno: true, nevoaVerde: true, ceu: 0x2a3832, neblinaCor: 0x2f4038, densD: 0.03, densN: 0.04,
-  nota: 'Fachada, torre (a porta da torre dá na base oca, com a escada e a corda do sino), porta dupla, nave com bancos e corredores laterais, vitrais nas janelas altas, altar com a pedra, a sacristia (oeste) e a sala de apoio (leste). A lista de nomes está na parede norte. No painel: a vela preta (mostra as marcas do Lacre: três círculos ligados por nomes e um quarto vazio), o nível da água e as posições iniciais das duas Carpideiras.',
+  nota: 'Fachada, torre (a porta da torre dá na base oca, com a escada e a corda do sino), porta dupla, nave com bancos e corredores laterais, vitrais nas janelas altas, altar com a pedra, a sacristia (oeste) e a sala de apoio (leste). A lista de nomes está na parede oeste. No painel: a vela preta (mostra as marcas do Lacre: três círculos ligados por nomes e um quarto vazio), o nível da água e as posições iniciais das duas Carpideiras.',
   alt: (x, z) => (z < -12.5 && Math.abs(x) < 6 ? 0.6 : 0), longe: 40, polar: 0.7,
   cams: [['A nave', { pos: [0, 3.4, 15], alvo: [0, 1.5, -10] }], ['O altar', { pos: [0, 2.6, -6], alvo: [0, 1.2, -16] }], ['A lista', { pos: [-3, 2.2, -1], alvo: [-7.9, 2.6, -1] }], ['A porta da torre', { pos: [3, 2, 10], alvo: [7.9, 1.2, 13] }], ['Sacristia', { pos: [-5, 2.4, -12], alvo: [-11, 1, -13] }], ['Sala de apoio', { pos: [5, 2.4, -10], alvo: [11, 1, -13] }], ['De cima', { pos: [0, 20, 8], alvo: [0, 0, -2] }], ['Por fora', { pos: [12, 6, 26], alvo: [0, 3, 0] }]],
   painel(c) { const n = CEN_EST.igAgua || 0, b = (v, t) => `<button class="btn${n === v ? ' on' : ''}" type="button" data-ig-agua="${v}">${t}</button>`;

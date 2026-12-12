@@ -73,6 +73,10 @@
       <section class="cartao"><h2>Pistas <small>toque no nome para ligar, marcar quem sabe ou revelar</small></h2>
         <div class="q-fil">${[['todas', 'Todas'], ['escondidas', 'Ninguém achou'], ['soltas', 'Sem destino'], ['falsas', 'Falsas']].map(([k, n]) => `<button class="q-chip${Q.filtro === k ? ' on' : ''}" type="button" data-c="q-fil" data-id="${k}">${n}</button>`).join('')}</div>
         ${lista.length ? lista.map(linhaP).join('') : `<p class="vazio">${ps.length ? 'Nenhuma pista neste filtro.' : 'Nenhuma pista ainda. As pistas amarelas do mapa aparecem aqui sozinhas; as que não estão no mapa você cria abaixo.'}</p>`}
+        <details class="q-nova"><summary>Importar a estrutura do Livro do Mestre (arquivo .json)</summary>
+          <p class="c-dica">Cria de uma vez as conclusões (P1–P5, V1–V11) e as pistas soltas do livro, já ligadas. Não apaga nada: o que você já marcou (quem sabe, anotações) continua.</p>
+          <input class="c-in" type="file" accept=".json,application/json" id="q-imp" aria-label="Arquivo da estrutura do quadro">
+          <button class="btn sm" type="button" data-c="q-importa">${Q.conf === 'imp' ? 'Confirmar: importar agora?' : 'Importar'}</button></details>
         <details class="q-nova"><summary>Nova pista solta (fala, documento, sonho…)</summary>
           <label class="q-lab">Título<input class="c-in" type="text" id="q-ns-t" placeholder="Ex.: o Seu Lauro fala de um barulho na comporta"></label>
           <label class="q-lab">Texto (o que vai para o mural se você revelar)<textarea class="c-in" rows="3" id="q-ns-x"></textarea></label>
@@ -99,9 +103,35 @@
     else if (a === 'q-apaga') { if (Q.conf !== id) { Q.conf = id; setTimeout(() => { if (Q.conf === id) { Q.conf = ''; Q.desenha(); } }, 5000); } else { Q.conf = ''; SV.db.update('mestre/quadro', { ['soltas/' + id]: null, ['p/' + id]: null }); } }
     else if (a === 'q-cdel') { const c = b.dataset.cid; if (Q.conf !== 'c:' + c) { Q.conf = 'c:' + c; setTimeout(() => { if (Q.conf === 'c:' + c) { Q.conf = ''; Q.desenha(); } }, 5000); } else { Q.conf = ''; const m = { ['conc/' + c]: null }; for (const pid of Object.keys(Q.d.p)) if (obj(obj(Q.d.p[pid]).conc)[c]) m['p/' + pid + '/conc/' + c] = null; SV.db.update('mestre/quadro', m); } }
     else if (a === 'q-cnova') { const el = document.getElementById('q-nova-c'), n = el && el.value.trim(); if (!n) { SV.toast('Escreva o nome da conclusão.'); return true; } SV.db.set('mestre/quadro/conc/' + SV.db.key(), { nome: n.slice(0, 120), o: Date.now() }); }
+    else if (a === 'q-importa') {
+      const f = (document.getElementById('q-imp') || {}).files; if (!f || !f[0]) { SV.toast('Escolha o arquivo .json primeiro.'); return true; }
+      if (Q.conf !== 'imp') { Q.conf = 'imp'; setTimeout(() => { if (Q.conf === 'imp') { Q.conf = ''; Q.desenha(); } }, 6000); Q.desenha(); return true; }
+      Q.conf = ''; const arq = f[0];
+      arq.text().then(t => importa(JSON.parse(t))).then(n => SV.toast(n)).catch(e => SV.toast('Não deu para importar: ' + (e.message || e), 'err'));
+      return true;
+    }
     else if (a === 'q-snova') { const t = (document.getElementById('q-ns-t') || {}).value || '', x = (document.getElementById('q-ns-x') || {}).value || ''; if (!t.trim()) { SV.toast('Dê um título para a pista.'); return true; } const k = SV.db.key(); Q.ab[k] = true; SV.db.set('mestre/quadro/soltas/' + k, { titulo: t.trim().slice(0, 120), texto: x.trim().slice(0, 4000), t: Date.now() }); }
     else return false;
     Q.desenha(); return true;
+  }
+  /* importa { conclusoes:[{id,nome}], pistas:[{id,titulo,texto,aponta:[ids],falsa}], mapa:{ <id da pista do mapa>: [ids] } } sem apagar o que já existe */
+  const chave = v => String(v || '').replace(/[.#$\[\]\/]/g, '-').trim().slice(0, 60);
+  async function importa(j) {
+    if (!SV.isGM || !j || typeof j !== 'object') throw new Error('arquivo inválido');
+    const m = {}; let nc = 0, np = 0, nl = 0, o = Date.now();
+    for (const c of Array.isArray(j.conclusoes) ? j.conclusoes : []) { const k = chave(c.id); if (!k || !c.nome) continue; m['conc/' + k + '/nome'] = String(c.nome).slice(0, 120); m['conc/' + k + '/o'] = o++; nc++; }
+    const liga = (pid, ids) => { for (const cid of Array.isArray(ids) ? ids : []) { const k = chave(cid); if (k) { m['p/' + pid + '/conc/' + k] = true; nl++; } } };
+    for (const p of Array.isArray(j.pistas) ? j.pistas : []) {
+      const k = chave(p.id); if (!k || !p.titulo) continue;
+      m['soltas/' + k + '/titulo'] = String(p.titulo).slice(0, 120); m['soltas/' + k + '/texto'] = String(p.texto || '').slice(0, 4000);
+      if (!(Q.d.soltas[k] && Q.d.soltas[k].t)) m['soltas/' + k + '/t'] = o++;
+      if (p.falsa) m['p/' + k + '/falsa'] = true;
+      liga(k, p.aponta); np++;
+    }
+    for (const [pid, ids] of Object.entries(j.mapa && typeof j.mapa === 'object' ? j.mapa : {})) { const k = chave(pid); if (k) liga(k, ids); }
+    if (!nc && !np) throw new Error('nenhuma conclusão ou pista no arquivo');
+    await SV.db.update('mestre/quadro', m);
+    return 'Importado: ' + nc + ' conclusões, ' + np + ' pistas, ' + nl + ' ligações.';
   }
   function muda(el) { if (el.dataset.q === 'nota') { meta(el.dataset.id, 'nota', el.value.trim().slice(0, 400)); return true; } return false; }
   /* resumo para a folha da sessão (Visão geral): o que ainda falta os jogadores acharem */
