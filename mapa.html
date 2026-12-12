@@ -1109,7 +1109,7 @@ function cidadeNova() {
   for (const [lado, x0, wc, nome, fundo, cTol, estilo, corL] of lojas) {
     const b = especial(S1, lado, x0, wc, 2, 1, 'a', { acesas: 0.75, telhado: 'laje', platibanda: 1.4, portaMeio: true, semVaranda: true }); fachada(b, nome, corL, fundo, { alt: 3.45, estilo }); toldo(b, cTol);
     luz(b.cx, b.y + 2.6, naFrente(b, 1.6), 0xffc070, 22, 12);
-    if (nome.startsWith('Mercado')) L.comercio = { x: b.cx, y: b.y, z: b.fz };
+    if (nome.startsWith('Mercado') || nome.startsWith('Mercearia')) L.comercio = { x: b.cx, y: b.y, z: b.fz };
     if (nome.startsWith('Padaria')) L.padaria = { x: b.cx, y: b.y, z: b.fz };
     if (nome.startsWith('Bar')) L.bar = { x: b.cx, y: b.y, z: b.fz };
   }
