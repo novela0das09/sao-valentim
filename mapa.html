@@ -5601,7 +5601,7 @@ function pintaFaixa() {
   const f = $('#faixa-espiar'); if (!f) return;
   if (!PM || !PM.espiar) { f.hidden = true; return; }
   const c = PM.cena() || {}, onde = c.cen ? (CEN[c.cen] ? CEN[c.cen].nome : c.cen) : c.estr ? 'na estrada (ônibus)' : c.rem ? 'em Remanso' : c.mata ? 'na mata' : 'no vale';
-  f.innerHTML = `<b>ESPIANDO</b> <span>${esc(modoCen && CEN[modoCen] ? CEN[modoCen].nome : 'escolha um cenário')}</span> <span class="fe-j">Os jogadores continuam ${esc(onde)}.</span> <button class="btn" type="button">Voltar</button>`;
+  f.innerHTML = `<b>ESPIANDO</b> <span>${esc(modoCen && CEN[modoCen] ? CEN[modoCen].nome : 'o vale (escolha um cenário ou uma porta)')}</span> <span class="fe-j">Os jogadores continuam ${esc(onde)}.</span> <button class="btn" type="button">Voltar</button>`;
   f.querySelector('button').onclick = () => espiar(false); f.hidden = false;
 }
 /* porta de cada prédio do vale que tem interior: o ponto do lugar (o mesmo do elenco) liga a fachada ao cenário de dentro */
@@ -5611,18 +5611,18 @@ function pontoDaPorta(cn) { const k = PORTAS[cn]; if (!k) return null; const S =
 function portaPerto(x, z) { let best = null, bd = 7; for (const cn of Object.keys(PORTAS)) { if (!ehCen(cn)) continue; const p = pontoDaPorta(cn); if (!p) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = Object.assign({ cena: cn }, p); } } return best; }
 function cartaoPorta(pr) {
   const c = CEN[pr.cena]; if (!c) return;
-  const d = abreCartao(`<div class="mk-t"><b>🚪 ${esc(c.nome)}</b><span class="mk-dt">${esc(pr.nome)}</span></div>
-    ${c.dica ? `<div class="mk-d">${esc(c.dica)}</div>` : ''}
-    <div class="lin"><button class="btn" type="button" data-k="esp">Espiar dentro (só você)</button><button class="btn" type="button" data-k="mesa">Levar a mesa para dentro</button></div>`);
-  d.querySelector('[data-x]').onclick = fechaMarc;
+  const d = abreCartao(`<div class="mk-t"><b>🚪 ${esc(c.curto || c.nome)}</b><span class="mk-dt">porta</span></div>
+    <div class="mk-l">📍 ${esc(pr.nome)}</div>${c.dica ? `<div class="mk-d">${esc(c.dica)}</div>` : ''}
+    <div class="lin"><button class="btn" type="button" data-k="esp">Espiar (só você)</button><button class="btn" type="button" data-k="mesa">Levar a mesa</button><button class="btn" data-x type="button">Fechar</button></div>`);
   d.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; fechaMarc();
     if (k === 'esp') espiar(true, pr.cena); else if (k === 'mesa') { if (PM.espiar) espiar(false); entrarCen(pr.cena); PM.setCena(estadoCena()); } });
 }
 /* de dentro para a rua: volta ao vale olhando a fachada do prédio */
 function sairParaRua() {
   const cn = modoCen, p = cn && pontoDaPorta(cn); entrarCen(null);
-  if (p) { const y = alt(p.x, p.z); controls.target.set(p.x, y + 1.5, p.z); camera.position.set(p.x + 10, y + 12, p.z + 14); controls.update(); }
+  if (p) { const y = alt(p.x, p.z); voar({ pos: [p.x + 3, y + 22, p.z + 9], alvo: [p.x, y + 1, p.z] }, p.nome); }
   if (!PM.espiar && PM.isGM && PM.isGM()) PM.setCena(estadoCena());
+  pintaFaixa();
 }
 function cartaoNPC(st) {
   const S = window.parent.SV, E = S.elenco, id = E.entidadeDaPeca(st.id), x = E.info(id); if (!x) return;
