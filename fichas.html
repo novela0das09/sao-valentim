@@ -940,6 +940,7 @@ button.cond.nova { animation: condNova 1.4s ease-out; }
 .esc-hab[hidden] { display: none; }
 .esc-hab .esc-caixa { width: min(760px, 100%); max-height: 92vh; overflow: auto; background: var(--panel); border: 1px solid var(--line-2); border-top: 3px solid var(--red); border-radius: 6px; padding: 18px; }
 .esc-hab h2 { margin: 0 0 4px; font: 26px/1.15 var(--f-display); color: var(--paper); }
+.esc-hab h2:focus { outline: none; }
 .esc-hab .sub { margin: 0 0 14px; color: var(--paper-2); font-size: 14px; }
 .esc-hab .ops { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .esc-hab .op { text-align: left; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--panel-2); color: var(--paper); cursor: pointer; font: inherit; }
@@ -948,7 +949,25 @@ button.cond.nova { animation: condNova 1.4s ease-out; }
 .esc-hab .op dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0; font-size: 12px; color: var(--muted); }
 .esc-hab .op dd { margin: 0; color: var(--paper-2); }
 .esc-hab .op p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.esc-hab .op dl { font-size: 13px; }
+.esc-hab .op dd { color: var(--paper-2); }
+.esc-hab .op .selo { align-self: flex-start; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--paper-2); border: 1px solid var(--line-2); border-radius: 3px; padding: 1px 6px; }
+.esc-hab .op .efeito { font-weight: 700; font-size: 14px; color: var(--paper); }
+.esc-hab .op .na-ficha { font-size: 12.5px; color: var(--paper-2); border-left: 2px solid var(--line-2); padding-left: 8px; }
+.esc-hab .op .narr { font-style: italic; color: var(--paper-2); border-top: 1px solid var(--line-2); padding-top: 6px; }
+.esc-hab .op:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.esc-hab .aviso { margin: 12px 0 0; font-size: 13px; color: var(--paper-2); }
+.esc-hab .vazio { padding: 14px; border: 1px dashed var(--line-2); border-radius: 4px; color: var(--paper-2); }
 .esc-hab .pe { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+@media (max-width: 480px) { .esc-hab { padding: 0; place-items: end stretch; } .esc-hab .esc-caixa { max-height: 92dvh; border-radius: 6px 6px 0 0; padding: 14px; } .esc-hab .ops { grid-template-columns: 1fr; } .esc-hab .pe { position: sticky; bottom: -14px; background: var(--panel); padding: 10px 0; margin-bottom: -14px; } .esc-hab .pe .btn { min-height: 44px; } }
+.hab-niveis details { border-top: 1px solid var(--line-2); padding-top: 4px; }
+.hab-niveis details summary { cursor: pointer; }
+.hab-niveis .outras { color: var(--muted); font-size: 12.5px; margin: 2px 0 0 14px; }
+.hab-niveis .outras s { text-decoration-color: rgba(255,255,255,.25); }
+.lista-ben { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 3px; }
+.lista-ben li::before { content: '☐ '; color: var(--muted); }
+.lista-ben li.feito::before { content: '☑ '; color: var(--gold, #d8b23a); }
+.selo-pend { font-size: 11px; color: var(--red); border: 1px solid var(--red); border-radius: 3px; padding: 0 5px; margin-left: 6px; }
 .hab-niveis { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; }
 .hab-niveis .pend { color: var(--red); }
 .bloco > .hab-niveis { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line-2); background: var(--panel); }
@@ -983,7 +1002,8 @@ button.cond.nova { animation: condNova 1.4s ease-out; }
 </div>
 
 <script src="siglas.js?v=2"></script>
-<script src="habilidades-perfil.js?v=1"></script>
+<script src="progressao.js?v=1"></script>
+<script src="habilidades-perfil.js?v=2"></script>
 <script>
 /* ===================== regras de Ordem Paranormal 2 (playtest beta 1.1, com os nomes modernos do alpha) ===================== */
 const ESCADA = ['d4', 'd6', 'd8', 'd10', 'd12'];
@@ -1068,9 +1088,11 @@ const clone = o => JSON.parse(JSON.stringify(o));
 /* regras provisórias da casa: preenchem o que os playtests ainda não publicaram. Valem por cima de qualquer versão e podem ser desligadas */
 const CASA_PADRAO = () => ({ ativo: true, patamares: [4, 7, 10], pvNivel: 1, pdNivel: 1, noite: 'd6', calma: 'd4', ritualFalhaCusto: true,
   alvoX2: 25, pontariaX2: true,
-  beneficios: { 2: 'uma habilidade', 3: '+1 passo em uma perícia e uma habilidade', 4: '+1 passo em um atributo', 5: '+1 passo em uma perícia e uma habilidade', 6: '+1 passo em duas perícias', 7: 'uma habilidade (sem aumento de perícia)', 8: '+1 passo em um atributo e +1 passo em uma perícia', 9: 'uma habilidade (sem aumento de perícia)', 10: '+1 passo em um atributo, +1 passo em uma perícia e uma habilidade' }, v: 4 });
-/* progressão OFICIAL do projeto (decisão do mestre, 15/11): o que cada nível dá. A habilidade vem pela janela de escolha. */
-const BEN_OFICIAL = { 2: { hab: 1 }, 3: { per: 1, hab: 1 }, 4: { atr: 1 }, 5: { per: 1, hab: 1 }, 6: { per: 2 }, 7: { hab: 1 }, 8: { atr: 1, per: 1 }, 9: { hab: 1 }, 10: { atr: 1, per: 1, hab: 1 } };
+  beneficios: { 2: 'uma habilidade de perfil', 3: '+1 passo em uma perícia e uma habilidade de perfil', 4: '+1 passo em um atributo e um poder de trilha', 5: '+1 passo em uma perícia e uma habilidade de perfil', 6: '+1 passo em duas perícias e um poder de trilha', 7: 'uma habilidade de perfil (sem aumento de perícia)', 8: '+1 passo em um atributo, +1 passo em uma perícia e um poder de trilha', 9: 'uma habilidade de perfil (sem aumento de perícia)', 10: '+1 passo em um atributo, +1 passo em uma perícia e uma habilidade de perfil' }, descansoPatamar: true, v: 5 });
+/* progressão OFICIAL do projeto: vem de progressao.js (fonte única; decisão do Conselho aprovada pelo mestre em 16/12/2026).
+   hab = habilidade de perfil (janela das 3 ofertas); trilha = 1 poder de trilha escolhido na evolução. */
+const PROG = window.SV_PROG;
+const BEN_OFICIAL = Object.fromEntries(Object.entries(PROG.ben).map(([n, b]) => [n, Object.assign({}, b.atr ? { atr: b.atr } : {}, b.per ? { per: b.per } : {}, b.hab === 'perfil' ? { hab: 1 } : {}, b.hab === 'trilha' ? { trilha: 1 } : {})]));
 const casaAtiva = () => !!S.regras?.casa?.ativo;
 function novaPersonalizada() { const c = clone(VERSOES.beta); Object.assign(c, { nome: 'Personalizada', fonte: 'Definida pelo mestre', nomes: {}, ocultar: [], conf: {}, notas: {} }); return c; }
 let RG = VERSOES.beta;
@@ -1405,48 +1427,96 @@ for (const [k, [tr, ti, req]] of Object.entries(TRILHA_ANTIGAS)) if (HAB[k]) Obj
 const reqTexto = x => { const r = x.req || {}, out = []; const n = TIER[x.tier]?.[1] || 0; if (n > 1) out.push('nível ' + n); if (r.nex) out.push('NEX ' + r.nex + '%'); if (r.per) out.push((PER_N[r.per[0]] || r.per[0]) + ' ' + r.per[1]); if (r.hab) out.push(r.hab.split('|').map(k => HAB[k]?.nome || k).join(' ou ')); return out.join(', '); };
 for (const [k, x] of Object.entries(PODERES)) HAB_META[k] = { cat: x.cat, momento: x.momento, limite: x.limite, duracao: x.duracao, req: () => reqTexto(x), conf: 'casa' };
 for (const k of Object.keys(TRILHA_ANTIGAS)) if (HAB_META[k] && HAB[k]?.req) HAB_META[k].req = () => reqTexto(HAB[k]);
-/* ===================== habilidades de PERFIL: 18 por perfil, escolhidas nos níveis 2, 3, 5, 7, 9 e 10 =====================
-   f.habPerfil = { nível: chave } guarda a escolha de cada nível. Só entram pela janela de escolha (nunca pela lista livre). */
-const HP = window.SV_HAB_PERFIL || { NIVEIS_HAB: [], CAT_NIVEL: {}, LISTA: {} };
-const NIVEIS_HAB = HP.NIVEIS_HAB;
-for (const [k, x] of Object.entries(HP.LISTA)) { HAB[k] = x; HAB_META[k] = { cat: x.cat, momento: x.momento, limite: x.limite, duracao: x.duracao, req: 'Perfil ' + (PERFIS[x.perfil]?.[0] || x.perfil) + ', nível ' + x.nivelHab + (x.req ? ' · requer ' + x.req : ''), conf: 'casa' }; }
-/* catálogo: cada habilidade pertence a UM nível de UM perfil. Se um nome aparecer em dois níveis do mesmo perfil
-   (erro de cadastro), só vale a primeira ocorrência, para nenhuma opção reaparecer numa evolução posterior. */
-const HP_VALIDA = (() => { const visto = {}, ok = {}; for (const [k, x] of Object.entries(HP.LISTA)) { const id = x.perfil + ':' + String(x.nome).toLowerCase(); if (!NIVEIS_HAB.includes(x.nivelHab) || visto[id]) { console.error('Habilidade de perfil ignorada (nível inválido ou repetida): ' + k); continue; } visto[id] = 1; ok[k] = x; } return ok; })();
-/* as três opções inéditas de UMA oportunidade: só as habilidades daquele nível e perfil */
-const opcoesPerfil = (perfil, nivel) => Object.entries(HP_VALIDA).filter(([, x]) => x.perfil === perfil && x.nivelHab === nivel).map(([k]) => k);
-/* fichas antigas: habilidade de perfil já na ficha sem registro do nível conta como a escolha daquele nível */
-function migraHabPerfil(f) {
-  f.habPerfil ||= {};
-  for (const k of f.hab || []) { const x = HP_VALIDA[k]; if (x && x.perfil === f.perfil && !f.habPerfil[x.nivelHab] && !Object.values(f.habPerfil).includes(k)) f.habPerfil[x.nivelHab] = k; }
+/* ===================== habilidades de PERFIL: 3 ofertas inéditas por escolha (decisão do Conselho, 16/12/2026) =====================
+   f.habPerfil = { nível: chave }       → a escolha de cada nível (gravação única, conferida pelas regras do banco).
+   f.ofertas   = { nível: "|a|b|c|" }   → as 3 apresentadas, gravadas pelo MESTRE antes de qualquer janela abrir.
+   Histórico = ofertas + escolhas (nada paralelo). Uma habilidade oferecida, escolhida ou não, nunca volta para aquele personagem.
+   Modo da mesa (S.regras.ofertas): 'fixo' = o trio da versão 1 de cada nível (igual ao que sempre existiu, para migrar sem
+   susto); 'sorteio' = 3 inéditas da faixa do nível, sorteadas com semente (id da ficha, nível, versão do catálogo). */
+const HP = window.SV_HAB_PERFIL || { LISTA: {}, CAT_VER: 0 };
+const NIVEIS_HAB = PROG.perfil;
+const CAT_NIVEL = Object.fromEntries(NIVEIS_HAB.map(n => [n, PROG.faixaNome[PROG.faixa[n]]]));
+const reqPerfil = x => 'Perfil ' + (PERFIS[x.perfil]?.[0] || x.perfil) + ' · ' + (PROG.faixaNome[x.faixa] || x.faixa) + ' (nível ' + x.nivelMin + ' ou mais)' + (x.req ? ' · usa ' + x.req : '');
+for (const [k, x] of Object.entries(HP.LISTA)) { HAB[k] = x; HAB_META[k] = { cat: PROG.faixaNome[x.faixa] || x.faixa, momento: x.momento, limite: x.limite, duracao: x.duracao, req: reqPerfil(x), conf: 'casa' }; }
+/* catálogo válido: perfil e faixa existentes, prefixo do perfil, nível mínimo coerente com a faixa e nome único no perfil.
+   Erro de cadastro não derruba a ficha: a habilidade fica fora do sorteio e o console avisa. */
+const HP_VALIDA = (() => { const visto = {}, ok = {}; for (const [k, x] of Object.entries(HP.LISTA)) {
+  const id = x.perfil + ':' + String(x.nome).toLowerCase(), pf = PROG.prefixo[x.perfil];
+  const nivelOk = typeof x.nivelMin === 'number' && x.nivelMin >= 2 && x.nivelMin <= PROG.nivelMax && NIVEIS_HAB.some(n => n >= x.nivelMin && PROG.faixa[n] === x.faixa);
+  if (!pf || !k.startsWith(pf) || !PROG.faixas.includes(x.faixa) || !nivelOk || visto[id]) { console.error('Habilidade de perfil fora do catálogo (cadastro inválido ou repetido): ' + k); continue; }
+  visto[id] = 1; ok[k] = x; } return ok; })();
+const modoOfertas = () => (S.regras && S.regras.ofertas) === 'sorteio' ? 'sorteio' : 'fixo';
+const opcoesPerfil = (f, n) => PROG.lerOferta((f.ofertas || {})[n]);
+/* tudo o que já foi apresentado (ofertas de todos os níveis) ou escolhido */
+const vistasPerfil = f => new Set([...Object.values(f.ofertas || {}).flatMap(PROG.lerOferta), ...Object.values(f.habPerfil || {}), ...(f.hab || [])]);
+const trioV1 = (perfil, n) => Object.entries(HP_VALIDA).filter(([, x]) => x.perfil === perfil && x.v1 === n).map(([k]) => k).sort();
+/* elegíveis para uma oferta: do perfil, não retiradas, da faixa pedida, nível mínimo alcançado, nunca vistas. Ordem fixa (alfabética) antes do sorteio */
+const elegiveisPerfil = (f, n, faixa = PROG.faixa[n]) => { const v = vistasPerfil(f); return Object.entries(HP_VALIDA).filter(([k, x]) => x.perfil === f.perfil && !x.retirada && x.faixa === faixa && x.nivelMin <= n && !v.has(k)).map(([k]) => k).sort(); };
+/* gera (não grava) as 3 ofertas de um nível. Nunca completa com repetida: sem 3 válidas, devolve erro. */
+function gerarOfertas(f, n, modo = modoOfertas()) {
+  if (!PERFIS[f.perfil]) return { erro: 'A ficha não tem perfil.', validas: 0 };
+  if (!NIVEIS_HAB.includes(n)) return { erro: 'O nível ' + n + ' não é nível de habilidade de perfil.', validas: 0 };
+  if (modo === 'fixo') { const t = trioV1(f.perfil, n), v = vistasPerfil(f); if (t.length === 3 && t.every(k => !v.has(k))) return { ok: t, modo }; }
+  const rnd = PROG.rng(PROG.hash(f.id + ':' + n + ':' + HP.CAT_VER));
+  const embaralha = l => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const da = embaralha(elegiveisPerfil(f, n)).slice(0, 3);
+  /* transbordo: só se a faixa tiver menos de 3; no máximo 1 das 3, vinda de faixa INFERIOR, nunca superior */
+  if (da.length < 3) {
+    const fi = PROG.faixas.indexOf(PROG.faixa[n]), baixo = embaralha(PROG.faixas.slice(0, fi).flatMap(fx => elegiveisPerfil(f, n, fx)));
+    if (da.length === 2 && baixo.length) da.push(baixo[0]);
+  }
+  if (da.length < 3) return { erro: PERFIS[f.perfil][0] + ', nível ' + n + ': só ' + da.length + ' habilidade(s) ' + CAT_NIVEL[n] + ' inédita(s) e válida(s). Faltam ' + (3 - da.length) + '. Cadastre habilidades ou registre um ajuste do mestre.', validas: da.length };
+  return { ok: da, modo: 'sorteio' };
 }
-const pendentesPerfil = f => f.papel && f.papel !== 'pj' ? [] : NIVEIS_HAB.filter(n => n <= (f.nivel || 1) && !(f.habPerfil || {})[n] && opcoesPerfil(f.perfil, n).length);
-/* validação central da escolha: perfil certo, nível alcançado, nível ainda sem escolha, habilidade nova */
+/* o MESTRE garante as ofertas de todo nível de perfil já alcançado. Ficha antiga com escolha e sem oferta recebe o trio da
+   versão 1 (o que o jogador viu de fato; se a escolha não estiver nele, ela entra junto). Devolve true se mudou algo. */
+function garantirOfertas(f) {
+  if ((f.papel || 'pj') !== 'pj' || !PERFIS[f.perfil] || !ehMestre()) return false;
+  f.ofertas ||= {}; let mudou = false; const erros = {};
+  for (const n of NIVEIS_HAB) {
+    if (n > (f.nivel || 1) || f.ofertas[n]) continue;
+    const esc = (f.habPerfil || {})[n];
+    if (esc) { const t = trioV1(f.perfil, n); f.ofertas[n] = PROG.textoOferta(t.includes(esc) ? t : [esc, ...t].slice(0, 4)); mudou = true; continue; }
+    const g = gerarOfertas(f, n);
+    if (g.ok) { f.ofertas[n] = PROG.textoOferta(g.ok); f.evol.unshift({ t: Date.now(), versao: RG.nome, de: f.nivel, para: f.nivel, id: f.id + ':of:' + n, mud: ['Ofertas de perfil do nível ' + n + ' (' + (g.modo === 'fixo' ? 'trio fixo' : 'sorteio') + '): ' + g.ok.map(k => HAB[k]?.nome || k).join(', ')] }); mudou = true; }
+    else erros[n] = g.erro;
+  }
+  const e0 = JSON.stringify(f.ofertasErro || {}), e1 = JSON.stringify(erros);
+  if (e0 !== e1) { if (Object.keys(erros).length) f.ofertasErro = erros; else delete f.ofertasErro; mudou = true; }
+  return mudou;
+}
+/* fichas antigas: habilidade de perfil já na ficha sem registro do nível conta como a escolha do nível da versão 1 */
+function migraHabPerfil(f) {
+  f.habPerfil ||= {}; f.ofertas ||= {};
+  for (const k of f.hab || []) { const x = HP_VALIDA[k]; if (x && x.v1 && x.perfil === f.perfil && !f.habPerfil[x.v1] && !Object.values(f.habPerfil).includes(k)) f.habPerfil[x.v1] = k; }
+}
+const pendentesPerfil = f => f.papel && f.papel !== 'pj' ? [] : NIVEIS_HAB.filter(n => n <= (f.nivel || 1) && !(f.habPerfil || {})[n]);
+/* validação central da escolha: perfil certo, nível alcançado, nível ainda sem escolha, habilidade ENTRE AS OFERTAS do nível */
 function erroEscolhaPerfil(f, n, k) {
-  const x = HP_VALIDA[k];
+  const x = HP_VALIDA[k] || HP.LISTA[k];
   if (!x) return 'Habilidade desconhecida.';
   if (!PERFIS[f.perfil]) return 'A ficha não tem perfil.';
   if (x.perfil !== f.perfil) return x.nome + ' é do perfil ' + PERFIS[x.perfil][0] + '.';
-  if (x.nivelHab !== n) return x.nome + ' é do nível ' + x.nivelHab + '.';
   if ((f.nivel || 1) < n) return 'O personagem ainda não chegou ao nível ' + n + '.';
   if ((f.habPerfil || {})[n]) return 'A habilidade do nível ' + n + ' já foi escolhida.';
+  if (!opcoesPerfil(f, n).includes(k)) return x.nome + ' não está entre as opções do nível ' + n + '.';
   if ((f.hab || []).includes(k)) return f.nome + ' já tem ' + x.nome + '.';
   return '';
 }
 function escolherHabPerfil(f, n, k) {
   const erro = erroEscolhaPerfil(f, n, k);
   if (erro) { toast(erro); return false; }
-  const x = HP.LISTA[k];
+  const x = HP.LISTA[k], outras = opcoesPerfil(f, n).filter(q => q !== k);
   f.habPerfil ||= {}; f.habPerfil[n] = k; f.hab.push(k);
-  f.evol.unshift({ t: Date.now(), versao: RG.nome, de: f.nivel, para: f.nivel, mud: ['Habilidade de perfil (nível ' + n + '): ' + x.nome] });
-  S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'hab', o: 'Escolheu a habilidade ' + x.nome + ' (nível ' + n + ')', tot: '★', v: 'ok', vt: x.cat });
+  f.evol.unshift({ t: Date.now(), versao: RG.nome, de: f.nivel, para: f.nivel, id: f.id + ':hab:' + n, mud: ['Habilidade de perfil (nível ' + n + '): ' + x.nome + (outras.length ? ' · também oferecidas: ' + outras.map(q => HAB[q]?.nome || q).join(', ') : '')] });
+  S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'hab', o: 'Escolheu a habilidade ' + x.nome + ' (nível ' + n + ')', tot: '★', v: 'ok', vt: x.cat || CAT_NIVEL[n] });
   salvar(); toast(f.nome + ' agora tem ' + x.nome + '.');
   return true;
 }
 /* o que falta para pegar uma habilidade (vazio = pode) */
 function faltaHab(f, k) {
   const x = HAB[k];
-  if (x && x.perfil) { const fl = []; if (x.perfil !== f.perfil) fl.push('perfil ' + PERFIS[x.perfil][0]); if ((f.evolAberta ? f.evolAberta.para : f.nivel) < x.nivelHab) fl.push('nível ' + x.nivelHab); return fl; }
+  if (x && x.perfil) { const fl = []; if (x.perfil !== f.perfil) fl.push('perfil ' + PERFIS[x.perfil][0]); if ((f.evolAberta ? f.evolAberta.para : f.nivel) < x.nivelMin) fl.push('nível ' + x.nivelMin); return fl; }
   if (!x || !x.trilha) return [];
   const r = x.req || {}, falta = [], nv = f.evolAberta ? f.evolAberta.para : f.nivel, nmin = TIER[x.tier]?.[1] || 1;
   if (nv < nmin) falta.push('nível ' + nmin);
@@ -1527,7 +1597,7 @@ function blocoCatalogo() {
   const tr = UIS.catTr || 'combate';
   const lista = Object.entries(HAB).filter(([, x]) => x.trilha === tr).sort((a, b) => TIER[a[1].tier][1] - TIER[b[1].tier][1]);
   return [h('h2', null, 'Poderes, NEX e rituais'),
-    h('p', { class: 'lead', style: { fontSize: '14px' } }, 'Começa no nível 1 e ganha um poder novo nos níveis 2, 3, 5, 7, 9 e 10, de qualquer trilha, cumprindo os requisitos. Veterano a partir do nível 4, elite a partir do 7. Habilidades marcadas com ✶ são paranormais: pedem NEX e cobram Transcender (no nível em que escolhe, não ganha o +1 PD máximo).'),
+    h('p', { class: 'lead', style: { fontSize: '14px' } }, 'Ganha um poder de trilha nos níveis ' + PROG.trilha.join(', ') + ' (de qualquer trilha, cumprindo os requisitos); nos níveis ' + PROG.perfil.join(', ') + ' vem a habilidade de perfil (3 opções). Veterano a partir do nível 4, elite a partir do 7. Habilidades marcadas com ✶ são paranormais: pedem NEX e cobram Transcender (no nível em que escolhe, não ganha o +1 PD máximo).'),
     h('div', { class: 'card' }, h('div', { class: 'card-b' }, h('table', { class: 'tab-reg' }, h('tr', null, h('th', null, 'NEX'), h('th', null, 'Faixa'), h('th', null, 'Rituais'), h('th', null, 'O que muda')),
       NEX_FAIXAS.map(x => h('tr', null, h('td', null, x[0] + '%+'), h('td', null, x[1]), h('td', null, x[2] ? 'até ' + x[2] + 'º círculo, ' + x[3] + ' conhecidos' : 'nenhum'), h('td', null, x[4])))))),
     h('div', { class: 'mods' }, Object.entries(TRILHAS).map(([k, [n]]) => h('button', { type: 'button', class: tr === k ? 'on' : '', onclick: () => { UIS.catTr = k; renderRegras(); } }, n))),
@@ -1716,7 +1786,7 @@ function normaliza(f) {
 }
 for (const f of S.fichas) normaliza(f);
 if (PONTE && PONTE.regras()) { try { const R = JSON.parse(PONTE.regras()); if (R.regras) S.regras = R.regras; if (R.habCustom) S.habCustom = R.habCustom; if (R.vocCustom) S.vocCustom = R.vocCustom; } catch (e) {} }
-S.regras ||= { versao: 'beta', modernos: true, custom: novaPersonalizada() }; S.regras.custom ||= novaPersonalizada(); S.regras.casa ||= CASA_PADRAO(); if ((S.regras.casa.v || 0) < 4) { const P0 = CASA_PADRAO(); S.regras.casa.beneficios = P0.beneficios; S.regras.casa.alvoX2 ??= P0.alvoX2; S.regras.casa.pontariaX2 ??= P0.pontariaX2; S.regras.casa.v = 4; } S.habCustom ||= {};
+S.regras ||= { versao: 'beta', modernos: true, custom: novaPersonalizada() }; S.regras.custom ||= novaPersonalizada(); S.regras.casa ||= CASA_PADRAO(); if ((S.regras.casa.v || 0) < 5) { const P0 = CASA_PADRAO(); S.regras.casa.beneficios = P0.beneficios; S.regras.casa.alvoX2 ??= P0.alvoX2; S.regras.casa.pontariaX2 ??= P0.pontariaX2; S.regras.casa.descansoPatamar ??= true; S.regras.casa.v = 5; } S.habCustom ||= {};
 for (const [k, x] of Object.entries(S.habCustom)) HAB[k] = x;
 S.vocCustom ||= {}; refazVoc();
 aplicarVersao();
@@ -1753,6 +1823,8 @@ const rolar = d => 1 + Math.floor(Math.random() * faces(d));
    tocar num atributo, perícia ou arma põe os dados na bandeja, e quem joga escolhe o que somar e quando rolar. */
 const MODO = { narr: true };
 const ehMestre = () => { try { return typeof PONTE === 'undefined' || !PONTE || PONTE.isGM(); } catch (e) { return true; } };
+/* ficha avulsa (sem o site): o próprio arquivo faz o papel do mestre e garante as ofertas de perfil já devidas */
+if (!PONTE) { let g = false; for (const f of S.fichas) if (garantirOfertas(f)) g = true; if (g) salvarLocal(); }
 /* o dado de pavor: só o mestre põe e tira, a qualquer momento */
 function seletorPavor(f, id) {
   return h('label', { class: 'pav-gm', title: 'Só você, mestre, vê isto' }, 'Pavor:', h('select', { id, 'aria-label': 'Dado de pavor de ' + (f.nome || 'personagem'), onchange: e => { f.pavorD = e.target.value || null; salvar(); renderTudo(); } },
@@ -2383,6 +2455,14 @@ function difFicha(a, f) {
   for (const k of a.hab) if (!b.hab.includes(k)) out.push('Habilidade removida: ' + (HAB[k]?.nome || k));
   return out;
 }
+/* o que aparece na ficha depois de escolher (gerado dos campos que já existem) */
+function naFicha(x) {
+  if (x.dado) return 'Aparece na bandeja de dados como +' + x.dado.d + (x.dado.pd ? ' (' + x.dado.pd + ' PD)' : ' sem custo') + ' nos testes em que vale.';
+  if (x.gasto) return 'Ganha um botão Usar' + (x.gasto.pd ? ' (' + x.gasto.pd + ' PD)' : '') + (x.gasto.cena ? ', que trava depois de usar na cena' : '') + '.';
+  if (x.req) return 'Muda o seu ' + x.req + ': lembre na hora de usar.';
+  return 'Fica na lista de habilidades: você conta na cena e o mestre aplica.';
+}
+const efeitoCurto = x => x.efeito || [x.custo, x.limite && x.limite !== '—' ? x.limite : ''].filter(Boolean).join(' · ') || 'Veja o texto';
 function janelaEscolhaPerfil(f) {
   let el = document.getElementById('esc-hab');
   if (!el) { el = h('div', { id: 'esc-hab', class: 'esc-hab', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'esc-hab-t' }); document.body.append(el); }
@@ -2390,56 +2470,107 @@ function janelaEscolhaPerfil(f) {
   const dono = f && (!PONTE || PONTE.isGM() || !f.dono || f.dono === PONTE.me().uid);
   const pedidoGM = ehMestre() && UIS.escHabGM === f?.id;
   const fechada = UIS.escHabFechou === (f?.id + ':' + n);
-  if (!f || !n || !dono || (ehMestre() && !pedidoGM) || (!ehMestre() && fechada)) { el.hidden = true; fill(el); return; }
-  const ops = opcoesPerfil(f.perfil, n), sel = UIS.escHabSel && ops.includes(UIS.escHabSel) ? UIS.escHabSel : null;
+  if (!f || !n || !dono || (ehMestre() && !pedidoGM) || (!ehMestre() && fechada)) { el.hidden = true; fill(el); el.onkeydown = null; return; }
+  const ops = opcoesPerfil(f, n), sel = UIS.escHabSel && ops.includes(UIS.escHabSel) ? UIS.escHabSel : null;
+  const abrindo = el.hidden;
   const fechar = () => { if (ehMestre()) UIS.escHabGM = null; else UIS.escHabFechou = f.id + ':' + n; UIS.escHabSel = null; janelaEscolhaPerfil(f); };
   el.hidden = false;
+  /* Esc = "Escolher depois"; o Tab fica dentro da janela */
+  el.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); fechar(); return; }
+    if (e.key === 'Tab') { const fs = [...el.querySelectorAll('button:not([disabled])')]; if (!fs.length) return; const i = fs.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); fs[fs.length - 1].focus(); } else if (!e.shiftKey && i === fs.length - 1) { e.preventDefault(); fs[0].focus(); } } };
+  const guardadas = (f.evol || []).find(e => e.id === f.id + ':of:' + n);
+  const corpo = ops.length < 3
+    ? h('div', { class: 'vazio', id: 'esc-vazio' }, ehMestre() ? ((f.ofertasErro || {})[n] || 'As ofertas deste nível ainda não foram geradas. Use "Gerar ofertas" na Progressão.') : 'As opções deste nível ainda estão sendo preparadas pelo mestre.')
+    : h('div', { class: 'ops', role: 'radiogroup', 'aria-labelledby': 'esc-hab-t' }, ops.map(k => { const x = HAB[k] || {}, m = metaHab(k); return h('button', { type: 'button', class: 'op', id: 'esc-' + k, role: 'radio', 'aria-checked': sel === k ? 'true' : 'false', 'aria-pressed': sel === k ? 'true' : 'false', 'aria-label': (x.nome || k) + ': ' + efeitoCurto(x), onclick: () => { UIS.escHabSel = k; janelaEscolhaPerfil(f); const b = document.getElementById('esc-' + k); if (b) b.focus(); } },
+      h('span', { class: 'selo' }, PROG.faixaNome[x.faixa] || CAT_NIVEL[n]), h('b', null, x.nome || k), h('span', { class: 'efeito' }, efeitoCurto(x)),
+      h('dl', null, h('dt', null, 'Custo'), h('dd', null, x.custo || 'sem custo'), h('dt', null, 'Quando'), h('dd', null, m.momento), h('dt', null, 'Limite'), h('dd', null, m.limite), h('dt', null, 'Duração'), h('dd', null, m.duracao), h('dt', null, 'Requisito'), h('dd', null, '✓ ' + (m.req || '—'))),
+      h('span', { class: 'na-ficha' }, 'Na ficha: ' + naFicha(x)),
+      h('p', { class: 'narr', html: x.txt || '' })); }));
+  const outras = sel ? ops.filter(k => k !== sel).map(k => HAB[k]?.nome || k) : [];
   fill(el, h('div', { class: 'esc-caixa' },
-    h('h2', { id: 'esc-hab-t' }, 'Nível ' + n + ': nova habilidade de ' + PERFIS[f.perfil][0]),
-    h('p', { class: 'sub' }, f.nome + ' · categoria ' + HP.CAT_NIVEL[n] + '. Escolha uma das três. A escolha fica na ficha e o mestre vê.' + (pend.length > 1 ? ' Depois desta, faltam ' + (pend.length - 1) + '.' : '')),
-    h('div', { class: 'ops' }, ops.map(k => { const x = HAB[k], m = metaHab(k); return h('button', { type: 'button', class: 'op', id: 'esc-' + k, 'aria-pressed': sel === k ? 'true' : 'false', onclick: () => { UIS.escHabSel = k; janelaEscolhaPerfil(f); } },
-      h('b', null, x.nome), h('dl', null, h('dt', null, 'Custo'), h('dd', null, x.custo || 'sem custo'), h('dt', null, 'Requisito'), h('dd', null, m.req || '—'), h('dt', null, 'Limite'), h('dd', null, m.limite), h('dt', null, 'Quando'), h('dd', null, m.momento)), h('p', { html: x.txt })); })),
+    h('h2', { id: 'esc-hab-t', tabindex: '-1' }, 'Nível ' + n + ': nova habilidade de ' + PERFIS[f.perfil][0]),
+    h('p', { class: 'sub' }, f.nome + ' · categoria ' + CAT_NIVEL[n] + '. Escolha uma das três. ' + (guardadas ? 'Opções guardadas em ' + new Date(guardadas.t).toLocaleDateString('pt-BR') + ': são sempre estas. ' : 'As opções ficam guardadas: recarregar não muda nada. ') + 'O mestre vê a escolha.' + (pend.length > 1 ? ' Depois desta, faltam ' + (pend.length - 1) + '.' : '')),
+    corpo,
+    outras.length ? h('p', { class: 'aviso', id: 'esc-aviso' }, 'As outras duas (' + outras.join(' e ') + ') saem do seu caminho e não voltam. Sem pressa: dá para escolher depois.') : null,
     h('div', { class: 'pe' }, h('button', { class: 'btn sm ghost', type: 'button', id: 'esc-depois', onclick: fechar }, 'Escolher depois'),
-      h('button', { class: 'btn sm red', type: 'button', id: 'esc-ok', disabled: !sel || null, onclick: () => { if (sel && escolherHabPerfil(f, n, sel)) { UIS.escHabSel = null; renderTudo(); janelaEscolhaPerfil(f); } } }, sel ? 'Ficar com ' + HAB[sel].nome : 'Escolha uma'))));
+      ops.length >= 3 ? h('button', { class: 'btn sm red', type: 'button', id: 'esc-ok', disabled: !sel || UIS.escGravando || null, onclick: e => { if (!sel || UIS.escGravando) return; UIS.escGravando = true; e.currentTarget.disabled = true; try { if (escolherHabPerfil(f, n, sel)) { UIS.escHabSel = null; renderTudo(); } } finally { UIS.escGravando = false; } janelaEscolhaPerfil(f); } }, sel ? 'Ficar com ' + HAB[sel].nome : 'Escolha uma') : null)));
+  if (abrindo) { const t = document.getElementById('esc-hab-t'); if (t) t.focus({ preventScroll: true }); }
 }
 function blocoHabPerfil(f) {
   if (f.papel && f.papel !== 'pj') return null;
-  const pend = pendentesPerfil(f);
-  return h('div', { class: 'hab-niveis' }, h('b', null, 'Habilidades de perfil (' + (PERFIS[f.perfil]?.[0] || '—') + ')'),
-    NIVEIS_HAB.map(n => { const k = (f.habPerfil || {})[n]; return h('span', { class: !k && n <= f.nivel ? 'pend' : '' }, 'Nível ' + n + ' · ' + HP.CAT_NIVEL[n] + ': ' + (k ? (HAB[k]?.nome || k) : n <= f.nivel ? 'falta escolher' : '—')); }),
+  const pend = pendentesPerfil(f), erros = f.ofertasErro || {};
+  return h('div', { class: 'hab-niveis' }, h('b', null, 'Habilidades de perfil (' + (PERFIS[f.perfil]?.[0] || '—') + ')' + (ehMestre() ? ' · ofertas: ' + (modoOfertas() === 'sorteio' ? 'sorteio' : 'trio fixo') : '')),
+    NIVEIS_HAB.map(n => { const k = (f.habPerfil || {})[n], ops = opcoesPerfil(f, n), outras = ops.filter(q => q !== k);
+      const rot = 'Nível ' + n + ' · ' + CAT_NIVEL[n] + ': ' + (k ? (HAB[k]?.nome || k) : n <= f.nivel ? (ops.length >= 3 ? '3 opções guardadas, falta escolher' : 'falta gerar as opções') : '—');
+      if (!ops.length) return h('span', { class: !k && n <= f.nivel ? 'pend' : '' }, rot);
+      return h('details', null, h('summary', { class: !k && n <= f.nivel ? 'pend' : '' }, rot),
+        h('div', { class: 'outras' }, k ? ['Também oferecidas: ', ...outras.map((q, i) => [i ? ', ' : '', h('s', null, HAB[q]?.nome || q)])] : 'Opções: ' + ops.map(q => HAB[q]?.nome || q).join(', ')));
+    }),
+    ehMestre() && Object.keys(erros).length ? h('span', { class: 'evol-erro', style: { color: 'var(--red)' } }, Object.values(erros).join(' ')) : null,
+    ehMestre() && pend.some(n => opcoesPerfil(f, n).length < 3) ? h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', id: 'of-gerar', onclick: () => { if (garantirOfertas(f)) salvar(); renderTudo(); } }, 'Gerar ofertas')) : null,
     pend.length ? h('div', { class: 'row' }, h('button', { class: 'btn sm red', type: 'button', id: 'esc-abrir', onclick: () => { if (ehMestre()) UIS.escHabGM = f.id; else UIS.escHabFechou = null; janelaEscolhaPerfil(f); } }, 'Escolher habilidade do nível ' + pend[0])) : null);
 }
-/* confere a evolução aberta contra a progressão oficial: passos de atributo e de perícia ganhos neste nível */
+/* confere a evolução aberta contra a progressão oficial (progressao.js): passos de atributo e de perícia, tetos do nível
+   e o poder de trilha (1 nos níveis de trilha, nenhum nos outros) */
 function confereEvolucao(f) {
   const ev = f.evolAberta; if (!ev || ev.ajuste || ev.para === ev.de) return null;
   const B = BEN_OFICIAL[ev.para] || {}, a = ev.foto, idx = d => ESCADA.indexOf(d || 'd4');
-  let atr = 0, per = 0; const porPer = [];
-  for (const [k] of ATR) atr += Math.max(0, idx(f.atr[k]) - idx(a.atr[k]));
-  for (const [k] of PER) { const d = Math.max(0, idx(f.per[k]) - idx(a.per[k])); per += d; if (d > 1) porPer.push(PER_N[k]); }
-  for (const [k, n] of APT) { const d = Math.max(0, idx(f.apt[k]) - idx(a.apt[k])); per += d; if (d > 1) porPer.push('Aptidão (' + n + ')'); }
+  const tA = PROG.tetoAtrEm(ev.para), tP = PROG.tetoPerEm(ev.para);
+  let atr = 0, per = 0; const porPer = [], teto = [];
+  for (const [k] of ATR) { const d = Math.max(0, idx(f.atr[k]) - idx(a.atr[k])); atr += d; if (d && idx(f.atr[k]) > idx(tA)) teto.push(ATR_N[k] + ' ' + f.atr[k] + ' (teto ' + tA + ' no nível ' + ev.para + ')'); }
+  for (const [k] of PER) { const d = Math.max(0, idx(f.per[k]) - idx(a.per[k])); per += d; if (d > 1) porPer.push(PER_N[k]); if (d && idx(f.per[k]) > idx(tP)) teto.push(PER_N[k] + ' ' + f.per[k] + ' (teto ' + tP + ')'); }
+  for (const [k, n] of APT) { const d = Math.max(0, idx(f.apt[k]) - idx(a.apt[k])); per += d; if (d > 1) porPer.push('Aptidão (' + n + ')'); if (d && idx(f.apt[k]) > idx(tP)) teto.push('Aptidão (' + n + ') ' + f.apt[k] + ' (teto ' + tP + ')'); }
+  const trilha = (f.hab || []).filter(k => HAB[k]?.trilha && !(a.hab || []).includes(k)).length;
   const prob = [];
   if (atr > (B.atr || 0)) prob.push('atributo: ' + atr + ' passo(s), o nível ' + ev.para + ' dá ' + (B.atr || 0));
   if (per > (B.per || 0)) prob.push('perícia: ' + per + ' passo(s), o nível ' + ev.para + ' dá ' + (B.per || 0));
   if (porPer.length) prob.push('mais de um passo na mesma perícia: ' + porPer.join(', '));
-  return { B, atr, per, prob };
+  if (teto.length) prob.push('acima do teto: ' + teto.join(', '));
+  if (trilha > (B.trilha || 0)) prob.push('poder de trilha: ' + trilha + ' novo(s), o nível ' + ev.para + ' dá ' + (B.trilha || 0));
+  return { B, atr, per, trilha, prob, tA, tP };
 }
-const textoBen = B => [B.atr ? '+' + B.atr + ' passo em atributo' : '', B.per ? '+' + B.per + ' passo' + (B.per > 1 ? 's em perícias diferentes' : ' em perícia') : '', B.hab ? 'uma habilidade (janela de escolha)' : ''].filter(Boolean).join(', ') || 'nada';
+const textoBen = B => [B.atr ? '+' + B.atr + ' passo em atributo' : '', B.per ? '+' + B.per + ' passo' + (B.per > 1 ? 's em perícias diferentes' : ' em perícia') : '', B.hab ? 'uma habilidade de perfil (3 opções, escolhidas depois de concluir)' : '', B.trilha ? 'um poder de trilha (escolha agora, em Habilidades)' : ''].filter(Boolean).join(', ') || 'nada';
+/* lista do que o nível dá, marcando sozinha o que já foi aplicado. Máximo é uma coisa; atual é outra. */
+function listaBeneficios(f, cf) {
+  const ev = f.evolAberta, a = ev.foto, B = BEN_OFICIAL[ev.para] || {}, form = formulaPVPD(Object.assign({}, f, { nivel: ev.para }));
+  const it = (feito, txt) => h('li', { class: feito ? 'feito' : '' }, txt);
+  return h('ul', { class: 'lista-ben', id: 'evol-lista' },
+    it(f.pv.m !== a.pv, 'PV máximo ' + a.pv + ' → ' + f.pv.m + (f.pv.m === a.pv ? ' (a fórmula dá ' + form.pv + ')' : '') + '. O atual sobe a mesma quantidade ao concluir; não é cura.'),
+    it(f.pd.m !== a.pd, 'PD máximo ' + a.pd + ' → ' + f.pd.m + (f.pd.m === a.pd ? ' (a fórmula dá ' + form.pd + ')' : '') + '.'),
+    B.atr ? it(cf.atr >= B.atr, cf.atr + ' de ' + B.atr + ' passo em atributo (teto ' + cf.tA + ')') : null,
+    B.per ? it(cf.per >= B.per, cf.per + ' de ' + B.per + ' passo(s) em perícia (teto ' + cf.tP + ')') : null,
+    B.trilha ? it(cf.trilha >= 1, cf.trilha + ' de 1 poder de trilha') : null,
+    B.hab ? it(false, 'Habilidade de perfil: 3 opções são geradas ao concluir e a janela abre para o jogador') : null);
+}
+function concluirEvolucao(f, ev, btn) {
+  if (f.evolAberta !== ev) return; /* clique repetido: a evolução já foi concluída */
+  const cf = confereEvolucao(f);
+  if (cf && cf.prob.length) { if (!ehMestre()) { toast('A evolução passou da tabela de níveis: ' + cf.prob.join('; ') + '.'); return; } if (!btn.dataset.certeza) { btn.dataset.certeza = '1'; btn.textContent = 'Passou da tabela. Toque de novo para registrar assim mesmo'; return; } }
+  const a = ev.foto, mud = difFicha(a, f); if (cf && cf.prob.length) mud.push('Fora da tabela de níveis (aprovado pelo mestre): ' + cf.prob.join('; '));
+  /* o máximo subiu: o atual sobe a mesma quantidade (não é cura completa) */
+  const dpv = f.pv.m - a.pv, dpd = f.pd.m - a.pd;
+  if (dpv > 0) f.pv.v = Math.min(f.pv.m, f.pv.v + dpv); if (dpd > 0) f.pd.v = Math.min(f.pd.m, f.pd.v + dpd);
+  f.nivel = ev.para; delete f.evolAberta; UIS.edit = false;
+  f.evol.unshift({ t: Date.now(), versao: RG.nome, de: ev.de, para: ev.para, id: f.id + ':nv:' + ev.t, mud: mud.length ? mud : ['Sem outras mudanças'] });
+  garantirOfertas(f); /* gera e grava as 3 ofertas do nível novo ANTES de a janela abrir para o jogador */
+  salvar(); renderTudo(); toast(ev.ajuste ? 'Ajuste registrado no histórico.' : f.nome + ' chegou ao nível ' + f.nivel + '.' + ((f.ofertasErro || {})[f.nivel] ? ' Atenção: ' + f.ofertasErro[f.nivel] : ''));
+}
 function blocoProgressao(f) {
-  const ev = f.evolAberta, ben = benVal(ev ? ev.para : f.nivel + 1), form = formulaPVPD(Object.assign({}, f, { nivel: ev ? ev.para : f.nivel }));
+  const ev = f.evolAberta, form = formulaPVPD(Object.assign({}, f, { nivel: ev ? ev.para : f.nivel })), max = PROG.nivelMax;
   return h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Progressão'),
     h('div', { class: 'card' }, h('div', { class: 'card-b' },
       h('p', null, h('strong', null, 'Nível ' + f.nivel), ' (experiência e competência) · ', h('strong', null, 'NEX ' + (f.nex || 0) + '%'), ' (exposição paranormal) · regras: ' + RG.nome),
       blocoHabPerfil(f),
-      !ev && !ehMestre() ? h('p', { class: 'legenda' }, 'A evolução de nível é aberta pelo mestre.') : null,
-      !ev ? (!ehMestre() ? null : h('div', { class: 'row' }, h('button', { class: 'btn sm red', type: 'button', disabled: f.nivel >= 10 || null, onclick: () => { f.evolAberta = { de: f.nivel, para: Math.min(10, f.nivel + 1), foto: fotoFicha(f), t: Date.now() }; UIS.edit = true; salvar(); renderTudo(); } }, 'Evoluir para o nível ' + Math.min(10, f.nivel + 1)),
+      !ev && !ehMestre() ? h('p', { class: 'legenda' }, 'A evolução de nível é aberta pelo mestre.' + (f.nivel < max ? ' O próximo nível dá: ' + textoBen(BEN_OFICIAL[f.nivel + 1] || {}) + '.' : '')) : null,
+      !ev ? (!ehMestre() ? null : h('div', { class: 'row' }, h('button', { class: 'btn sm red', type: 'button', disabled: f.nivel >= max || null, onclick: () => { f.evolAberta = { de: f.nivel, para: Math.min(max, f.nivel + 1), foto: fotoFicha(f), t: Date.now() }; UIS.edit = true; salvar(); renderTudo(); } }, 'Evoluir para o nível ' + Math.min(max, f.nivel + 1)),
           h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { f.evolAberta = { de: f.nivel, para: f.nivel, foto: fotoFicha(f), t: Date.now(), ajuste: true }; UIS.edit = true; salvar(); renderTudo(); } }, 'Registrar ajuste do mestre'),
           f.dono && (f.papel || 'pj') === 'pj' ? h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { try { window.parent.SV.verNotasDe(f.dono); } catch (e) { toast('Abra pelo site para ver as anotações.'); } } }, 'Ver as anotações do jogador') : null))
         : [h('div', { class: 'dica' }, h('b', null, ev.ajuste ? 'Ajuste do mestre aberto.' : 'Evolução para o nível ' + ev.para + ' aberta.'),
             'A ficha está em modo de edição: mude atributos, perícias, PV, PD e habilidades. Ao concluir, tudo o que mudou entra no histórico.',
             ev.ajuste ? h('span', null, 'Ajuste livre do mestre (não segue a tabela de níveis).') : h('span', null, 'Este nível dá: ', h('strong', null, textoBen(BEN_OFICIAL[ev.para] || {})), '. Aplique à mão; a ficha confere.'),
-            (() => { const cf = confereEvolucao(f); return !cf ? null : cf.prob.length ? h('span', { class: 'evol-erro', style: { color: 'var(--red)' } }, 'Passou da progressão: ' + cf.prob.join('; ') + '.') : h('span', { style: { color: 'var(--muted)' } }, 'Até agora: ' + cf.atr + ' de ' + (cf.B.atr || 0) + ' em atributo, ' + cf.per + ' de ' + (cf.B.per || 0) + ' em perícia.'); })(),
+            (() => { const cf = confereEvolucao(f); return !cf ? null : [listaBeneficios(f, cf), cf.prob.length ? h('span', { class: 'evol-erro', style: { color: 'var(--red)' } }, 'Passou da progressão: ' + cf.prob.join('; ') + '.') : null]; })(),
             h('span', null, 'Fórmula de PV/PD no nível ' + ev.para + ': ' + form.pv + ' / ' + form.pd + '.')),
-          !ehMestre() ? h('p', { class: 'legenda' }, 'Ajuste o que este nível dá. Quem conclui ou cancela a evolução é o mestre.') : h('div', { class: 'row' }, h('button', { class: 'btn sm red', type: 'button', id: 'evol-concluir', onclick: e => { const cf = confereEvolucao(f); if (cf && cf.prob.length) { if (!ehMestre()) { toast('A evolução passou da tabela de níveis: ' + cf.prob.join('; ') + '.'); return; } if (!e.currentTarget.dataset.certeza) { e.currentTarget.dataset.certeza = '1'; e.currentTarget.textContent = 'Passou da tabela. Toque de novo para registrar assim mesmo'; return; } } const mud = difFicha(ev.foto, f); if (cf && cf.prob.length) mud.push('Fora da tabela de níveis (aprovado pelo mestre): ' + cf.prob.join('; ')); f.nivel = ev.para; f.evol.unshift({ t: Date.now(), versao: RG.nome, de: ev.de, para: ev.para, mud: mud.length ? mud : ['Sem outras mudanças'] }); delete f.evolAberta; UIS.edit = false; salvar(); renderTudo(); toast(ev.ajuste ? 'Ajuste registrado no histórico.' : f.nome + ' chegou ao nível ' + f.nivel + '.'); } }, 'Concluir e registrar'),
+          !ehMestre() ? h('p', { class: 'legenda' }, 'Ajuste o que este nível dá. Quem conclui ou cancela a evolução é o mestre.') : h('div', { class: 'row' }, h('button', { class: 'btn sm red', type: 'button', id: 'evol-concluir', onclick: e => concluirEvolucao(f, ev, e.currentTarget) }, 'Concluir e registrar'),
             h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { const a = ev.foto; Object.assign(f, { nex: a.nex, atr: a.atr, per: a.per, apt: a.apt, hab: a.hab }); f.pv.m = a.pv; f.pd.m = a.pd; f.pv.v = Math.min(f.pv.v, f.pv.m); f.pd.v = Math.min(f.pd.v, f.pd.m); delete f.evolAberta; UIS.edit = false; salvar(); renderTudo(); } }, 'Cancelar e desfazer'))],
       f.evol.length ? h('div', { class: 'evol' }, f.evol.slice(0, 12).map(e => h('div', { class: 'evol-it' }, h('b', null, new Date(e.t).toLocaleDateString('pt-BR') + ' · ' + (e.de === e.para ? 'nível ' + e.para : 'nível ' + e.de + ' → ' + e.para)), ' · ' + e.versao, h('br'), e.mud.join('; ')))) : h('p', { style: { fontSize: '12.5px', color: 'var(--muted)' } }, 'Nenhuma evolução registrada ainda.'))));
 }
@@ -2456,6 +2587,12 @@ function addHab(f, k) {
   if (!ehMestre() && !f.evolAberta) { toast('Só durante uma evolução aberta pelo mestre.'); return; }
   const fl = f.evolAberta?.ajuste ? [] : faltaHab(f, k);
   if (fl.length) { toast('Falta ' + fl.join(', ') + ' para ' + x.nome + '.'); return; }
+  /* poder de trilha: só nos níveis de trilha (progressao.js) e um por evolução. O mestre pode passar (fica registrado como fora da tabela) */
+  if (x.trilha && !ehMestre() && f.evolAberta && !f.evolAberta.ajuste) {
+    const B = BEN_OFICIAL[f.evolAberta.para] || {}, novos = (f.hab || []).filter(q => HAB[q]?.trilha && !(f.evolAberta.foto.hab || []).includes(q)).length;
+    if (!B.trilha) { toast('O nível ' + f.evolAberta.para + ' não dá poder de trilha. Os poderes vêm nos níveis ' + PROG.trilha.join(', ') + '.'); return; }
+    if (novos >= B.trilha) { toast('Este nível dá um poder de trilha, e você já escolheu.'); return; }
+  }
   f.hab.push(k);
   if (x.pvMais) { f.pv.m += x.pvMais; f.pv.v += x.pvMais; }
   salvar(); renderFicha();
@@ -2535,6 +2672,9 @@ function abrirRolagem(f, o) {
   if (o.especial === 'trau' && HAB.estoico && temHab(f, 'estoico')) UIS.roll.extras.push({ d: 'd6', fonte: 'Estoico', auto: true });
   UIS.res = null; UIS.trocando = false; UIS.modal = 'montar'; UIS.trocaTeste = false; renderDados();
 }
+/* anti-acúmulo (Conselho, 16/12/2026): no máximo 1 dado extra vindo de habilidade por teste. A bandeja avisa; não bloqueia */
+const NOMES_HAB = () => { const s = new Set(); for (const x of Object.values(HAB)) if (x && x.nome) s.add(x.nome); return s; };
+function extrasDeHab(r) { const nm = NOMES_HAB(); return (r.extras || []).filter(e => e.impeto || (nm.has(e.fonte) && e.fonte !== 'Defesa')).length; }
 function dadosDoTeste(f, r) {
   const lista = [], insp = (f.insp || []).some(x => x.atr === r.atr) ? 1 : 0;
   lista.push({ d: passo(atrEf(f, r.atr), r.pa + insp), fonte: ATR_N[r.atr] + (insp ? ' (inspirado)' : '') });
@@ -2635,7 +2775,8 @@ function montarTeste(f, r) {
       h('label', { title: 'O atributo da perícia é só uma sugestão: o mestre pode pedir outro' }, 'Atributo', h('select', { id: 'r-atr', onchange: e => { r.atr = e.target.value; r.extras = r.extras.filter(x => x.auto); renderRolar(); } }, ATR.map(([k, n]) => h('option', { value: k, selected: r.atr === k || null }, n))))) : null,
     h('div', { class: 'formula', 'aria-label': 'Dados do teste' }, lista.map((x, i) => [i ? h('span', { class: 'mais' }, '+') : null,
       h('span', { class: 'ext', title: x.fonte }, dado(x.d, null, 32), i >= (r.per ? 2 : 1) && !x.auto && x.fonte !== 'Defesa' ? h('button', { type: 'button', 'aria-label': 'Tirar ' + x.fonte, onclick: () => { r.extras.splice(i - (r.per ? 2 : 1), 1); renderRolar(); } }, '×') : null)]),
-      h('span', { class: 'cnt' }, lista.length + ' de 4 dados · somam os 3 maiores')),
+      h('span', { class: 'cnt' }, lista.length + ' de 4 dados · somam os 3 maiores'),
+      extrasDeHab(r) > 1 ? h('span', { class: 'cnt', id: 'r-acumulo', style: { color: 'var(--red)' } }, 'Regra da casa: só 1 dado extra de habilidade por teste (' + extrasDeHab(r) + ' agora). O mestre decide.') : null),
     h('div', { class: 'mr-dt' }, h('label', { for: 'r-dt' }, 'Dificuldade'), h('input', { id: 'r-dt', type: 'number', min: 0, max: 40, value: r.dt, onchange: e => { r.dt = Math.max(0, +e.target.value || 0); renderRolar(); } }),
       h('span', null, !r.dt ? 'teste oposto' : dtEf(r) !== r.dt ? 'DT final ' + dtEf(r) : 'padrão 7')),
     ativos.length ? h('div', { class: 'mr-ativos', 'aria-label': 'O que está mexendo neste teste' }, ativos.map(t => h('span', { class: 'chip' }, t))) : null,
@@ -3055,11 +3196,13 @@ function calma(f) {
 function darPavor(f) { if (RG.pavor === 'nenhum') { toast('A versão ' + RG.nome + ' não tem dado de pavor.'); return; } f.pavorD = f.pavorD ? passo(f.pavorD, 1) : 'd6'; S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'pavor', o: 'Recebeu dado de pavor', tot: '•', v: 'bad', vt: f.pavorD }); }
 function blocoDescanso(f) {
   if (!casaAtiva()) return null;
-  const d = S.regras.casa.noite;
+  const d = S.regras.casa.noite, bp = bonusDescanso(f), dt = d + (bp ? ' + ' + bp : '');
   return h('div', { class: 'row', style: { fontSize: '12.5px', color: 'var(--muted)' } }, h('span', null, 'Descanso:'),
     h('button', { class: 'btn sm ghost', type: 'button', title: 'Um momento seguro numa cena calma: recupera ' + S.regras.casa.calma + ' PD', onclick: () => calma(f) }, 'Pausa: +' + S.regras.casa.calma + ' PD'),
-    h('button', { class: 'btn sm ghost', type: 'button', title: 'Uma noite inteira de sono num lugar seguro: recupera ' + d + ' PV e ' + d + ' PD, e o dado de pavor desce um passo', onclick: () => { const a = rolar(d), b = rolar(d); f.pv.v = Math.min(f.pv.m, f.pv.v + a); f.pd.v = Math.min(f.pd.m, f.pd.v + b); if (f.pavorD) f.pavorD = f.pavorD === 'd4' ? null : passo(f.pavorD, -1); f.moribundo = false; S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'descanso', o: 'Noite de sono', tot: '+', v: 'ok', det: '+' + a + ' PV · +' + b + ' PD' }); salvar(); renderTudo(); toast(f.nome + ' dormiu: +' + a + ' PV e +' + b + ' PD.'); } }, 'Noite de sono: +' + d + ' PV e PD'));
+    h('button', { class: 'btn sm ghost', type: 'button', title: 'Uma noite inteira de sono num lugar seguro: recupera ' + dt + ' PV e ' + dt + ' PD (o bônus é o do patamar), e o dado de pavor desce um passo', onclick: () => { const a = rolar(d) + bp, b = rolar(d) + bp; f.pv.v = Math.min(f.pv.m, f.pv.v + a); f.pd.v = Math.min(f.pd.m, f.pd.v + b); if (f.pavorD) f.pavorD = f.pavorD === 'd4' ? null : passo(f.pavorD, -1); f.moribundo = false; S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'descanso', o: 'Noite de sono', tot: '+', v: 'ok', det: '+' + a + ' PV · +' + b + ' PD' }); salvar(); renderTudo(); toast(f.nome + ' dormiu: +' + a + ' PV e +' + b + ' PD.'); } }, 'Noite de sono: +' + dt + ' PV e PD'));
 }
+/* noite de sono: dado da casa + bônus do patamar (iniciante 0, veterano 1, elite 2, lenda 2), decisão do mestre de 16/12 */
+function bonusDescanso(f) { return casaAtiva() && S.regras.casa.descansoPatamar !== false ? (PROG.descansoPatamar[patamar(f)] || 0) : 0; }
 function linhaPV(f) {
   const a = f.armadura;
   return [h('div', { class: 'row', style: { fontSize: '12.5px', color: 'var(--muted)' } },
@@ -3769,6 +3912,8 @@ function blocoCasa() {
       linha('PV e PD a mais por nível', h('span', { class: 'row' }, 'PV ', num('pvNivel'), ' PD ', num('pdNivel')), 'Os números crescem pouco com o nível.'),
       linha('Pausa numa cena calma', sel('calma', ['d4', 'd6']), 'Recupera PD.'),
       linha('Noite de sono num lugar seguro', sel('noite', ['d4', 'd6', 'd8']), 'Recupera PV e PD, e o dado de pavor desce um passo.'),
+      linha('Bônus de patamar na noite de sono', h('input', { type: 'checkbox', id: 'g-desc-pat', checked: C.descansoPatamar !== false || null, onchange: e => { C.descansoPatamar = e.target.checked; up(); } }), 'Soma +0 (iniciante), +1 (veterano) ou +2 (elite e lenda) ao dado da noite. Decisão do mestre de 16/12.'),
+      linha('Ofertas de habilidade de perfil', h('select', { id: 'g-ofertas', style: { width: 'auto' }, onchange: e => { S.regras.ofertas = e.target.value; up(); } }, [['fixo', 'trio fixo (versão 1)'], ['sorteio', 'sorteio de 3 inéditas']].map(([v, n]) => h('option', { value: v, selected: modoOfertas() === v || null }, n))), 'Trio fixo: o mesmo das fichas antigas, para migrar sem susto. Sorteio: 3 inéditas da faixa do nível, guardadas antes de mostrar; as recusadas não voltam. Só vale para ofertas novas.'),
       linha('Armas de fogo sem treino', 'uma redução de passo', 'Policial, militar e Segredo do Aço sabem usar; o resto ataca pior.'),
       linha('Armas e itens de 2016', 'catálogo na ficha', 'Faca +1, machado +3, bastão +1, pé de cabra +2, pá +2 (Físico + Luta); pistola +2, espingarda +3 (Físico + Pontaria).'),
       linha('Falha em ritual cobra a RB em PD', h('input', { type: 'checkbox', id: 'g-ritfalha', checked: C.ritualFalhaCusto !== false || null, onchange: e => { C.ritualFalhaCusto = e.target.checked; up(); } }), 'Ligado: quem falha perde PD igual à RB (como sempre foi). Desligado: a falha só não faz efeito.'),
@@ -3858,6 +4003,54 @@ function rodarTestes() {
     const [c3] = B([2, 3], 6); ok('Bandeja: pavor que apaga tudo é falha crítica', c3.fumble && c3.tot === 0);
     const [c4] = B([7, 7, 1]); ok('Bandeja: dois 7 é crítico', c4.crit && !c4.fumble);
     const [c5] = B([6, 6, 2], 7); ok('Bandeja: crítico apagado pelo pavor não vale', !c5.crit); }
+  /* ---------- habilidades de perfil: ofertas inéditas (16/12/2026) ---------- */
+  { const R0 = S.regras.ofertas; S.regras.ofertas = 'sorteio';
+    const novaPJ = (perfil, id) => ({ id: id || 'tz' + perfil, nome: 'Teste', papel: 'pj', perfil, nivel: 1, hab: [], habPerfil: {}, ofertas: {}, evol: [] });
+    /* sobe do 1 ao 10 gerando e escolhendo como na mesa (escolhe sempre a 1ª opção) */
+    const sobe = (f, ate = PROG.nivelMax) => { const hist = []; for (let n = 2; n <= ate; n++) { f.nivel = n; if (!NIVEIS_HAB.includes(n)) continue; const g = gerarOfertas(f, n); if (!g.ok) return { erro: g.erro, n, hist }; f.ofertas[n] = PROG.textoOferta(g.ok); hist.push({ n, ops: g.ok }); f.habPerfil[n] = g.ok[0]; f.hab.push(g.ok[0]); } return { hist }; };
+    for (const pf of Object.keys(PERFIS)) {
+      const f = novaPJ(pf); f.nivel = 2; const g = gerarOfertas(f, 2);
+      ok('Teste 1 (' + PERFIS[pf][0] + '): primeira evolução dá 3 habilidades distintas do próprio perfil', g.ok && g.ok.length === 3 && new Set(g.ok).size === 3 && g.ok.every(k => HP_VALIDA[k].perfil === pf && !HP_VALIDA[k].retirada));
+    }
+    { const f = novaPJ('vigilante'); f.nivel = 2; const g = gerarOfertas(f, 2); f.ofertas[2] = PROG.textoOferta(g.ok);
+      const r1 = erroEscolhaPerfil(f, 2, g.ok[1]) === '';
+      f.habPerfil[2] = g.ok[1]; f.hab.push(g.ok[1]);
+      ok('Teste 2: escolher uma das três é aceito e a habilidade entra na ficha', r1 && f.hab.includes(g.ok[1]));
+      f.nivel = 3; const g3 = gerarOfertas(f, 3);
+      ok('Teste 3: a segunda evolução não repete nenhuma das 3 anteriores (nem as 2 recusadas)', g3.ok && g3.ok.every(k => !g.ok.includes(k)));
+      ok('Teste 4 (lógica): a mesma ficha e o mesmo nível sorteiam sempre as mesmas 3', JSON.stringify(gerarOfertas(f, 3).ok) === JSON.stringify(g3.ok));
+      ok('Teste 5 (lógica): escolher de novo um nível já escolhido é recusado', erroEscolhaPerfil(f, 2, g.ok[0]) !== '');
+      ok('Teste 7: habilidade fora das ofertas, de outro perfil ou acima do nível é recusada', (() => { f.ofertas[3] = PROG.textoOferta(g3.ok); const fora = elegiveisPerfil(f, 3)[0]; return !!erroEscolhaPerfil(f, 3, fora) && !!erroEscolhaPerfil(f, 3, 'ex-segundo-folego') && !!erroEscolhaPerfil(f, 5, g3.ok[0]); })());
+      ok('Teste 7: nenhuma oferta tem nível mínimo acima do nível do personagem', [2, 3].every(n => PROG.lerOferta(f.ofertas[n]).every(k => HP_VALIDA[k].nivelMin <= n)));
+    }
+    let falhou = 0, repetiu = 0, foraFaixa = 0, transb = 0;
+    for (let i = 0; i < 500; i++) for (const pf of Object.keys(PERFIS)) {
+      const f = novaPJ(pf, 'sem' + i + pf), r = sobe(f);
+      if (r.erro) { falhou++; continue; }
+      const todas = r.hist.flatMap(x => x.ops); if (new Set(todas).size !== todas.length) repetiu++;
+      for (const x of r.hist) { const fx = PROG.faixa[x.n]; const fora = x.ops.filter(k => HP_VALIDA[k].faixa !== fx); if (fora.length > 1) foraFaixa++; if (fora.length) transb++; }
+    }
+    ok('Teste 6/8: 1.500 personagens (500 por perfil) do nível 1 ao 10 sempre recebem 3 inéditas', falhou === 0, 'falhas: ' + falhou);
+    ok('Teste 8: em nenhum deles uma habilidade apresentada volta a aparecer', repetiu === 0, 'repetições: ' + repetiu);
+    ok('Transbordo: nunca mais de 1 das 3 vem de outra faixa', foraFaixa === 0, 'transbordos: ' + transb);
+    { const f = novaPJ('analista'); f.nivel = 10; for (const k of Object.keys(HP_VALIDA)) if (HP_VALIDA[k].perfil === 'analista' && HP_VALIDA[k].faixa === 'elite') { f.hab.push(k); } const g = gerarOfertas(f, 7);
+      ok('Catálogo esgotado: devolve erro controlado e nunca completa com repetida', !g.ok && /Faltam/.test(g.erro) && typeof g.validas === 'number'); }
+    { const f = novaPJ('executor'); f.nivel = 3; f.habPerfil = { 2: 'ex-mao-na-massa' }; f.hab = ['ex-mao-na-massa']; S.regras.ofertas = 'fixo';
+      const m1 = garantirOfertas(f), o1 = JSON.stringify(f.ofertas), m2 = garantirOfertas(f);
+      ok('Migração: ficha antiga ganha o trio da versão 1 com a escolha dentro; repetir não muda nada', m1 && !m2 && PROG.lerOferta(f.ofertas[2]).includes('ex-mao-na-massa') && JSON.stringify(f.ofertas) === o1 && PROG.lerOferta(f.ofertas[3]).length === 3);
+      ok('Modo fixo: nível novo recebe o trio da versão 1 (igual ao de antes)', JSON.stringify(PROG.lerOferta(f.ofertas[3])) === JSON.stringify(trioV1('executor', 3))); }
+    ok('Catálogo: 27 ativas por perfil (9 Iniciante, 6 Veterano, 12 Elite)', Object.keys(PERFIS).every(pf => { const a = Object.values(HP_VALIDA).filter(x => x.perfil === pf && !x.retirada), c = fx => a.filter(x => x.faixa === fx).length; return a.length === 27 && c('iniciante') === 9 && c('veterano') === 6 && c('elite') === 12; }));
+    ok('Catálogo: todas as habilidades da versão 1 continuam existindo (histórico)', Object.keys(PERFIS).every(pf => NIVEIS_HAB.every(n => trioV1(pf, n).length === 3)));
+    ok('Catálogo: toda habilidade tem efeito curto, texto e chave com o prefixo do perfil', Object.entries(HP_VALIDA).every(([k, x]) => x.efeito && x.efeito.length <= 80 && x.txt && k.startsWith(PROG.prefixo[x.perfil])));
+    S.regras.ofertas = R0; }
+  /* ---------- progressão (Teste 9) ---------- */
+  ok('Teste 9: tabela de progressão vem de progressao.js e cobre os níveis 2 a 10', Object.keys(BEN_OFICIAL).length === 9 && PROG.nivelMax === 10);
+  ok('Teste 9: perfil em 2, 3, 5, 7, 9 e 10; trilha em 4, 6 e 8; toda evolução dá uma habilidade', [2, 3, 5, 7, 9, 10].every(n => BEN_OFICIAL[n].hab === 1 && !BEN_OFICIAL[n].trilha) && [4, 6, 8].every(n => BEN_OFICIAL[n].trilha === 1 && !BEN_OFICIAL[n].hab));
+  ok('Teste 9: 3 passos de atributo e 6 de perícia até o nível 10', Object.values(BEN_OFICIAL).reduce((a, b) => a + (b.atr || 0), 0) === 3 && Object.values(BEN_OFICIAL).reduce((a, b) => a + (b.per || 0), 0) === 6);
+  ok('Teste 9: tetos de ganho novo (atributo d8 → d10 no 4 → d12 no 8; perícia d8 → d10 no 3 → d12 no 7)', PROG.tetoAtrEm(3) === 'd8' && PROG.tetoAtrEm(4) === 'd10' && PROG.tetoAtrEm(8) === 'd12' && PROG.tetoPerEm(2) === 'd8' && PROG.tetoPerEm(6) === 'd10' && PROG.tetoPerEm(7) === 'd12');
+  ok('Teste 9: conferência acusa atributo acima do teto e poder de trilha fora do nível', (() => { const g = P({ nome: 't', atr: { fisico: 'd8', mente: 'd6', emocao: 'd6' }, per: per(), apt: apt(), pv: { v: 14, m: 14 }, pd: { v: 12, m: 12 }, hab: [], nivel: 2 }); g.evolAberta = { de: 2, para: 3, foto: fotoFicha(g), t: 1 }; g.atr.fisico = 'd10'; g.hab.push('golpe-pesado'); const c = confereEvolucao(g); return c.prob.some(x => x.startsWith('atributo')) && c.prob.some(x => x.startsWith('acima do teto')) && c.prob.some(x => x.startsWith('poder de trilha')); })());
+  ok('Teste 9: ao concluir, o PV atual sobe o mesmo que o máximo (não é cura completa)', (() => { const g = P({ nome: 't', atr: { fisico: 'd8', mente: 'd6', emocao: 'd6' }, per: per(), apt: apt(), pv: { v: 5, m: 14 }, pd: { v: 3, m: 12 }, hab: [], nivel: 3, perfil: 'executor', papel: 'npc' }); const ev = g.evolAberta = { de: 3, para: 4, foto: fotoFicha(g), t: 1 }; g.pv.m = 15; g.pd.m = 13; g.atr.fisico = 'd10'; const s0 = S.fichas; S.fichas = [g]; try { concluirEvolucao(g, ev, { dataset: {} }); } finally { S.fichas = s0; } return g.nivel === 4 && g.pv.v === 6 && g.pd.v === 4 && !g.evolAberta; })());
+  ok('Descanso: bônus de patamar 0 / 1 / 2', PROG.descansoPatamar.join() === '0,1,2,2');
   MODO.narr = narr0;
   return T;
 }
@@ -3905,6 +4098,8 @@ function recebe(l) {
     else { normaliza(nf); S.fichas.push(nf); }
     sincronizado[nf.id] = js; mudou = true;
   }
+  /* o mestre gera e grava as ofertas de perfil que faltam (ficha nova no nível, ficha antiga para migrar) */
+  if (PONTE.isGM()) { let g = false; for (const f of S.fichas) { try { if (garantirOfertas(f)) g = true; } catch (e) { console.warn('[fichas] ofertas', e); } } if (g) { mudou = true; salvar(); } }
   const antes = S.fichas.length;
   S.fichas = S.fichas.filter(f => ids.has(f.id) || !sincronizado[f.id]);
   for (const id of Object.keys(sincronizado)) if (!ids.has(id)) delete sincronizado[id];

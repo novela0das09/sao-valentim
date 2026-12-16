@@ -1,16 +1,22 @@
-"""Gera database.rules.json (versão revisada em 27/11/2026). Rode: python gerar_regras.py <saída>"""
-import json, sys
+"""Gera database.rules.json (revisão de 16/12/2026: ofertas de perfil). Rode: python gerar_regras.py <saída>
+Os níveis de habilidade de perfil e os prefixos vêm de progressao.js (fonte única), do trecho entre /*JSON*/ e /*FIM*/."""
+import json, sys, os, re
+_PROG = json.loads(re.search(r"/\*JSON\*/(.*?)/\*FIM\*/", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'progressao.js'), encoding='utf-8').read(), re.S).group(1))
 GM = "root.child('mesa/mestres/' + auth.uid).val() === true"
 DENTRO = "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true"
 SO_GM = f"auth != null && {GM}"
 # o mestre liga em mesa/nexLivre: aí o jogador pode mudar o NEX da própria ficha (o .validate de nex segura 0 a 99)
 NEX_LIVRE = "root.child('mesa/nexLivre').val() === true"
-NIVEIS = ['2', '3', '5', '7', '9', '10']
-PREF = "((newData.parent().parent().child('perfil').val() === 'executor' && newData.val().beginsWith('ex-')) || (newData.parent().parent().child('perfil').val() === 'analista' && newData.val().beginsWith('an-')) || (newData.parent().parent().child('perfil').val() === 'vigilante' && newData.val().beginsWith('vi-')))"
+NIVEIS = [str(n) for n in _PROG['perfil']]
+PREF = '(' + ' || '.join(f"(newData.parent().parent().child('perfil').val() === '{p}' && newData.val().beginsWith('{x}'))" for p, x in _PROG['prefixo'].items()) + ')'
+CHAVE = r"/^(ex|an|vi)-[a-z0-9-]{1,36}$/"
+OFERTA = r"/^\|((ex|an|vi)-[a-z0-9-]{1,36}\|){1,4}$/"
 
 # ---------- fichas: o que o jogador pode gravar na própria ficha ----------
 mesmo = lambda c: f"newData.child('{c}').val() === data.child('{c}').val()"
 hp_mantem = " && ".join(f"(!data.child('habPerfil/{n}').exists() || newData.child('habPerfil/{n}').val() === data.child('habPerfil/{n}').val())" for n in NIVEIS)
+# ofertas: o jogador nunca grava nem apaga (repete o que o banco tem)
+of_mantem = " && ".join(f"newData.child('ofertas/{n}').val() === data.child('ofertas/{n}').val()" for n in NIVEIS)
 jogador_ficha = (
     f"{DENTRO}"
     " && (!data.exists() || data.child('dono').val() === auth.uid)"
@@ -19,12 +25,17 @@ jogador_ficha = (
     " && (data.exists()"
     f" ? ({mesmo('nivel')} && ({mesmo('nex')} || {NEX_LIVRE}) && {mesmo('perfil')} && {mesmo('ocupacao')} && {mesmo('evol')}"
     f" && (data.child('evol').val() === true || {mesmo('mec')})"
-    f" && {hp_mantem})"
-    " : (newData.child('nivel').val() === 1 && newData.child('nex').val() === 0 && newData.child('evol').val() !== true && !newData.child('habPerfil').exists()))"
+    f" && {hp_mantem} && {of_mantem})"
+    " : (newData.child('nivel').val() === 1 && newData.child('nex').val() === 0 && newData.child('evol').val() !== true && !newData.child('habPerfil').exists() && !newData.child('ofertas').exists()))"
     "))"
 )
-hp_valida = {n: {".validate": f"newData.isString() && newData.val().length <= 40 && ({GM} || (newData.parent().parent().child('nivel').val() >= {n} && {PREF}))"} for n in NIVEIS}
+# escolha de perfil: formato da chave e, para jogador, nível alcançado, prefixo do perfil e ESTAR ENTRE AS OFERTAS do nível
+# (gravadas antes pelo mestre). Valor que já estava no banco passa sem mudar (fichas migradas).
+hp_valida = {n: {".validate": f"newData.isString() && newData.val().length <= 40 && newData.val().matches({CHAVE}) && ({GM} || (data.exists() && newData.val() === data.val()) || (newData.parent().parent().child('nivel').val() >= {n} && {PREF} && root.child('fichas/' + $id + '/ofertas/{n}').val().contains('|' + newData.val() + '|')))"} for n in NIVEIS}
 hp_valida["$outro"] = {".validate": False}
+# ofertas: texto "|a|b|c|" (até 4 chaves, para fichas migradas); depois da escolha do nível, não muda mais
+of_valida = {n: {".validate": f"newData.isString() && newData.val().length <= 160 && newData.val().matches({OFERTA}) && (!data.exists() || newData.val() === data.val() || !newData.parent().parent().child('habPerfil/{n}').exists())"} for n in NIVEIS}
+of_valida["$outro"] = {".validate": False}
 
 R = {"rules": {
   ".read": False, ".write": False,
@@ -58,6 +69,7 @@ R = {"rules": {
       "nex": {".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"},
       "evol": {".validate": "newData.isBoolean()"},
       "habPerfil": hp_valida,
+      "ofertas": of_valida,
     },
   },
   "npcs": {".read": DENTRO, ".write": SO_GM},

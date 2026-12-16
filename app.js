@@ -129,10 +129,15 @@
   const enviado = {}; // id -> json da última versão que o banco tem
   const servidor = {}; // id -> último registro que veio do banco (para desfazer gravação recusada)
   const TRAVADOS = ['nivel', 'nex', 'perfil', 'ocupacao'];
-  const NIVEIS_HP = ['2', '3', '5', '7', '9', '10'];
+  /* níveis de habilidade de perfil: vêm de progressao.js (fonte única); o padrão só vale se o arquivo não carregar */
+  const NIVEIS_HP = (window.SV_PROG && Array.isArray(window.SV_PROG.perfil)) ? window.SV_PROG.perfil.map(String) : ['2', '3', '5', '7', '9', '10'];
   const ehHabPerfil = k => /^(ex|an|vi)-/.test(String(k));
   /* o banco pode devolver {2:…, 3:…} como lista com buracos: lê só os níveis válidos */
   const hpDe = o => { const r = {}; if (o && typeof o === 'object') for (const n of NIVEIS_HP) if (typeof o[n] === 'string' && o[n]) r[n] = o[n]; return r; };
+  /* ofertas de perfil ("|a|b|c|"): só o mestre grava; a ficha só confia no que veio do registro, nunca no json */
+  const OFERTA_OK = /^\|((ex|an|vi)-[a-z0-9-]{1,36}\|){1,4}$/;
+  const ofDe = o => { const r = {}; if (o && typeof o === 'object') for (const n of NIVEIS_HP) if (typeof o[n] === 'string' && OFERTA_OK.test(o[n])) r[n] = o[n]; return r; };
+  const ouNulo = o => Object.keys(o).length ? o : null;
   /* a parte mecânica da ficha que o jogador não muda sozinho: vai no registro como texto (mec) */
   const mecDe = f => JSON.stringify({ atr: f.atr || {}, per: f.per || {}, apt: f.apt || {}, pvm: +(f.pv && f.pv.m) || 0, pdm: +(f.pd && f.pd.m) || 0, hab: (f.hab || []).filter(k => !ehHabPerfil(k)) });
   function aplicaMec(f, x) {
@@ -149,6 +154,7 @@
       f.habPerfil = hpDe(x.habPerfil);
       f.hab = [...(f.hab || []).filter(k => !ehHabPerfil(k)), ...Object.values(f.habPerfil)];
     }
+    f.ofertas = ofDe(x.ofertas); // o registro é a verdade (o json do jogador não vale para ofertas)
     if (!SV.isGM && x.evol !== true && f.evolAberta) delete f.evolAberta; // evolução só existe se o mestre abriu
   }
   /* valores travados que vão no registro. O mestre manda os da ficha. O jogador repete os que o banco já tem;
@@ -161,11 +167,15 @@
       /* a escolha que o jogador acabou de gravar fica, mesmo que a cópia do mestre ainda não tenha chegado (a ficha não tem como apagar uma escolha) */
       const sm = hpDe(D.fichas[f.id] && D.fichas[f.id].meta && D.fichas[f.id].meta.habPerfil);
       const hp = {}; for (const n of NIVEIS_HP) { if (f.habPerfil && f.habPerfil[n]) hp[n] = String(f.habPerfil[n]); else if (sm[n] && String(f.perfil || '') === String((D.fichas[f.id].meta || {}).perfil || '')) hp[n] = sm[n]; } out.habPerfil = Object.keys(hp).length ? hp : null;
+      /* ofertas: as da ficha do mestre; as que já estão no banco ficam se a ficha ainda não tiver */
+      const so = ofDe(D.fichas[f.id] && D.fichas[f.id].meta && D.fichas[f.id].meta.ofertas), fo = ofDe(f.ofertas), of = {};
+      for (const n of NIVEIS_HP) { if (fo[n]) of[n] = fo[n]; else if (so[n]) of[n] = so[n]; }
+      out.ofertas = ouNulo(of);
       return out;
     }
     const m = D.fichas[f.id] && D.fichas[f.id].meta;
     if (!m) {
-      Object.assign(out, { nivel: 1, nex: 0, perfil: String(f.perfil || ''), ocupacao: String(f.ocupacao || ''), mec: mecDe(f), evol: false, habPerfil: null });
+      Object.assign(out, { nivel: 1, nex: 0, perfil: String(f.perfil || ''), ocupacao: String(f.ocupacao || ''), mec: mecDe(f), evol: false, habPerfil: null, ofertas: null });
       return out;
     }
     for (const k of TRAVADOS) if (m[k] !== undefined && m[k] !== null) out[k] = m[k];
@@ -175,6 +185,7 @@
     const hp = hpDe(m.habPerfil);
     for (const n of NIVEIS_HP) if (!hp[n] && f.habPerfil && f.habPerfil[n] && (+out.nivel || 1) >= +n) hp[n] = String(f.habPerfil[n]);
     out.habPerfil = Object.keys(hp).length ? hp : null;
+    out.ofertas = ouNulo(ofDe(m.ofertas)); // o jogador só repete o que o banco tem
     return out;
   }
   /* fichas antigas sem os campos travados: o mestre grava uma vez */
@@ -184,7 +195,7 @@
     const faltam = Object.entries(D.fichas).filter(([, x]) => x.meta && (x.meta.nivel === undefined || x.meta.mec === undefined));
     Promise.all(faltam.map(([id, x]) => {
       const f = x.f, hp = {}; for (const n of NIVEIS_HP) if (f.habPerfil && f.habPerfil[n]) hp[n] = String(f.habPerfil[n]);
-      return SV.db.update('fichas/' + id, { nivel: +f.nivel || 1, nex: +f.nex || 0, perfil: String(f.perfil || ''), ocupacao: String(f.ocupacao || ''), mec: mecDe(f), evol: !!f.evolAberta, habPerfil: Object.keys(hp).length ? hp : null }).catch(() => {});
+      return SV.db.update('fichas/' + id, { nivel: +f.nivel || 1, nex: +f.nex || 0, perfil: String(f.perfil || ''), ocupacao: String(f.ocupacao || ''), mec: mecDe(f), evol: !!f.evolAberta, habPerfil: Object.keys(hp).length ? hp : null, ofertas: ouNulo(ofDe(f.ofertas)) }).catch(() => {});
     })).finally(() => { migrando = false; });
   }
   const lista = () => Object.values(D.fichas).map(x => x.f).sort((a, b) => ((a.criado || 0) - (b.criado || 0)) || String(a.nome).localeCompare(b.nome));
@@ -651,7 +662,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=65' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=38' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=39' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();

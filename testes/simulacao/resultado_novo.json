@@ -1,0 +1,114 @@
+[
+ {
+  "encontro": "A1 · S2 · 2 Tomados vs N1",
+  "rodadas": 1.3,
+  "vitoria": 100,
+  "perda_pv": 3,
+  "algum_caido": 0,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "A1 · S4 · 3 Tomados + vigia vs N3",
+  "rodadas": 2.2,
+  "vitoria": 100,
+  "perda_pv": 15,
+  "algum_caido": 10,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "A1 · S4 · 5 Sorridentes vs N3",
+  "rodadas": 2.3,
+  "vitoria": 100,
+  "perda_pv": 20,
+  "algum_caido": 15,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "A2 · S6 · 2 Carpideiras vs N3",
+  "rodadas": 2.5,
+  "vitoria": 98,
+  "perda_pv": 32,
+  "algum_caido": 35,
+  "tres_ou_mais": 6
+ },
+ {
+  "encontro": "A2 · S6 · Rasga-Mortalha vs N3",
+  "rodadas": 1.9,
+  "vitoria": 100,
+  "perda_pv": 19,
+  "algum_caido": 23,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "A2 · S6 · Rosto Liso + 2 Tomados vs N3",
+  "rodadas": 2.4,
+  "vitoria": 100,
+  "perda_pv": 20,
+  "algum_caido": 19,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "Chefe · S7 · Tragédia + 2 Carpideiras vs N5 (lendo os nomes)",
+  "rodadas": 3.3,
+  "vitoria": 97,
+  "perda_pv": 33,
+  "algum_caido": 37,
+  "tres_ou_mais": 4
+ },
+ {
+  "encontro": "A3 · S8 · Jundiá Velho + 2 Tomados vs N5",
+  "rodadas": 2.8,
+  "vitoria": 100,
+  "perda_pv": 34,
+  "algum_caido": 41,
+  "tres_ou_mais": 1
+ },
+ {
+  "encontro": "A1 revisitada · 3 Tomados vs N5",
+  "rodadas": 1.6,
+  "vitoria": 100,
+  "perda_pv": 4,
+  "algum_caido": 1,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "A2 revisitada · 2 Carpideiras vs N7",
+  "rodadas": 2.0,
+  "vitoria": 100,
+  "perda_pv": 15,
+  "algum_caido": 8,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "A3 · S9 · 4 Sorridentes do Coro vs N5",
+  "rodadas": 2.8,
+  "vitoria": 100,
+  "perda_pv": 25,
+  "algum_caido": 21,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "A1 · S2 · 3 Tomados vs N1",
+  "rodadas": 1.9,
+  "vitoria": 100,
+  "perda_pv": 10,
+  "algum_caido": 3,
+  "tres_ou_mais": 0
+ },
+ {
+  "encontro": "Chefe · S10 · Benedito + 2 Sorridentes do Coro vs N7 (ossos)",
+  "rodadas": 3.7,
+  "vitoria": 94,
+  "perda_pv": 45,
+  "algum_caido": 58,
+  "tres_ou_mais": 9
+ },
+ {
+  "encontro": "Chefe · S10 · Benedito + 2 SdC vs N7 (sem a mecânica)",
+  "rodadas": 8.0,
+  "vitoria": 21,
+  "perda_pv": 95,
+  "algum_caido": 99,
+  "tres_ou_mais": 90
+ }
+]

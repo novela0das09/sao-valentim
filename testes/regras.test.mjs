@@ -11,7 +11,7 @@ async function t(nome, deve, fn) {
   try { await (deve ? assertSucceeds(fn()) : assertFails(fn())); res.push(['OK  ', nome]); ok++; }
   catch (e) { res.push(['FALHOU', nome + ' → ' + String(e.message || e).split('\n')[0].slice(0, 160)]); falhou++; }
 }
-const fichaAna = { dono: 'ana', papel: 'pj', nome: 'Victor', json: '{"nome":"Victor"}', nivel: 3, nex: 5, perfil: 'vigilante', ocupacao: 'Professor', mec: 'M1', evol: false, habPerfil: { 2: 'vi-cobrir' }, t: 1 };
+const fichaAna = { dono: 'ana', papel: 'pj', nome: 'Victor', json: '{"nome":"Victor"}', nivel: 3, nex: 5, perfil: 'vigilante', ocupacao: 'Professor', mec: 'M1', evol: false, habPerfil: { 2: 'vi-cobrir' }, ofertas: { 2: '|vi-cobrir|vi-sexto-sentido|vi-sono-leve|', 3: '|vi-olhos-nas-costas|vi-primeiros-cuidados|vi-rota-de-fuga|' }, t: 1 };
 async function semeia() {
   await env.clearDatabase();
   await env.withSecurityRulesDisabled(async c => {
@@ -93,6 +93,17 @@ await t('3.12 Ana pega habilidade de outro perfil', false, () => set(r(gm, 'fich
 await t('3.13 Ana grava em nível que não existe (4)', false, () => update(r(ana, 'fichas/ana1/habPerfil'), { 4: 'vi-alarme' }));
 await t('3.14 Ana grava a ficha inteira sem habPerfil (apagaria escolhas)', false, () => get(r(gm, 'fichas/ana1')).then(s => { const v = s.val(); delete v.habPerfil; return set(r(ana, 'fichas/ana1'), v); }));
 await t('3.15 Mestre troca uma habilidade de perfil', true, () => update(r(gm, 'fichas/ana1/habPerfil'), { 2: 'vi-sexto-sentido' }));
+/* ofertas de perfil (16/12/2026): a escolha tem de estar entre as 3 ofertas gravadas pelo mestre */
+await t('3.16 Ana escolhe no nível 3 uma habilidade fora das ofertas', false, () => update(r(ana, 'fichas/ana1/habPerfil'), { 3: 'vi-alarme' }));
+await t('3.17 Ana tenta a injeção de texto "vi-a|vi-b"', false, () => update(r(ana, 'fichas/ana1/habPerfil'), { 3: 'vi-olhos-nas-costas|vi-rota-de-fuga' }));
+await t('3.18 Ana reescreve as próprias ofertas', false, () => update(r(ana, 'fichas/ana1/ofertas'), { 3: '|vi-alarme|vi-anjo-da-guarda|vi-sentinela|' }));
+await t('3.19 Ana apaga as próprias ofertas', false, () => remove(r(ana, 'fichas/ana1/ofertas/3')));
+await t('3.20 Ana escolhe num nível sem oferta gravada', false, () => set(r(gm, 'fichas/ana1/nivel'), 5).then(() => update(r(ana, 'fichas/ana1/habPerfil'), { 5: 'vi-vigilia' })));
+await t('3.21 Mestre grava as ofertas do nível 5', true, () => update(r(gm, 'fichas/ana1/ofertas'), { 5: '|vi-vigilia|vi-guarda-compartilhada|vi-esconderijo-a-dois|' }));
+await t('3.22 Ana escolhe dentro das ofertas do nível 5', true, () => update(r(ana, 'fichas/ana1/habPerfil'), { 5: 'vi-vigilia' }));
+await t('3.23 Mestre regrava a oferta de um nível já escolhido', false, () => update(r(gm, 'fichas/ana1/ofertas'), { 5: '|vi-alarme|vi-anjo-da-guarda|vi-sentinela|' }));
+await t('3.24 Mestre grava oferta mal formada', false, () => update(r(gm, 'fichas/ana1/ofertas'), { 7: 'vi-alarme,vi-sentinela' }));
+await t('3.25 Ana cria ficha nova já com ofertas', false, () => set(r(ana, 'fichas/ana9'), Object.assign({}, fichaAna, { nivel: 1, nex: 0, habPerfil: null, ofertas: { 2: '|vi-alarme|vi-sentinela|vi-anjo-da-guarda|' } })));
 // 4. mensagens privadas
 await t('4.1 Ana lê as próprias mensagens', true, () => get(r(ana, 'pedidos/ana')));
 await t('4.2 Beto lê as mensagens da Ana', false, () => get(r(beto, 'pedidos/ana')));
