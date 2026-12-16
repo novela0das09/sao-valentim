@@ -18,6 +18,7 @@
     return new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
   };
   const I = {
+    investigacao: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/><path d="M8 10.5h5"/></svg>',
     central: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/><path d="M3.5 12H5M19 12h1.5M12 3.5V5"/></svg>',
     sino: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
     lapis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
@@ -98,6 +99,7 @@
     if (SV.isGM) db.on('mestre/pistas3d', v => { D.pistas3d = v && typeof v === 'object' ? v : {}; avisa('pistas3d'); });
     /* a arte das peças fica guardada no caderno de cada um (só a pessoa lê), para voltar quando a peça sai e entra no mapa */
     if (SV.isGM && SV.elenco) SV.elenco.liga(() => avisa('elenco'));
+    if (SV.docs) SV.docs.liga(() => { avisa('docs'); if (aba === 'investigacao') SV.docs.desenhaInv(); });
     if (SV.isGM) db.on('notas/' + me + '/posicoes', v => { D.posicoes = v && typeof v === 'object' ? v : {}; avisa('posicoes'); });
     db.on('notas/' + me + '/arte', v => { D.arteLib = v && typeof v === 'object' ? v : {}; avisa('arteLib'); SV.M && SV.M.sincArte && SV.M.sincArte(); });
     db.on('mesa/cena3d', v => { D.cena3d = v || null; avisa('cena3d'); });
@@ -358,6 +360,10 @@
   }
   let pedidoAbrir = null;
   SV.F = {
+    /* documentos no inventário da ficha (os que estão com aquela ficha) e o leitor */
+    docsDaFicha: fid => (SV.docs ? SV.docs.daFicha(fid) : []),
+    abrirDoc: did => SV.docs && SV.docs.abrir(did),
+    onDocs: cb => ouve('docs', () => cb()),
     /* o que os outros jogadores mostram dos personagens deles: nome, retrato, idade, aparência, breve descrição */
     outros() {
       const me = SV.me.uid, out = [], arq = arquivados();
@@ -664,7 +670,7 @@
   /* ==========================================================
      abas
      ========================================================== */
-  const ABAS = [['mapa', 'Mapa', I.mapa], ['fichas', 'Fichas', I.fichas], ['notas', 'Anotações', I.notas], ['mesa', 'Mesa', I.mesa], ['sons', 'Sons', I.sons]];
+  const ABAS = [['mapa', 'Mapa', I.mapa], ['fichas', 'Fichas', I.fichas], ['investigacao', 'Investigação', I.investigacao], ['notas', 'Anotações', I.notas], ['mesa', 'Mesa', I.mesa], ['sons', 'Sons', I.sons]];
   let aba = 'mapa';
   const carregado = {};
   function irAba(a) {
@@ -676,11 +682,12 @@
       p.inert = k !== a;
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
-    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=65' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=39' + location.search.replace('?', '&'); }
+    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=66' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=40' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
+    if (a === 'investigacao' && SV.docs) SV.docs.montaInvestigacao();
     if (a === 'central' && SV.central) SV.central.aba();
   }
   SV.irAba = irAba;

@@ -205,6 +205,40 @@
         ".read": "auth != null && (auth.uid === $uid || root.child('mesa/mestres/' + auth.uid).val() === true)",
         ".write": "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && auth.uid === $uid"
       }
+    },
+    "docs": {
+      ".read": "auth != null && root.child('mesa/mestres/' + auth.uid).val() === true",
+      "$did": {
+        ".read": "auth != null && (root.child('mesa/mestres/' + auth.uid).val() === true || (auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && data.child('leitores/' + auth.uid).val() === true))",
+        ".write": "auth != null && root.child('mesa/mestres/' + auth.uid).val() === true",
+        "posse": {
+          ".write": "auth != null && (root.child('mesa/mestres/' + auth.uid).val() === true || (auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && data.parent().child('leitores/' + auth.uid).val() === true && (((!data.exists() || data.val() === '') && data.parent().child('guardavel').val() === true && root.child('fichas/' + newData.val() + '/dono').val() === auth.uid) || (data.exists() && data.val() !== '' && root.child('fichas/' + data.val() + '/dono').val() === auth.uid && newData.val() === '' && data.parent().child('removivel').val() !== false))))",
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        }
+      }
+    },
+    "docs_idx": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('mesa/mestres/' + auth.uid).val() === true)",
+        ".write": "auth != null && root.child('mesa/mestres/' + auth.uid).val() === true"
+      }
+    },
+    "fichas_docs": {
+      "$fid": {
+        ".read": "auth != null && (root.child('mesa/mestres/' + auth.uid).val() === true || root.child('fichas/' + $fid + '/dono').val() === auth.uid)",
+        ".write": "auth != null && root.child('mesa/mestres/' + auth.uid).val() === true",
+        "$did": {
+          ".write": "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && root.child('fichas/' + $fid + '/dono').val() === auth.uid && (newData.exists() ? newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid : newData.parent().parent().parent().child('docs/' + $did + '/posse').val() !== $fid)",
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "caderno": {
+      ".read": "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true",
+      "$cid": {
+        ".write": "auth != null && (root.child('mesa/mestres/' + auth.uid).val() === true || (auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && (!data.exists() || (data.child('autor').val() === auth.uid && !data.child('mestre').exists())) && (!newData.exists() || (newData.child('autor').val() === auth.uid && !newData.child('mestre').exists() && newData.child('tipo').val() !== 'conclusao' && newData.child('tipo').val() !== 'documento'))))",
+        ".validate": "newData.hasChildren(['tipo', 'texto', 'autor', 't']) && newData.child('texto').isString() && newData.child('texto').val().length <= 4000 && newData.child('tipo').val().matches(/^(documento|evidencia|observacao|relato|hipotese|conclusao)$/)"
+      }
     }
   }
 }

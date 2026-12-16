@@ -5214,9 +5214,10 @@ function dlgPista(id) {
   const x = dadosMarc({ tipo: 'pista', id }); if (!x) return; const o = x.o;
   const d = abreCartao(`${cartaoHTML(x.cor, x.nome, x.dt, x.desc, x.loc, '')}
     <details><summary>Editar</summary><label>Nome<input id="mp-t" value="${esc(resolve(o.titulo))}"></label><label>Texto<textarea id="mp-x">${esc(resolve(o.texto))}</textarea></label></details>
-    <div class="lin"><button class="btn" id="mp-s" type="button">Salvar</button><button class="btn" id="mp-m" type="button">Mover</button><button class="btn" id="mp-a" type="button">Apagar</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
+    <div class="lin"><button class="btn red" id="mp-ent" type="button">Entregar</button><button class="btn" id="mp-doc" type="button">Documento</button><button class="btn" id="mp-s" type="button">Salvar</button><button class="btn" id="mp-m" type="button">Mover</button><button class="btn" id="mp-a" type="button">Apagar</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
   d.querySelector('[data-x]').onclick = fechaMarc;
   d.querySelector('#mp-s').onclick = () => { PM.salvarPista3d(id, Object.assign({}, o, { titulo: d.querySelector('#mp-t').value.trim(), texto: d.querySelector('#mp-x').value })); fechaMarc(); };
+  { const G = window.parent.SV.docs; d.querySelector('#mp-ent').onclick = () => { fechaMarc(); G && G.gerir(id, 'ent'); }; d.querySelector('#mp-doc').onclick = () => { fechaMarc(); G && G.gerir(id, 'ed'); }; }
   d.querySelector('#mp-m').onclick = () => { MARC.modo = 'mover'; MARC.alvoMover = { tipo: 'pista', id }; avisoMarc('Clique onde a pista fica agora'); fechaMarc(); };
   d.querySelector('#mp-a').onclick = () => { if (confirm('Apagar esta pista do mapa?')) { PM.removerPista3d(id); fechaMarc(); } };
 }

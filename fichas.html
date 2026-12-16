@@ -2320,6 +2320,13 @@ function painelCombate(f) {
       res ? resumoRes(res) : null));
 }
 
+/* documentos e evidências guardados por esta ficha (vêm do banco: docs com posse = esta ficha); "Ler" abre o leitor do site */
+function blocoDocs(f) {
+  const l = PONTE && PONTE.docsDaFicha ? PONTE.docsDaFicha(f.id) : [];
+  return h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Documentos e evidências'),
+    l.length ? h('div', { class: 'card' }, l.map(d => h('div', { class: 'item' }, h('span', null, d.titulo + (d.novo ? ' · novo' : '')), h('button', { class: 'btn', type: 'button', onclick: () => PONTE.abrirDoc(d.did) }, 'Ler'))))
+      : h('p', { class: 'lead', style: { fontSize: '14px' } }, 'Nenhum documento guardado. Cartas, bilhetes e fotos que o personagem guardar aparecem aqui; os que ele só leu ficam na aba Investigação.'));
+}
 function renderFicha() {
   const f = F(); if (!f) return;
   pintarFicha(f);
@@ -2398,7 +2405,7 @@ function renderFicha() {
     personagem: [cab, h('div', { class: 'duas' }, h('div', { class: 'pilha' }, atr, blocoApresentacao(f), notas), h('div', { class: 'pilha' }, pericias))],
     combate: [MODO.narr ? null : painelCombate(f), h('div', { class: 'duas' }, h('div', { class: 'pilha' }, armas), h('div', { class: 'pilha' }, recursos))],
     habilidades: [h('div', { class: 'duas' }, h('div', { class: 'pilha' }, habs), h('div', { class: 'pilha' }, rits || h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Rituais'), h('p', { class: 'legenda' }, 'Com NEX 0 ninguém conjura. O NEX sobe nos marcos de exposição que o mestre dá.'))))],
-    inventario: [itens],
+    inventario: [itens, blocoDocs(f)],
     relacoes: [blocoRelacoes(f)],
     historico: [h('div', { class: 'duas' }, h('div', { class: 'pilha' }, historicoFicha(f)), h('div', { class: 'pilha' }, blocoProgressao(f)))],
   }[sec];
@@ -4457,6 +4464,7 @@ if (PONTE) {
   const off = PONTE.onMuda(recebe);
   const off4 = PONTE.onAbrir && PONTE.onAbrir(abrirFicha);
   const off6 = PONTE.onNpcs && PONTE.onNpcs(() => { if (PONTE.isGM()) return; if (UIS.modo === 'criar') renderCriar(); else if (!document.activeElement || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) renderFicha(); });
+  const offDocs = PONTE.onDocs && PONTE.onDocs(() => { if (UIS.sec === 'inventario' && (!document.activeElement || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) renderFicha(); });
   const off7 = PONTE.onArte && PONTE.onArte(() => { if (!PONTE.isGM()) return; UIS._tok = null; const a = document.activeElement; if (!a || !/INPUT|TEXTAREA|SELECT/.test(a.tagName)) { renderLista(); if (F() && F().papel === 'npc') renderFicha(); } });
   const off5 = PONTE.onPecas && PONTE.onPecas(() => { if (PONTE.isGM()) atualizaMapaNPC(); });
   setTimeout(() => { const x = PONTE.pedidoAbrir && PONTE.pedidoAbrir(); if (x) abrirFicha(x); }, 0);

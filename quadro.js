@@ -97,7 +97,8 @@
     else if (a === 'q-revela') {
       if (Q.conf !== 'r:' + id) { Q.conf = 'r:' + id; setTimeout(() => { if (Q.conf === 'r:' + id) { Q.conf = ''; Q.desenha(); } }, 5000); Q.desenha(); return true; }
       Q.conf = '';
-      if (b.dataset.onde === 'mapa') SV.M.revelarPista3d(id);
+      /* pista do mapa: entrega o documento (o texto do mestre não vai mais para o mural) */
+      if (b.dataset.onde === 'mapa') { if (SV.docs && SV.docs.gerir) SV.docs.gerir(id, 'ent'); else SV.M.revelarPista3d(id); }
       else { const s = Q.d.soltas[id]; if (s) SV.db.push('mesa/mural', { texto: (s.titulo ? s.titulo + '\n\n' : '') + (s.texto || ''), t: Date.now() }).then(() => { SV.db.update('mestre/quadro/soltas/' + id, { revelada: Date.now() }); SV.toast('Pista revelada no mural.'); }); }
     }
     else if (a === 'q-apaga') { if (Q.conf !== id) { Q.conf = id; setTimeout(() => { if (Q.conf === id) { Q.conf = ''; Q.desenha(); } }, 5000); } else { Q.conf = ''; SV.db.update('mestre/quadro', { ['soltas/' + id]: null, ['p/' + id]: null }); } }

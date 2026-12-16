@@ -1,4 +1,4 @@
-"""Gera database.rules.json (revisão de 16/12/2026: ofertas de perfil). Rode: python gerar_regras.py <saída>
+"""Gera database.rules.json (revisão de 16/12/2026: ofertas de perfil; documentos, inventário de evidências e caderno). Rode: python gerar_regras.py <saída>
 Os níveis de habilidade de perfil e os prefixos vêm de progressao.js (fonte única), do trecho entre /*JSON*/ e /*FIM*/."""
 import json, sys, os, re
 _PROG = json.loads(re.search(r"/\*JSON\*/(.*?)/\*FIM\*/", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'progressao.js'), encoding='utf-8').read(), re.S).group(1))
@@ -97,7 +97,36 @@ R = {"rules": {
       "$from": {".write": f"{DENTRO} && (auth.uid === $from || (auth.uid === $to && !newData.exists()))"}}},
   },
   "notas": {"$uid": {".read": f"auth != null && (auth.uid === $uid || {GM})", ".write": f"{DENTRO} && auth.uid === $uid"}},
+  # documentos entregues: uma instância por pista. Só o mestre lê a lista; cada documento só quem está em leitores.
+  # O jogador só mexe na posse (guardar quando ninguém tem / tirar do próprio inventário), e só se o documento deixar.
+  "docs": {
+    ".read": SO_GM,
+    "$did": {
+      ".read": f"auth != null && ({GM} || ({DENTRO} && data.child('leitores/' + auth.uid).val() === true))",
+      ".write": SO_GM,
+      "posse": {
+        ".write": f"auth != null && ({GM} || ({DENTRO} && data.parent().child('leitores/' + auth.uid).val() === true && ("
+                  "((!data.exists() || data.val() === '') && data.parent().child('guardavel').val() === true && root.child('fichas/' + newData.val() + '/dono').val() === auth.uid)"
+                  " || (data.exists() && data.val() !== '' && root.child('fichas/' + data.val() + '/dono').val() === auth.uid && newData.val() === '' && data.parent().child('removivel').val() !== false))))",
+        ".validate": "newData.isString() && newData.val().length <= 40"},
+    },
+  },
+  "docs_idx": {"$uid": {".read": f"auth != null && (auth.uid === $uid || {GM})", ".write": SO_GM}},
+  # índice do inventário: o dono da ficha grava junto com a posse (no mesmo update), nunca sozinho
+  "fichas_docs": {"$fid": {
+    ".read": f"auth != null && ({GM} || root.child('fichas/' + $fid + '/dono').val() === auth.uid)",
+    ".write": SO_GM,
+    "$did": {".write": f"{DENTRO} && root.child('fichas/' + $fid + '/dono').val() === auth.uid && (newData.exists() ? newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid : newData.parent().parent().parent().child('docs/' + $did + '/posse').val() !== $fid)",
+             ".validate": "newData.isNumber()"}}},
+  # caderno de investigação do grupo: o jogador escreve como ele mesmo; documento coletado e conclusão são do mestre
+  "caderno": {
+    ".read": DENTRO,
+    "$cid": {
+      ".write": f"auth != null && ({GM} || ({DENTRO} && (!data.exists() || (data.child('autor').val() === auth.uid && !data.child('mestre').exists())) && (!newData.exists() || (newData.child('autor').val() === auth.uid && !newData.child('mestre').exists() && newData.child('tipo').val() !== 'conclusao' && newData.child('tipo').val() !== 'documento'))))",
+      ".validate": "newData.hasChildren(['tipo', 'texto', 'autor', 't']) && newData.child('texto').isString() && newData.child('texto').val().length <= 4000 && newData.child('tipo').val().matches(/^(documento|evidencia|observacao|relato|hipotese|conclusao)$/)",
+    },
+  },
 }}
-# objetos coletáveis (azul) e pistas (amarelo) ficam só em mestre/, que só o mestre lê: nenhuma regra nova
+# objetos (azul), pistas (amarelo), o elenco (mestre/elenco) e as classes/DTs das pistas ficam só em mestre/, que só o mestre lê
 json.dump(R, open(sys.argv[1], 'w', encoding='utf-8', newline=''), ensure_ascii=False, indent=2)
 print('ok')
