@@ -1,0 +1,6 @@
+{"encontro": "S2 · 1 Tomado vs N1", "rodadas": 1.0, "vitoria": 100, "perda_pv": 0, "algum_caido": 0, "tres_ou_mais": 0}
+{"encontro": "S3/S4 · 3 Tomados vs N1", "rodadas": 1.9, "vitoria": 100, "perda_pv": 9, "algum_caido": 3, "tres_ou_mais": 0}
+{"encontro": "S4 · 4 Sorridentes vs N3", "rodadas": 1.9, "vitoria": 100, "perda_pv": 9, "algum_caido": 1, "tres_ou_mais": 0}
+{"encontro": "S6 · 2 Carpideiras vs N3", "rodadas": 2.8, "vitoria": 100, "perda_pv": 21, "algum_caido": 19, "tres_ou_mais": 0}
+{"encontro": "S6 · Rasga-Mortalha vs N3", "rodadas": 1.7, "vitoria": 100, "perda_pv": 7, "algum_caido": 0, "tres_ou_mais": 0}
+{"encontro": "S10 · Benedito + 2 Sorridentes vs N7 (na força)", "rodadas": 3.0, "vitoria": 100, "perda_pv": 16, "algum_caido": 9, "tres_ou_mais": 0}
