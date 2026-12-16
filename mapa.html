@@ -1108,14 +1108,14 @@ function cidadeNova() {
   placaNoPoste('LEMBREM DE MARIANA', px + 3, pz + 5.2, Math.PI, { w: 3.3, h: 1.6, fundo: '#2b2b2b', cor: '#f4e7d6', estilo: 'pintada' });
   // comércio da Rua Principal
   const lojas = [
-    [-1, 3, 3, 'Mercearia Pozzobon', '#2c4a2e', 0xc94f2f, 'pintada', '#f4ecd8'], [-1, 24, 2, 'Bar do Nonô', '#2a1c10', 0x2f6b8a, 'rustica', '#f0c86a'], [-1, -72, 2, 'Farmácia', '#1d7a52', 0x3e8f73, 'luminoso', '#ffffff'],
-    [1, -86, 3, 'Ferragem Zanella', '#8a8f92', 0xb28a2f, 'ferrugem', '#1e2224'], [1, 26, 2, 'Padaria Gaúcha', '#a77a48', 0xd9a441, 'madeira', '#fff1d0'], [1, -48, 2, 'Correios', '#f0c419', 0xe1b33a, 'esmalte', '#1d3d6a'],
+    [-1, 3, 3, 'Mercearia Pozzobon', '#2c4a2e', 0xc94f2f, 'pintada', '#f4ecd8'], [-1, 24, 2, 'Bar e Cancha do Ivo', '#2a1c10', 0x2f6b8a, 'rustica', '#f0c86a'], [-1, -72, 2, 'Farmácia', '#1d7a52', 0x3e8f73, 'luminoso', '#ffffff'],
+    [1, -86, 3, 'Ferragem Zanella', '#8a8f92', 0xb28a2f, 'ferrugem', '#1e2224'], [1, 26, 2, 'Panificadora Fontana', '#a77a48', 0xd9a441, 'madeira', '#fff1d0'], [1, -48, 2, 'Correios', '#f0c419', 0xe1b33a, 'esmalte', '#1d3d6a'],
   ];
   for (const [lado, x0, wc, nome, fundo, cTol, estilo, corL] of lojas) {
     const b = especial(S1, lado, x0, wc, 2, 1, 'a', { acesas: 0.75, telhado: 'laje', platibanda: 1.4, portaMeio: true, semVaranda: true }); fachada(b, nome, corL, fundo, { alt: 3.45, estilo }); toldo(b, cTol);
     luz(b.cx, b.y + 2.6, naFrente(b, 1.6), 0xffc070, 22, 12);
     if (nome.startsWith('Mercado') || nome.startsWith('Mercearia')) L.comercio = { x: b.cx, y: b.y, z: b.fz };
-    if (nome.startsWith('Padaria')) L.padaria = { x: b.cx, y: b.y, z: b.fz };
+    if (nome.startsWith('Padaria') || nome.startsWith('Panificadora')) L.padaria = { x: b.cx, y: b.y, z: b.fz };
     if (nome.startsWith('Bar')) L.bar = { x: b.cx, y: b.y, z: b.fz };
   }
   // casa da Dona Iracema, fechada desde 1979
@@ -3118,7 +3118,8 @@ function painelCen() {
   const c = modoCen && CEN[modoCen];
   if (!c || SO_JOGADOR || (!c.painel && !c.andares)) { p.hidden = true; p.innerHTML = ''; return; }
   const and = c.andares && c.andares.length > 1 ? `<div class="pc-l"><span>Andar</span><button class="btn${c.andarSel == null ? ' on' : ''}" type="button" data-andar="">Auto</button>${[...c.andares].sort((a, b) => a.y - b.y).map(A => `<button class="btn${c.andarSel === A.y ? ' on' : ''}" type="button" data-andar="${A.y}">${A.nome || A.y}</button>`).join('')}</div>` : '';
-  p.innerHTML = `<b>${c.curto || c.nome}</b>` + (c.painel ? c.painel(c) : '') + and; p.hidden = false;
+  const sai = PORTAS[c.id] && pontoDaPorta(c.id) ? `<div class="pc-l"><button class="btn" type="button" data-sair="1">Sair para a rua${PM.espiar ? '' : ' (leva a mesa)'}</button></div>` : '';
+  p.innerHTML = `<b>${c.curto || c.nome}</b>` + (c.painel ? c.painel(c) : '') + and + sai; p.hidden = false;
 }
 /* o que o mestre muda no cenário vai para todos junto com a cena (mesa/cena3d.cenEst) */
 const CEN_EST = {};
@@ -4220,6 +4221,252 @@ INT({
   },
 }); }
 
+/* ---------- os prédios de hoje que faltavam (Livro, Parte 5 §3.1 e §4): Bettin, padaria e rádio, bar e cancha, mercearia, casa do zelador ---------- */
+/* Casa dos Bettin: casa de colono, colada à pousada. Porão de pedra (adega), varanda na frente, galpão e parreira nos fundos */
+{ const AND = [AN('Porão', -2.4, 2.3), AN('Térreo', 0, 3.0)];
+INT({
+  id: 'c-bettin', nome: 'Casa dos Bettin', para: 'a casa dos Bettin', curto: 'Casa dos Bettin', em: 'na casa dos Bettin', dica: 'varanda, porão de pedra e galpão · colada à pousada',
+  nota: 'Casa de colono de origem italiana, colada à pousada. Varanda na frente: o Alcides e a Zélia ficam ali até as 3h17. Térreo: sala com o rádio do futebol, cozinha grande com fogão a lenha e a mesa da família, despensa com o alçapão do porão, quarto do casal, quarto de costura da Zélia e banheiro. Porão de pedra: pipas de vinho, salame pendurado, conservas, e a água que sobe sozinha. Fundos: o galpão do Alcides, a parreira, a horta e a lenha.',
+  raio: 24,
+  cams: camsPredio(12, 11, AND, [['A varanda', { pos: [4.5, 1.7, 9.2], alvo: [-1, 1.2, 6.4] }], ['O porão', { pos: [3.5, -0.7, 3.5], alvo: [-2, -2.2, -2] }], ['O galpão e a parreira', { pos: [3, 3.2, -9], alvo: [-1, 1, -15] }]]),
+  monta(c) {
+    const mad = CX.matTex('madeira', 1, 1, 0x6a4a30), ferro = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.6, metalness: 0.5 });
+    montaPredio(c, { w: 12, d: 11, raio: 24, recuo: 2.2, venezianas: 0x2e5a3e, soco: 'pedra', socoCor: 0x8a8478, matFaixa: CX.matTex('madeira', 4, 1, 0x5a3e2a), matRua: CX.matTex('terra', 10, 2),
+      parede: CX.matTex('reboco_pintado', 3, 0.8, 0xf0e4c4), paredeDentro: CX.matTex('reboco', 3, 1, 0xf2e8d0), paredePorao: CX.matTex('pedra', 2, 1, 0x8a8478), pisoPorao: CX.matTex('terra', 4, 4, 0x5e5244),
+      escadas: [{ x0: 2.0, x1: 2.9, z0: -4.7, z1: -1.9, y0: -2.4, y1: 0 }],
+      andares: [
+        Object.assign(AND[0], { comodos: [[-6, -5.5, 6, 5.5, 'porao']],
+          extra(g, y) {
+            for (let i = 0; i < 4; i++) { const p = CX.barril(g, -5.3, y, -3.8 + i * 1.6, 1.5); }
+            for (let i = 0; i < 7; i++) { const s = CX.cil(g, 0.045, 0.05, 0.55, -2.5 + i * 0.45, y + 1.35, 1.2, CX.matTex('madeira', 1, 1, 0x7a3a2a), 8); CX.cil(g, 0.005, 0.005, 0.4, -2.5 + i * 0.45, y + 1.9, 1.2, new THREE.MeshStandardMaterial({ color: 0xc8b890 }), 4); }
+            const ag = new THREE.Mesh(new THREE.PlaneGeometry(9, 7), new THREE.MeshStandardMaterial({ color: 0x3a463e, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.55, depthWrite: false }));
+            ag.rotation.x = -Math.PI / 2; ag.position.set(-0.5, y + 0.05, -0.5); ag.userData.semColisao = true; g.add(ag); // a água que sobe sozinha
+            CX.lenha(g, 3.8, y, 4.6, 2.0, 0.8, 0);
+          } }),
+        Object.assign(AND[1], {
+          comodos: [[-6, 1, 0, 5.5, 'vazio'], [0, -1.5, 6, 5.5, 'vazio'], [-6, -1, 0, 1, 'vazio'], [-6, -5.5, -2, -1, 'quarto'], [-2, -5.5, 0, -1, 'banheiro', 'privado'], [0, -5.5, 3, -1.5, 'vazio'], [3, -5.5, 6, -1.5, 'quarto_ind']],
+          portas: [{ lado: 's', pos: 3, l: 1.1, h: 2.3 }, { lado: 'l', pos: 2, l: 1.0, h: 2.2 }],
+          extra(g, y) {
+            /* o fogão a lenha de ferro, com a chaminé, e a mesa grande da família */
+            CX.caixa(g, 0.75, 0.82, 1.3, 5.55, y, -0.4, ferro); CX.caixa(g, 0.8, 0.04, 1.35, 5.55, y + 0.82, -0.4, new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.4, metalness: 0.7 }));
+            CX.cil(g, 0.09, 0.09, 2.2, 5.75, y + 0.85, -0.9, ferro, 10); CX.lenha(g, 5.5, y, 1.0, 0.9, 0.5, Math.PI / 2);
+            CX.mesa(g, 2.6, y, 2.4, 2.4, 1.0); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) CX.cadeira(g, 1.8 + i * 0.8, y, 2.4 + s * 0.75, s > 0 ? Math.PI : 0);
+            CX.cil(g, 0.05, 0.04, 0.09, 2.2, y + 0.77, 2.3, new THREE.MeshStandardMaterial({ color: 0x5a7a3a, roughness: 0.6 }), 10); // a cuia
+            /* a cozinha: armários embaixo da janela da frente, a geladeira */
+            for (const x of [1.4, 2.4, 3.4]) CX.modelo(g, 'm', 'kitchenCabinet', x, y, 5.1, Math.PI, 1); CX.modelo(g, 'm', 'kitchenFridge', 5.4, y, 5.0, Math.PI, 1);
+            /* a sala: sofá, tapete, mesinha */
+            CX.modelo(g, 'm', 'rugRectangle', -3, y, 3.2, 0, 1.3); CX.modelo(g, 'm', 'loungeSofa', -0.8, y, 3.2, -Math.PI / 2, 0.9); CX.modelo(g, 'm', 'tableCoffee', -2.6, y, 3.2, 0, 0.9); CX.cadeira(g, -4.6, y, 4.4, Math.PI * 0.8);
+            /* a despensa: prateleira de conservas e o alçapão do porão */
+            CX.prateleira(g, 0.35, y, -3.5, 3.0, 2.0, Math.PI / 2, 'potes'); for (let i = 0; i < 3; i++) CX.saco(g, 1.2, y + i * 0.3, -2.1, rnd());
+            /* o rádio do futebol na sala e a poltrona do Alcides */
+            CX.caixa(g, 0.9, 0.75, 0.4, -5.6, y, 3.0, mad); CX.caixa(g, 0.42, 0.26, 0.2, -5.6, y + 0.75, 3.0, new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.5 }));
+            CX.quadro(g, -5.9, y + 1.7, 2.0, Math.PI / 2, 0.45, 0.55); CX.quadro(g, -5.9, y + 1.7, 4.0, Math.PI / 2, 0.35, 0.45); // fotos do casamento de 1966 e dos filhos
+            /* a máquina de costura da Zélia */
+            CX.mesa(g, 4.5, y, -5.0, 1.0, 0.5); { const mq = new THREE.Group(); mq.position.set(4.5, y + 0.8, -5.0); g.add(mq); const pt = new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 0.4, metalness: 0.3 }); CX.caixa(mq, 0.45, 0.06, 0.2, 0, 0, 0, pt); CX.caixa(mq, 0.08, 0.26, 0.12, 0.17, 0.06, 0, pt); CX.caixa(mq, 0.4, 0.07, 0.11, 0, 0.3, 0, pt); }
+          } })],
+      fachada(c, g, r) { const Z = r.D / 2; CX.cadeira(g, -2.0, 0, Z + 1.2, Math.PI); CX.cadeira(g, -1.0, 0, Z + 1.3, Math.PI); CX.caixa(g, 0.3, 0.4, 0.3, -1.5, 0, Z + 1.6, mad); },
+      depois(c, g) {
+        CX.varanda(c, g, 12, 11, 2.2, 2.8);
+        CX.galpao(c, g, -6, -17, 7, 5, { h: 3.0, cor: 0xc8a878 });
+        CX.bancada(g, -3.5, 0, -16.4, 2.4); CX.painelFerramentas(g, -3.5, 0, -16.85, 0, 2.0); for (const [t, x] of [['enxada', -5.4], ['pa', -5.0], ['foice', -4.6]]) CX.ferramenta(g, t, x, 0.05, -16.7, 0);
+        /* a parreira: esteios, arame e folhas por cima */
+        for (const x of [2, 4, 6]) for (const z of [-9, -12, -15]) CX.caixa(g, 0.12, 2.3, 0.12, x, 0, z, mad);
+        for (let i = 0; i < 18; i++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.MeshStandardMaterial({ color: [0x4a6a2a, 0x5a7a34, 0x3e5e24][i % 3], roughness: 1, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })); f.rotation.x = -Math.PI / 2; f.rotation.z = rnd(); f.position.set(2.2 + (i % 3) * 1.7, 2.32 + rnd() * 0.06, -9.2 - Math.floor(i / 3) * 1.1); f.userData.semColisao = true; g.add(f); }
+        for (let i = 0; i < 3; i++) CX.caixa(g, 1.1, 0.25, 3.6, -5 + i * 1.6, 0, -9.5, CX.matTex('terra', 1, 2, 0x5e4430)); // a horta
+        CX.lenha(g, 1.5, 0, -16.6, 2.4, 1.0, 0);
+        CX.cerca(g, [[-7, -6], [-7, -18], [7, -18], [7, -6]], 1.1, mad);
+        CX.caixa(g, 0.25, 2.4, 14, -7.6, 0, 1, CX.matTex('reboco', 4, 1, 0xe8dcc0)); // o muro da pousada, do lado
+      } });
+  },
+}); }
+
+/* Panificadora Fontana: a padaria no térreo (loja e forno); em cima, a Rádio Valentim FM na frente e a casa do Ademir e do Diego nos fundos */
+{ const AND = [AN('Térreo (padaria)', 0, 3.4), AN('Em cima (rádio e casa)', 3.5, 2.9)];
+INT({
+  id: 'c-padaria', nome: 'Panificadora Fontana e Rádio Valentim FM', para: 'a padaria', curto: 'Padaria e rádio', em: 'na padaria', dica: '2 andares · forno a lenha · a rádio e a casa em cima',
+  nota: 'Térreo: a loja (balcão-vitrine, prateleiras de pão, mesinhas e o balcão de café; o rádio da padaria na prateleira), o forno a lenha com a masseira e os sacos de farinha, o depósito e o banheiro. Uma porta lateral dá na escada. Em cima, na frente: a Rádio Valentim FM (recepção, estúdio e cabine atrás do vidro). Nos fundos: a casa do Ademir e do Diego (sala, cozinha, dois quartos e banheiro). A antena fica no telhado.',
+  raio: 26,
+  cams: camsPredio(14, 13, AND, [['O balcão', { pos: [0, 1.9, 8.5], alvo: [0, 1.1, 2.5] }], ['O forno', { pos: [0, 2.2, -1.5], alvo: [-5, 1, -5] }], ['O estúdio', { pos: [-2, 5.4, 1.5], alvo: [2, 4.3, 5] }]]),
+  monta(c) {
+    const mad = CX.matTex('madeira', 1, 1, 0x7a5638), inox = new THREE.MeshStandardMaterial({ color: 0xb8bcbc, roughness: 0.3, metalness: 0.6 }), tij = CX.matTex('tijolo', 2, 1.4, 0xd89a78);
+    montaPredio(c, { w: 14, d: 13, raio: 26, parede: CX.matTex('reboco_pintado', 3.5, 0.8, 0xf6e6c0), venezianas: 0x7a4a2a, piso: CX.matTex('concreto', 5, 5, 0xc8b8a0),
+      escadas: [{ x0: 5.0, x1: 6.2, z0: -5.8, z1: -1.4, y0: 0, y1: 3.5 }],
+      andares: [
+        Object.assign(AND[0], {
+          comodos: [[-7, 1, 7, 6.5, 'vazio'], [-7, -6.5, 2, 1, 'vazio'], [2, -6.5, 4, -2.5, 'vazio'], [2, -2.5, 4, 1, 'banheiro', 'privado'], [4, -6.5, 7, 1, 'vazio']],
+          portas: [{ lado: 's', pos: 7, l: 2.2, h: 2.7 }, { lado: 'l', pos: 7.25, l: 1.0, h: 2.3 }, { lado: 'n', pos: 4.5, l: 1.2, h: 2.3 }],
+          extra(g, y) {
+            /* loja: balcão-vitrine, pão na parede, balcão de café com banquetas, duas mesinhas */
+            CX.balcao(g, -1.5, y, 2.4, 6.0, 0, 0x8a6040);
+            const vit = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.42, 0.5), new THREE.MeshStandardMaterial({ color: 0xc8d8dc, roughness: 0.1, transparent: true, opacity: 0.35 })); vit.position.set(-1.5, y + 1.21, 2.4); g.add(vit);
+            for (let i = 0; i < 14; i++) { const p = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.16, 4, 8), new THREE.MeshStandardMaterial({ color: [0xc8884a, 0xd8a060, 0xb8743a][i % 3], roughness: 0.9 })); p.rotation.z = Math.PI / 2; p.position.set(-4.2 + i * 0.4, y + 1.06, 2.4); g.add(p); }
+            for (const x of [-5.6, 0.6]) { CX.prateleira(g, x, y, 1.25, 2.4, 2.2, 0, 'caixas'); for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.2, 4, 8), new THREE.MeshStandardMaterial({ color: 0xc89050, roughness: 0.9 })); p.rotation.z = Math.PI / 2; p.position.set(x - 1.0 + i * 0.4, y + 0.6 + k * 0.55, 1.35); g.add(p); } }
+            CX.caixa(g, 0.42, 0.24, 0.22, 1.2, y + 2.05, 1.25, new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.5 })); // o rádio da padaria
+            CX.balcao(g, 5.6, y, 4.0, 3.0, Math.PI / 2, 0x6a4a30); for (let i = 0; i < 3; i++) CX.cil(g, 0.18, 0.15, 0.75, 4.95, y, 3.0 + i * 1.0, new THREE.MeshStandardMaterial({ color: 0x8a2a20, roughness: 0.6 }), 12);
+            CX.caixa(g, 0.5, 0.5, 0.4, 5.8, y + 1.0, 5.1, inox); // a máquina de café
+            for (const [x, z] of [[-5.3, 5.2], [-3.0, 5.4]]) { CX.cil(g, 0.4, 0.4, 0.04, x, y + 0.72, z, mad, 16); CX.cil(g, 0.05, 0.05, 0.72, x, y, z, inox, 8); CX.cadeira(g, x - 0.55, y, z, Math.PI / 2); CX.cadeira(g, x + 0.55, y, z, -Math.PI / 2); }
+            { const av = CX.texto(['AVISOS', 'missa 9h · bocha sábado', 'NÃO VAMOS SAIR'], 0.8, 0.6, { fundo: '#c8a878', cor: '#2a1a10', fonte: 40, suja: true }); av.position.set(-6.88, y + 1.6, 4.0); av.rotation.y = Math.PI / 2; g.add(av); }
+            /* produção: o forno a lenha de tijolo, a masseira, a mesa de inox e a farinha */
+            CX.caixa(g, 2.8, 1.9, 2.0, -5.5, y, -5.4, tij); { const b = CX.caixa(g, 0.9, 0.55, 0.05, -5.5, y + 0.75, -4.38, new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.9 })); b.userData.semColisao = true; }
+            CX.cil(g, 0.25, 0.3, 2.6, -6.2, y + 1.9, -6.0, tij, 10);
+            const fogo = new THREE.PointLight(0xff8a3a, 0, 5, 1.6); fogo.position.set(-5.5, y + 0.9, -4.0); g.add(fogo); (c.luzes ||= []).push({ l: fogo, i: 0.9 });
+            CX.bancada(g, -2.0, y, -2.6, 3.0); CX.caixa(g, 2.6, 0.9, 0.9, -1.5, y, -0.2, inox); for (let i = 0; i < 6; i++) CX.saco(g, 1.2 + (i % 2) * 0.5, y + Math.floor(i / 2) * 0.32, -5.8, rnd());
+            CX.prateleira(g, 0.0, y, -6.2, 1.6, 2.0, 0, 'caixas');
+            for (let i = 0; i < 8; i++) CX.saco(g, 2.5 + (i % 2) * 0.6, y + Math.floor(i / 4) * 0.32, -6.0 + Math.floor(i / 2) % 2 * 0.6, rnd()); CX.prateleira(g, 3.65, y, -4.0, 1.4, 2.0, -Math.PI / 2, 'caixas'); // o depósito da farinha
+            CX.lenha(g, -6.4, y, -2.2, 1.0, 0.9, Math.PI / 2);
+          } }),
+        Object.assign(AND[1], {
+          comodos: [[-7, 2.5, -1, 6.5, 'vazio'], [-1, 2.5, 4, 6.5, 'vazio'], [4, 2.5, 7, 6.5, 'vazio', 'vidro'], [-7, 0.5, 4, 2.5, 'vazio'], [4, -6.5, 7, 2.5, 'vazio'],
+            [-7, -2.5, -2, 0.5, 'quarto_ind'], [-2, -2, 1, 0.5, 'banheiro', 'privado'], [1, -2, 4, 0.5, 'vazio'], [-7, -6.5, -2, -2.5, 'quarto'], [-2, -6.5, 4, -2, 'vazio']],
+          extra(g, y) {
+            const pl = CX.texto(['NO AR'], 0.8, 0.3, { fundo: '#2a1a14', cor: '#ff5a3a', fonte: 44, brilho: 0.6 }); pl.position.set(1.5, y + 2.35, 2.38); pl.rotation.y = Math.PI; g.add(pl);
+            /* a rádio: recepção com o sofá de espera e as fitas; estúdio com a mesa de som; cabine atrás do vidro */
+            CX.estante(g, -6.6, y, 5.0, 1.4, 2.0, Math.PI / 2); CX.modelo(g, 'm', 'loungeSofa', -4.0, y, 6.0, Math.PI, 0.8); CX.mesa(g, -3.0, y, 3.4, 1.2, 0.6); CX.cadeira(g, -3.0, y, 2.9, 0);
+            CX.console(g, 1.5, y, 5.4, Math.PI, 2.4); CX.cadeira(g, 1.5, y, 4.6, 0); for (const dx of [-0.7, 0.7]) CX.microfone(g, 1.5 + dx, y + 0.86, 5.1);
+            for (let i = 0; i < 3; i++) CX.quadro(g, -0.6 + i * 1.2, y + 1.7, 6.38, Math.PI, 0.5, 0.35); // a grade de programação e cartazes
+            CX.mesa(g, 5.5, y, 4.8, 1.1, 0.6); CX.microfone(g, 5.5, y + 0.8, 4.8); CX.cadeira(g, 5.5, y, 5.4, Math.PI);
+            for (let i = 0; i < 6; i++) CX.caixa(g, 0.5, 0.5, 0.06, 4.6 + (i % 3) * 0.9, y + 1.2 + Math.floor(i / 3) * 0.6, 6.4, new THREE.MeshStandardMaterial({ color: 0x3a3436, roughness: 1 })); // espuma na parede da cabine
+            /* a casa do Ademir e do Diego: sala e cozinha */
+            CX.modelo(g, 'm', 'loungeSofa', 1.6, y, -0.8, Math.PI / 2, 0.85); CX.modelo(g, 'm', 'televisionVintage', 2.8, y, -1.6, 0, 0.8);
+            for (const x of [-1.2, -0.2]) CX.modelo(g, 'm', 'kitchenCabinet', x, y, -6.1, 0, 1); CX.modelo(g, 'm', 'kitchenStove', 0.8, y, -6.1, 0, 1); CX.modelo(g, 'm', 'kitchenFridge', 3.4, y, -6.0, 0, 1);
+            CX.mesa(g, 1.0, y, -3.6, 1.3, 0.8); for (const [dx, ry] of [[-0.45, 0], [0.45, 0]]) { CX.cadeira(g, 1.0 + dx, y, -4.25, ry); CX.cadeira(g, 1.0 + dx, y, -2.95, Math.PI); }
+          } })],
+      fachada(c, g, r) { const Z = r.D / 2 + 0.11;
+        CX.toldo(g, 0, 3.0, Z, 8, 1.4, ['#8a4a2a', '#f2e6c8']);
+        const t = CX.letreiro(['PANIFICADORA FONTANA'], { w: 9, h: 0.75, cor: '#6a2a14', contorno: '#f2e6c8', fonte: 'classica', desgaste: 0.45 }); t.position.set(0, 3.45, Z); g.add(t);
+        const s = CX.letreiro(['pão quente · cuca · café'], { w: 3.4, h: 0.4, cor: '#4a2a14', fonte: 'script', desgaste: 0.4 }); s.position.set(-4.5, 2.55, Z); g.add(s);
+        const rd = CX.letreiro(['RÁDIO VALENTIM FM'], { w: 4.2, h: 0.5, cor: '#1e3a5a', fonte: 'condensada', desgaste: 0.5 }); rd.position.set(3.2, 5.9, Z); g.add(rd);
+        const fe = new THREE.MeshStandardMaterial({ color: 0x8a8e90, metalness: 0.7, roughness: 0.4 }); // a antena da rádio no telhado
+        CX.cil(g, 0.05, 0.07, 7, 4.5, 6.4, -4, fe, 8); for (let i = 1; i < 5; i++) CX.caixa(g, 1.4 - i * 0.2, 0.04, 0.04, 4.5, 6.4 + i * 1.4, -4, fe, 0, false);
+      } });
+  },
+}); }
+
+/* Bar e Cancha do Ivo: o salão do bar com o balcão, a cancha de bocha coberta ao lado e, nos fundos, a casa do Ivo */
+{ const AND = [AN('Térreo', 0, 3.3)];
+INT({
+  id: 'c-bar', nome: 'Bar e Cancha do Ivo', para: 'o bar do Ivo', curto: 'Bar do Ivo', em: 'no bar do Ivo', dica: 'balcão, mesas e a cancha de bocha coberta · o Ivo mora nos fundos',
+  nota: 'Salão do bar: balcão comprido com a prateleira de garrafas, freezer, mesas de fórmica, a mesa do carteado, a televisão no alto e o quadro do time de bocha. Banheiro dos fregueses no canto. Atrás do balcão: a cozinha dos petiscos, o depósito (galões no Ato 3) e a casa do Ivo (quarto e banheiro). Ao lado, a cancha de bocha coberta, de saibro, com bancos e o quadro de pontos. O estojo da gaita do Tonico fica com o Ivo, atrás do balcão.',
+  raio: 28,
+  cams: camsPredio(12, 12, AND, [['O balcão', { pos: [-2, 1.8, 5], alvo: [2, 1.1, 0] }], ['A cancha', { pos: [9.5, 3.5, 12], alvo: [9.5, 0.3, -4] }]]),
+  monta(c) {
+    const mad = CX.matTex('madeira', 1, 1, 0x6a4a30), form = new THREE.MeshStandardMaterial({ color: 0xd8c89a, roughness: 0.5 }), fe = new THREE.MeshStandardMaterial({ color: 0x6a6e70, metalness: 0.6, roughness: 0.5 });
+    montaPredio(c, { w: 12, d: 12, raio: 28, parede: CX.matTex('reboco_pintado', 3, 0.8, 0xe8dcc0), venezianas: 0x2f6b8a, piso: CX.matTex('concreto', 4, 4, 0xa89c88),
+      andares: [Object.assign(AND[0], {
+        comodos: [[-6, -1, 6, 6, 'vazio'], [-6, -6, -1.5, -1, 'cozinha'], [-1.5, -6, 2.5, -2.5, 'vazio'], [2.5, -6, 4.5, -2.5, 'banheiro', 'privado'], [4.5, -6, 6, -1, 'vazio'], [-1.5, -2.5, 4.5, -1, 'vazio']],
+        portas: [{ lado: 's', pos: 6, l: 1.8, h: 2.5 }, { lado: 'l', pos: 2.5, l: 1.4, h: 2.4 }, { lado: 'o', pos: 10.8, l: 1.0, h: 2.2 }],
+        extra(g, y) {
+          /* o balcão, a prateleira de garrafas e o freezer */
+          CX.balcao(g, 1.5, y, 0.4, 5.2, 0, 0x5a3a24);
+          CX.prateleira(g, -0.3, y, -0.8, 1.8, 2.2, 0, 'potes'); CX.prateleira(g, 3.3, y, -0.8, 1.8, 2.2, 0, 'potes');
+          for (let i = 0; i < 16; i++) { const v = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.3, 8), new THREE.MeshStandardMaterial({ color: [0x3a5a2a, 0x6a3a1a, 0xd8d0b0, 0x2a2a2a][i % 4], roughness: 0.2, transparent: true, opacity: 0.85 })); v.position.set((i % 8) < 4 ? -1.0 + (i % 4) * 0.45 : 2.6 + (i % 4) * 0.45, y + 1.15 + Math.floor(i / 8) * 0.55, -0.75); g.add(v); }
+          CX.caixa(g, 0.32, 0.2, 0.18, 3.0, y + 1.62, -0.78, new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.7 })); // o estojo da gaita, com a partitura
+          CX.caixa(g, 0.7, 0.9, 1.4, -5.6, y, 0.4, new THREE.MeshStandardMaterial({ color: 0xe8ece8, roughness: 0.3, metalness: 0.2 })); // o freezer
+          /* mesas de fórmica e a mesa do carteado */
+          for (const [x, z] of [[-3.4, 2.8], [-3.4, 4.9], [1.8, 3.0]]) { CX.mesa(g, x, y, z, 0.9, 0.9, 0, form); for (const s of [-1, 1]) CX.cadeira(g, x + s * 0.6, y, z, s > 0 ? -Math.PI / 2 : Math.PI / 2); }
+          CX.mesa(g, 4.4, y, 4.8, 1.0, 1.0, 0, CX.matTex('madeira', 1, 1, 0x2a5a3a)); for (let i = 0; i < 4; i++) CX.cadeira(g, 4.4 + [0, 0.7, 0, -0.7][i], y, 4.8 + [0.7, 0, -0.7, 0][i], [Math.PI, -Math.PI / 2, 0, Math.PI / 2][i]);
+          /* a televisão no alto, o quadro do time de bocha e as flâmulas */
+          CX.caixa(g, 0.8, 0.5, 0.45, -4.0, y + 2.3, -0.75, new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4 })); CX.caixa(g, 0.5, 0.05, 0.5, -4.0, y + 2.25, -0.75, fe);
+          CX.quadro(g, -1.2, y + 1.8, 5.88, Math.PI, 0.9, 0.6); CX.calendario(g, 5.88, y + 1.6, 1.2, -Math.PI / 2);
+          for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 3), new THREE.MeshStandardMaterial({ color: [0xc03028, 0x2a4a8a, 0xe8c020][i % 3], roughness: 0.9 })); f.rotation.z = Math.PI; f.scale.z = 0.05; f.position.set(-3.6 + i * 0.6, y + 2.9, 5.85); g.add(f); }
+          for (let i = 0; i < 3; i++) CX.barril(g, 5.25, y, -5.3 + i * 0.75, 0.8); // galões e barris no depósito
+          CX.cama(g, 0.6, y, -4.9, 0, true); CX.modelo(g, 'm', 'sideTable', 2.0, y, -5.6, 0, 0.9); CX.armario(g, -1.1, y, -4.6, Math.PI / 2, 0x6a5a48); // o quarto do Ivo
+        } })],
+      fachada(c, g, r) { const Z = r.D / 2 + 0.11;
+        const t = CX.letreiro(['BAR E CANCHA DO IVO'], { w: 8.5, h: 0.7, cor: '#2a1c10', contorno: '#f0c86a', fonte: 'classica', desgaste: 0.5 }); t.position.set(0, 3.35, Z); g.add(t);
+        CX.placaPend(g, 4.4, 2.75, Z + 0.9, ['bocha', 'bebidas · petiscos'], { w: 1.3, h: 0.7 });
+        CX.modelo(g, 'u', 'detail-bench', -3.5, 0, Z + 0.8, Math.PI, 0.9);
+      },
+      depois(c, g) {
+        /* a cancha de bocha coberta, de saibro, ao lado do salão */
+        const x0 = 7.2, x1 = 11.6, z0 = -13, z1 = 9, cx = (x0 + x1) / 2, L = z1 - z0;
+        const sai = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - 0.6, L - 0.6), CX.matTex('terra', 2, 8, 0xc8a878)); sai.rotation.x = -Math.PI / 2; sai.position.set(cx, 0.03, (z0 + z1) / 2); sai.receiveShadow = true; g.add(sai);
+        for (const x of [x0 + 0.15, x1 - 0.15]) CX.caixa(g, 0.3, 0.3, L, x, 0, (z0 + z1) / 2, mad); for (const z of [z0 + 0.15, z1 - 0.15]) CX.caixa(g, x1 - x0, 0.3, 0.3, cx, 0, z, mad);
+        for (let z = z0; z <= z1; z += 3.66) for (const x of [x0 - 0.2, x1 + 0.4]) CX.caixa(g, 0.14, 3.2, 0.14, x, 0, z, mad);
+        { const tel = CX.caixa(g, x1 - x0 + 1.6, 0.08, L + 1, cx + 0.1, 3.2, (z0 + z1) / 2, new THREE.MeshStandardMaterial({ color: 0x9aa0a2, roughness: 0.5, metalness: 0.4 })); tel.rotation.z = -0.06; tel.userData.semColisao = true; (c.tetos ||= []).push(tel); }
+        for (let z = z0 + 2; z < z1 - 2; z += 3.2) CX.modelo(g, 'u', 'detail-bench', x1 + 1.0, 0, z, -Math.PI / 2, 0.9);
+        for (let i = 0; i < 8; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), new THREE.MeshStandardMaterial({ color: i < 4 ? 0xb02a22 : 0x2a6a3a, roughness: 0.35 })); b.position.set(cx - 0.8 + rnd() * 1.6, 0.085, -8 + rnd() * 4); b.castShadow = true; g.add(b); }
+        { const bo = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), new THREE.MeshStandardMaterial({ color: 0xf0ece0 })); bo.position.set(cx, 0.06, -7); g.add(bo); }
+        const pl = CX.texto(['NÓS', 'ELES'], 0.6, 0.8, { fundo: '#1e2a22', cor: '#e8e8e0', fonte: 44 }); pl.position.set(x0 - 0.12, 1.6, -0.8); pl.rotation.y = -Math.PI / 2; g.add(pl);
+      } });
+  },
+}); }
+
+/* Mercearia Pozzobon (a de hoje, na Rua Principal): loja comprida, depósito, o escritório do caderno de fiado e, nos fundos, a casa da Neusa */
+{ const AND = [AN('Térreo', 0, 3.4)];
+INT({
+  id: 'c-mercearia', nome: 'Mercearia Pozzobon', para: 'a mercearia', curto: 'Mercearia', em: 'na mercearia', dica: 'loja, depósito, o caderno de fiado · a Neusa mora nos fundos',
+  nota: 'A mercearia de hoje (não o Armazém Pozzobon de Remanso, de 1979). Loja comprida com o balcão, a caixa registradora e o caderno de fiado, a balança, o freezer, a gôndola do meio e as prateleiras até o teto. Depósito, escritório (a Neusa passa o caderno a limpo à noite) e, nos fundos, a casa dela: cozinha, quarto e banheiro. No quintal, a torneira sem cano que pinga de madrugada.',
+  raio: 26,
+  cams: camsPredio(10, 15, AND, [['O balcão', { pos: [2.5, 1.8, 9], alvo: [-2.5, 1.1, 3.5] }], ['O escritório', { pos: [1, 1.8, 1.5], alvo: [3.5, 1, -1] }], ['O quintal (a torneira)', { pos: [2, 2.5, -14], alvo: [-2, 0.6, -9.6] }]]),
+  monta(c) {
+    const fe = new THREE.MeshStandardMaterial({ color: 0x7a7e80, metalness: 0.6, roughness: 0.4 });
+    montaPredio(c, { w: 10, d: 15, raio: 26, parede: CX.matTex('reboco_pintado', 2.5, 0.8, 0xf4ecd8), venezianas: 0x2c4a2e, piso: CX.matTex('concreto', 3, 5, 0xb8ac98),
+      andares: [Object.assign(AND[0], {
+        comodos: [[-5, 0, 5, 7.5, 'vazio'], [-5, -4, 1, 0, 'vazio'], [1, -2, 5, 0, 'vazio'], [1, -4, 5, -2, 'vazio'], [-5, -7.5, -0.5, -4, 'cozinha'], [-0.5, -7.5, 3, -4, 'vazio'], [3, -7.5, 5, -4, 'banheiro', 'privado']],
+        portas: [{ lado: 's', pos: 5, l: 2.8, h: 2.8 }, { lado: 'o', pos: 14.2, l: 1.0, h: 2.2 }],
+        extra(g, y) {
+          CX.balcao(g, -3.6, y, 3.8, 3.6, Math.PI / 2, 0x5a3a24);
+          CX.caixa(g, 0.42, 0.28, 0.34, -3.6, y + 1.0, 2.6, new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.5, roughness: 0.4 })); // a caixa registradora
+          CX.papel(g, -3.6, y + 1.0, 3.6, 0.2, 0.32, 0.45, 0xd8c8a0); // o caderno de fiado
+          CX.caixa(g, 0.38, 0.12, 0.3, -3.6, y + 1.0, 4.6, new THREE.MeshStandardMaterial({ color: 0xc8ccc8, metalness: 0.7, roughness: 0.3 })); // a balança
+          CX.caixa(g, 2.0, 0.9, 0.8, 3.8, y, 6.4, new THREE.MeshStandardMaterial({ color: 0xeef0ee, roughness: 0.3, metalness: 0.2 })); // o freezer horizontal
+          CX.prateleira(g, 0.6, y, 3.6, 3.2, 1.6, 0, 'caixas'); CX.prateleira(g, 0.6, y, 4.2, 3.2, 1.6, Math.PI, 'potes'); // a gôndola do meio
+          CX.prateleira(g, -4.65, y, 3.8, 3.0, 2.4, Math.PI / 2, 'potes'); CX.prateleira(g, 4.65, y, 3.0, 2.6, 2.4, -Math.PI / 2, 'caixas'); CX.prateleira(g, 0.5, y, 0.35, 3.2, 2.4, 0, 'potes'); // prateleiras até o teto
+          for (let i = 0; i < 6; i++) CX.saco(g, 3.4 + (i % 3) * 0.5, y + Math.floor(i / 3) * 0.32, 5.0, rnd());
+          { const p = CX.texto(['FIADO SÓ COM', 'O CADERNO'], 0.6, 0.35, { fundo: '#efe6cc', cor: '#7a1e14', fonte: 40 }); p.position.set(-4.3, y + 1.7, 0.12); g.add(p); }
+          /* depósito, escritório e o quarto da Neusa */
+          CX.prateleira(g, -4.65, y, -2.0, 3.0, 2.4, Math.PI / 2, 'caixas'); for (let i = 0; i < 6; i++) CX.modelo(g, 'm', 'cardboardBoxClosed', -1.5 + (i % 3) * 0.7, y + Math.floor(i / 3) * 0.42, -3.4, rnd(), 1);
+          CX.mesa(g, 3.4, y, -0.9, 1.3, 0.7); CX.cadeira(g, 3.4, y, -0.3, Math.PI); CX.papel(g, 3.3, y + 0.78, -0.9, 0.1, 0.3, 0.42, 0xd8c8a0); CX.arquivo(g, 1.4, y, -1.6, Math.PI / 2);
+          CX.cama(g, 1.2, y, -6.4, 0, false); CX.modelo(g, 'm', 'sideTable', 2.5, y, -7.1, 0, 0.8); CX.armario(g, 0.0, y, -5.0, Math.PI / 2, 0x6a5a48);
+          CX.calendario(g, 4.88, y + 1.6, -1.0, -Math.PI / 2);
+        } })],
+      fachada(c, g, r) { const Z = r.D / 2 + 0.11;
+        CX.caixa(g, 3.1, 0.35, 0.3, 0, 2.85, Z + 0.1, fe); // a caixa da porta de enrolar
+        const t = CX.letreiro(['MERCEARIA POZZOBON'], { w: 7.6, h: 0.7, cor: '#2c4a2e', contorno: '#f4ecd8', fonte: 'classica', desgaste: 0.5 }); t.position.set(0, 3.5, Z); g.add(t);
+        CX.toldo(g, 0, 3.05, Z, 3.4, 1.2, ['#c94f2f', '#f4ecd8']);
+        for (let i = 0; i < 3; i++) CX.saco(g, -3.6 + i * 0.5, 0, r.D / 2 + 0.6, rnd());
+      },
+      depois(c, g) {
+        const pa = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), CX.matTex('concreto', 3, 2, 0x9a958a)); pa.rotation.x = -Math.PI / 2; pa.position.set(0, 0.006, -10); g.add(pa);
+        CX.caixa(g, 0.12, 0.9, 0.12, -2, 0, -9.6, CX.matTex('concreto', 1, 1, 0xa8a49a)); CX.cil(g, 0.02, 0.02, 0.14, -2, 0.82, -9.5, fe, 6); // a torneira sem cano
+        { const po = new THREE.Mesh(new THREE.CircleGeometry(0.45, 18), new THREE.MeshStandardMaterial({ color: 0x3a4044, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.6 })); po.rotation.x = -Math.PI / 2; po.position.set(-2, 0.012, -9.3); g.add(po); }
+        CX.cerca(g, [[-5, -7.6], [-5, -12.5], [5, -12.5], [5, -7.6]], 1.6, CX.matTex('reboco', 4, 1, 0xd8d0bc));
+        for (let i = 0; i < 4; i++) CX.modelo(g, 'm', 'cardboardBoxClosed', 2 + (i % 2) * 0.7, Math.floor(i / 2) * 0.4, -11.6, rnd(), 1);
+      } });
+  },
+}); }
+
+/* Casa do zelador (Benedito): pequena, colada ao muro do cemitério, "limpa demais" */
+{ const AND = [AN('Térreo', 0, 2.8)];
+INT({
+  id: 'c-zelador', nome: 'Casa do zelador', para: 'a casa do zelador', curto: 'Casa do zelador', em: 'na casa do zelador', dica: 'colada ao muro do cemitério · limpa demais',
+  nota: 'Casa pequena do Benedito, colada ao muro do cemitério. Limpa demais: a cama feita, uma xícara na mesa, uma cadeira só. Sala e cozinha juntas, o quarto com o armário (os frascos estão nele) e o banheiro. À tarde, o livro de sepultamentos fica na mesa. No dia 26 ele guarda aqui a cópia da fita do padre.',
+  raio: 18,
+  cams: camsPredio(7, 6, AND, [['A mesa', { pos: [1.5, 1.6, 2.8], alvo: [-1, 0.8, 1] }], ['O muro', { pos: [6, 2.5, -2], alvo: [0, 1.2, -4.5] }]]),
+  monta(c) {
+    const mad = CX.matTex('madeira', 1, 1, 0x5e4330);
+    montaPredio(c, { w: 7, d: 6, raio: 18, parede: CX.matTex('reboco_pintado', 2, 0.8, 0xe8e4d8), venezianas: 0x4a5a4a, matRua: CX.matTex('terra', 8, 2),
+      andares: [Object.assign(AND[0], {
+        comodos: [[-3.5, -0.5, 3.5, 3, 'vazio'], [-3.5, -3, 1, -0.5, 'vazio'], [1, -3, 3.5, -0.5, 'banheiro']],
+        portas: [{ lado: 's', pos: 3.5, l: 1.0, h: 2.2 }],
+        extra(g, y) {
+          CX.mesa(g, -1.2, y, 1.2, 1.0, 0.7); CX.cadeira(g, -1.2, y, 1.75, Math.PI); // uma cadeira só
+          { const x = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0xf0ece0, roughness: 0.4 })); x.position.set(-1.0, y + 0.81, 1.1); g.add(x); } // a xícara
+          CX.caixa(g, 0.3, 0.06, 0.4, -1.5, y + 0.77, 1.15, CX.matTex('madeira', 1, 1, 0x3a2a1a)); // o livro de sepultamentos (à tarde)
+          CX.modelo(g, 'm', 'kitchenStove', 3.0, y, 2.6, -Math.PI / 2, 0.9); CX.modelo(g, 'm', 'kitchenCabinet', 3.0, y, 1.6, -Math.PI / 2, 0.9);
+          CX.cama(g, -2.4, y, -2.0, Math.PI / 2, false); CX.armario(g, -0.4, y, -2.7, 0, 0x6a5a48); // a cama feita e o armário dos frascos
+          CX.quadro(g, 0, y + 1.8, -0.62, Math.PI, 0.3, 0.4); // a cruz de madeira
+        } })],
+      depois(c, g) {
+        CX.caixa(g, 26, 2.3, 0.35, 0, 0, -3.4, CX.matTex('reboco_velho', 8, 1, 0xd8d2c4)); // o muro do cemitério, colado à casa
+        for (let i = 0; i < 6; i++) CX.caixa(g, 0.4, 0.4, 0.4, -12 + i * 4.8, 2.3, -3.4, CX.matTex('reboco_velho', 1, 1, 0xd0c8b8));
+        CX.ferramenta(g, 'pa', 4.0, 0.05, 0.5, 0); CX.ferramenta(g, 'enxada', 4.2, 0.05, 1.0, 0);
+        CX.cerca(g, [[-3.8, 3.2], [-6, 3.2], [-6, -3.2]], 0.9, mad);
+      } });
+  },
+}); }
+
 /* ---------- pousada, rádio, armazém, salão e casa paroquial ---------- */
 /* Pousada da Lúcia: quartos separados por corredor, nos dois andares */
 { const AND = [AN('Térreo', 0, 3.2), AN('Andar de cima', 3.3, 2.9)];
@@ -4532,6 +4779,7 @@ $('#menu-cen').addEventListener('click', e => { const b = e.target.closest('[dat
 addEventListener('pointerdown', e => { const m = $('#menu-cen'); if (!m.hidden && !e.target.closest('#menu-cen, #b-cen')) m.hidden = true; });
 $('#painel-cen').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || SO_JOGADOR) return; const c = modoCen && CEN[modoCen]; if (!c) return;
+  if (b.dataset.sair) { sairParaRua(); return; }
   if (b.dataset.cemPortao) estCen('cemPortao', b.dataset.cemPortao);
   if (b.dataset.cemNum != null) { c.verRotulos = !c.verRotulos; painelCen(); }
   if (b.dataset.cemVela != null) estCen('cemVela', !CEN_EST.cemVela);
@@ -5258,7 +5506,7 @@ function iniciaMarcadores(gm) {
       MARC.modo = null; MARC.alvoMover = null; avisoMarc(null); return;
     }
     const h = marcadorClicado(e);
-    if (!h) { if (gm && EL()) { const st = pegar(e); if (st && st.dados && st.dados.tipo !== 'pj') cartaoNPC(st); } return; }
+    if (!h) { if (gm && EL()) { const st = pegar(e); if (st && st.dados && st.dados.tipo !== 'pj') { cartaoNPC(st); return; } } if (gm && cenaAqui() === 'vale') { const pt = pontoClicado(e), pr = pt && portaPerto(pt.x, pt.z); if (pr) cartaoPorta(pr); } return; }
     if (h.tipo === 'pista' && gm) dlgPista(h.id);
     else if (h.tipo === 'objeto' && gm) dlgObjetoGM(h.id);
   });
@@ -5305,7 +5553,7 @@ function iniciaMarcadores(gm) {
 /* ===================== elenco (NPCs com local lógico único) =====================
    O mapa do mestre calcula os pontos do vale (lugares, casas com âncora no Livro, bancos do ônibus) e manda para
    mestre/elenco/pontos os que faltam; clicar num NPC abre o cartão; "Espiar" abre um cenário sem levar os jogadores. */
-const NOME_LUGAR = { pousada: 'Pousada da Lúcia', prefeitura: 'Prefeitura', praca: 'Praça', orelhao: 'Orelhão', comercio: 'Mercearia Pozzobon', bar: 'Bar e cancha do Ivo', padaria: 'Padaria (e a rádio em cima)', iracema: 'Casa da Iracema', rodoviaria: 'Rodoviária', posto: 'Posto de gasolina', escola: 'Escola Estadual', brigada: 'Delegacia e Brigada', saude: 'Posto de Saúde', capela: 'Matriz nova', salao: 'Salão da Comunidade', cemiterio: 'Cemitério', canteiro: 'Canteiro da Usina', campo: 'Campo de futebol', cooperativa: 'Cooperativa', serraria: 'Serraria', colonia: 'Colônia (Casa da Nonna)', antena: 'Antena velha', barragem: 'Barragem (abaixo)' };
+const NOME_LUGAR = { pousada: 'Pousada da Lúcia', prefeitura: 'Prefeitura', praca: 'Praça', orelhao: 'Orelhão', comercio: 'Mercearia Pozzobon', bar: 'Bar e Cancha do Ivo', padaria: 'Panificadora Fontana (Rádio Valentim FM em cima)', iracema: 'Casa da Iracema', rodoviaria: 'Rodoviária', posto: 'Posto de gasolina', escola: 'Escola Estadual', brigada: 'Delegacia e Brigada', saude: 'Posto de Saúde', capela: 'Matriz nova', salao: 'Salão da Comunidade', cemiterio: 'Cemitério', canteiro: 'Canteiro da Usina', campo: 'Campo de futebol', cooperativa: 'Cooperativa', serraria: 'Serraria', colonia: 'Colônia (Casa da Nonna)', antena: 'Antena velha', barragem: 'Barragem (abaixo)' };
 function pontosDoMapa(existentes) {
   const out = {}, usados = [];
   for (const [k, n] of Object.entries(NOME_LUGAR)) { if (existentes[k] || !L[k]) continue; const pt = pontoNoLugar(k, usados) || [L[k].x, L[k].z]; out[k] = { nome: n, x: pt[0], z: pt[1] }; }
@@ -5353,6 +5601,26 @@ function pintaFaixa() {
   const c = PM.cena() || {}, onde = c.cen ? (CEN[c.cen] ? CEN[c.cen].nome : c.cen) : c.estr ? 'na estrada (ônibus)' : c.rem ? 'em Remanso' : c.mata ? 'na mata' : 'no vale';
   f.innerHTML = `<b>ESPIANDO</b> <span>${esc(modoCen && CEN[modoCen] ? CEN[modoCen].nome : 'escolha um cenário')}</span> <span class="fe-j">Os jogadores continuam ${esc(onde)}.</span> <button class="btn" type="button">Voltar</button>`;
   f.querySelector('button').onclick = () => espiar(false); f.hidden = false;
+}
+/* porta de cada prédio do vale que tem interior: o ponto do lugar (o mesmo do elenco) liga a fachada ao cenário de dentro */
+const PORTAS = { 'c-pousada': 'pousada', 'c-bettin': '_bettin', 'c-padaria': 'padaria', 'c-bar': 'bar', 'c-mercearia': 'comercio', 'c-zelador': '_zelador', 'c-tonico': '_tonico', 'c-nonna': 'colonia', 'c-iracema': 'iracema',
+  'c-posto': 'saude', 'c-escola': 'escola', 'c-delegacia': 'brigada', 'c-prefeitura': 'prefeitura', 'c-cemiterio': 'cemiterio', 'c-canteiro': 'canteiro', 'c-cooperativa': 'cooperativa', 'c-serraria': 'serraria', 'c-salao': 'salao' };
+function pontoDaPorta(cn) { const k = PORTAS[cn]; if (!k) return null; const S = window.parent.SV, ep = S && S.elenco && S.elenco.pontos ? S.elenco.pontos() || {} : {}; const p = ep[k] && Number.isFinite(+ep[k].x) ? ep[k] : L[k]; return p && Number.isFinite(+p.x) ? { x: +p.x, z: +p.z, lugar: k, nome: (ep[k] && ep[k].nome) || NOME_LUGAR[k] || k } : null; }
+function portaPerto(x, z) { let best = null, bd = 7; for (const cn of Object.keys(PORTAS)) { if (!ehCen(cn)) continue; const p = pontoDaPorta(cn); if (!p) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = Object.assign({ cena: cn }, p); } } return best; }
+function cartaoPorta(pr) {
+  const c = CEN[pr.cena]; if (!c) return;
+  const d = abreCartao(`<div class="mk-t"><b>🚪 ${esc(c.nome)}</b><span class="mk-dt">${esc(pr.nome)}</span></div>
+    ${c.dica ? `<div class="mk-d">${esc(c.dica)}</div>` : ''}
+    <div class="lin"><button class="btn" type="button" data-k="esp">Espiar dentro (só você)</button><button class="btn" type="button" data-k="mesa">Levar a mesa para dentro</button></div>`);
+  d.querySelector('[data-x]').onclick = fechaMarc;
+  d.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; fechaMarc();
+    if (k === 'esp') espiar(true, pr.cena); else if (k === 'mesa') { if (PM.espiar) espiar(false); entrarCen(pr.cena); PM.setCena(estadoCena()); } });
+}
+/* de dentro para a rua: volta ao vale olhando a fachada do prédio */
+function sairParaRua() {
+  const cn = modoCen, p = cn && pontoDaPorta(cn); entrarCen(null);
+  if (p) { const y = alt(p.x, p.z); controls.target.set(p.x, y + 1.5, p.z); camera.position.set(p.x + 10, y + 12, p.z + 14); controls.update(); }
+  if (!PM.espiar && PM.isGM && PM.isGM()) PM.setCena(estadoCena());
 }
 function cartaoNPC(st) {
   const S = window.parent.SV, E = S.elenco, id = E.entidadeDaPeca(st.id), x = E.info(id); if (!x) return;

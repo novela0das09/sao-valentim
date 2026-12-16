@@ -123,7 +123,7 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   // pelo botão de sempre (Esconder/Mostrar do mapa): passa pelo elenco
   await gm.evaluate(() => SV.M.setVisivel('f_fz6721r1', true)); await sleep(700);
   ({ P, G } = await E());
-  ok('O "Mostrar" antigo do mapa passa pelo elenco (Neusa visível no ponto dela)', !!P.f_fz6721r1 && (await db('mestre/elenco/local/fz6721r1/oculto')) === false);
+  ok('O "Mostrar" antigo do mapa passa pelo elenco (Neusa visível onde está: dentro da mercearia, a cópia; na rua, a peça)', !!(P.f_fz6721r1 || (P.c_fz6721r1_mercearia && P.c_fz6721r1_mercearia.cena === 'c-mercearia')) && (await db('mestre/elenco/local/fz6721r1/oculto')) === false);
 
   // ---------- Teste 8: persistência
   const antes = JSON.stringify(await db('mestre/elenco/local'));

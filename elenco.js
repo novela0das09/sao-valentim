@@ -23,8 +23,8 @@
   const PRES = { presente: 'Presente', ausente: 'Ausente', deslocamento: 'Em deslocamento' };
   /* cenários de Remanso (1979): o interior não é o prédio de hoje; cópias lá ficam fora da projeção */
   const REMANSO = new Set(['c-igreja', 'c-altar', 'c-macedo', 'c-dalmolin', 'c-radio', 'c-armazem', 'c-paroquial', 'c-construtora']);
-  const NOME_CENA = { 'c-pousada': 'Pousada', 'c-prefeitura': 'Prefeitura', 'c-escola': 'Escola', 'c-delegacia': 'Delegacia', 'c-posto': 'Posto de Saúde', 'c-cemiterio': 'Cemitério', 'c-nonna': 'Casa da Nonna', 'c-tonico': 'Casa do Tonico', 'c-iracema': 'Casa da Iracema', 'c-canteiro': 'Canteiro', 'c-cooperativa': 'Cooperativa', 'c-serraria': 'Serraria', 'c-salao': 'Salão', 'c-praca': 'Praça (arena)', estrada: 'Ônibus (estrada)' };
-  const SALA = { cozinha: 'Cozinha', recepcao: 'Recepção', sala: 'Sala', lavanderia: 'Lavanderia', quarto: 'Quarto', quarto_ind: 'Quarto', deposito: 'Depósito', consultorio: 'Consultório', enfermagem: 'Enfermagem', gabinete: 'Gabinete', escritorio: 'Escritório', arquivo: 'Arquivo', sala_aula: 'Sala de aula', cabine: 'Cabine' };
+  const NOME_CENA = { 'c-pousada': 'Pousada', 'c-prefeitura': 'Prefeitura', 'c-escola': 'Escola', 'c-delegacia': 'Delegacia', 'c-posto': 'Posto de Saúde', 'c-cemiterio': 'Cemitério', 'c-nonna': 'Casa da Nonna', 'c-tonico': 'Casa do Tonico', 'c-iracema': 'Casa da Iracema', 'c-canteiro': 'Canteiro', 'c-cooperativa': 'Cooperativa', 'c-serraria': 'Serraria', 'c-salao': 'Salão', 'c-praca': 'Praça (arena)', 'c-bettin': 'Casa dos Bettin', 'c-padaria': 'Padaria e rádio', 'c-bar': 'Bar do Ivo', 'c-mercearia': 'Mercearia', 'c-zelador': 'Casa do zelador', estrada: 'Ônibus (estrada)' };
+  const SALA = { cozinha: 'Cozinha', recepcao: 'Recepção', sala: 'Sala', lavanderia: 'Lavanderia', quarto: 'Quarto', quarto_ind: 'Quarto', deposito: 'Depósito', consultorio: 'Consultório', enfermagem: 'Enfermagem', gabinete: 'Gabinete', escritorio: 'Escritório', arquivo: 'Arquivo', sala_aula: 'Sala de aula', cabine: 'Cabine', varanda: 'Varanda', galpao: 'Galpão', porao: 'Porão', portao: 'Portão', costura: 'Quarto de costura', loja: 'Loja', balcao: 'Atrás do balcão', forno: 'Forno', estudio: 'Estúdio da rádio', salao: 'Salão do bar', cancha: 'Cancha de bocha', quintal: 'Quintal', porta: 'Na porta' };
   /* cômodos conhecidos dos cenários de hoje (centro x, z e altura do andar), para pôr a cópia quando ela ainda não tem ponto guardado */
   const COMODOS = {
     'c-pousada': { cozinha: [7.5, 4.5, 0], recepcao: [0, 4.5, 0], sala: [-7.5, 4.5, 0], lavanderia: [1.5, -4, 0], deposito: [5, -4, 0], quarto_ind: [-9, -4, 0], quarto: [-4.4, 4.5, 3.3] },
@@ -34,7 +34,12 @@
     'c-escola': { sala_aula: [-12, 5.5, 0], escritorio: [6, 5.5, 0], recepcao: [0, 5.5, 0] },
     'c-delegacia': { recepcao: [-7.5, 5, 0], escritorio: [0, 5, 0], gabinete: [-7.5, 5, 3.5] },
     'c-prefeitura': { recepcao: [0, 5, 0], gabinete: [8, 5, 0], escritorio: [-8.5, -5, 0], arquivo: [3, -5, 0] },
-    'c-cemiterio': { _: [18, 21, 0] }, 'c-canteiro': { _: [-17, 12, 0] }
+    'c-cemiterio': { _: [18, 21, 0] }, 'c-canteiro': { _: [-17, 12, 0] },
+    'c-bettin': { sala: [-3, 3.2, 0], cozinha: [4.2, 0.6, 0], quarto: [-4, -2.5, 0], costura: [4.5, -2.5, 0], porao: [-1, -1, -2.4], varanda: [1.5, 6.6, 0], portao: [3, 9.5, 0], galpao: [-2.5, -14.5, 0], _: [1.5, 6.6, 0] },
+    'c-padaria': { loja: [-2.5, 4.5, 0], balcao: [-1.5, 1.6, 0], forno: [-3.5, -3.5, 0], recepcao: [-4.5, 4, 3.5], estudio: [0.5, 3.4, 3.5], cabine: [5.5, 3.6, 3.5], sala: [2.6, -0.5, 3.5], quarto: [-4.5, -3.5, 3.5], quarto_ind: [-4, -1, 3.5], cozinha: [2.5, -4.6, 3.5], _: [-2.5, 4.5, 0] },
+    'c-bar': { salao: [-1.2, 3.8, 0], balcao: [1.5, -0.4, 0], cancha: [9.4, -3, 0], quarto: [0.5, -3.3, 0], cozinha: [-3.7, -2, 0], deposito: [5.25, -1.8, 0], _: [-1.2, 3.8, 0] },
+    'c-mercearia': { loja: [-1.5, 5.5, 0], balcao: [-4.4, 3.8, 0], escritorio: [2.4, -1.2, 0], deposito: [-2, -1.5, 0], cozinha: [-4, -4.6, 0], quarto: [1.5, -5.3, 0], quintal: [-1, -10, 0], _: [-1.5, 5.5, 0] },
+    'c-zelador': { sala: [0.5, 1.5, 0], quarto: [-0.6, -1.4, 0], porta: [0, 4.2, 0], _: [0.5, 1.5, 0] }
   };
   const E = { pontos: {}, casa: {}, rotina: {}, etapas: {}, local: {}, estado: { periodo: 'tarde', giro: 0, sessao: 1, etapa: '', auto: true, ativo: false }, arquivo: {}, hist: {}, ouvindo: false, ouv: new Set(), vista: { filtro: 'todos', aberto: {}, rot: {}, hist: {}, busca: '' } };
   const avisaMuda = () => { for (const f of [...E.ouv]) { try { f(); } catch (e) { E.ouv.delete(f); } } };
@@ -300,7 +305,7 @@
     lugaresOrdenados().filter(([k]) => k !== 'onibus').map(([k, n, prov]) => `<option value="${esc(k)}">${esc(n)}${prov ? ' (provisório)' : ''}</option>`).join('') +
     Object.entries(COMODOS).flatMap(([cn, cs]) => Object.keys(cs).filter(s => s !== '_').map(s => `<option value="${esc(lugarDaCena(cn) + '|' + cn + '|' + s)}">${esc((NOME_CENA[cn] || cn) + ' · ' + (SALA[s] || s))}</option>`)).join('') +
     `<option value="cemiterio|c-cemiterio">Cemitério (dentro)</option><option value="canteiro|c-canteiro">Canteiro (dentro)</option>`;
-  const LUGAR_CENA = { 'c-pousada': 'pousada', 'c-nonna': 'colonia', 'c-tonico': '_tonico', 'c-posto': 'saude', 'c-escola': 'escola', 'c-delegacia': 'brigada', 'c-prefeitura': 'prefeitura', 'c-cemiterio': 'cemiterio', 'c-canteiro': 'canteiro', 'c-cooperativa': 'cooperativa', 'c-serraria': 'serraria', 'c-salao': 'salao', 'c-iracema': 'iracema' };
+  const LUGAR_CENA = { 'c-pousada': 'pousada', 'c-nonna': 'colonia', 'c-tonico': '_tonico', 'c-posto': 'saude', 'c-escola': 'escola', 'c-delegacia': 'brigada', 'c-prefeitura': 'prefeitura', 'c-cemiterio': 'cemiterio', 'c-canteiro': 'canteiro', 'c-cooperativa': 'cooperativa', 'c-serraria': 'serraria', 'c-salao': 'salao', 'c-iracema': 'iracema', 'c-bettin': '_bettin', 'c-padaria': 'padaria', 'c-bar': 'bar', 'c-mercearia': 'comercio', 'c-zelador': '_zelador' };
   const lugarDaCena = cn => LUGAR_CENA[cn] || '';
   function vista() {
     if (!SV.isGM) return '';
