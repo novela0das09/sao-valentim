@@ -82,11 +82,44 @@
       return l.trim() ? `<p>${h}</p>` : '<p class="dc-vazio">&nbsp;</p>';
     }).join('');
   }
+  /* estragos do papel: o desenho sai sempre igual para o mesmo documento (semente = título) */
+  const ESTRAGOS = { rasgado: 'Rasgado', envelhecido: 'Envelhecido (manchas de tempo)', manchado: 'Manchado (café, água)', sangue: 'Manchado de sangue', molhado: 'Molhado (tinta borrada)', queimado: 'Queimado nas bordas', dobrado: 'Dobrado (vincos)', amassado: 'Amassado' };
+  const LADOS = { '': 'Rasgo: lado do acaso', esq: 'Rasgo à esquerda (arrancada de um livro)', dir: 'Rasgo à direita', baixo: 'Rasgo embaixo', cima: 'Rasgo em cima' };
+  function semente(txt) { let h = 2166136261; for (const c of String(txt || 'doc')) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return () => { h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9) >>> 0; return (h >>> 8) / 16777216; }; }
+  /* borda rasgada: um polígono com fibras irregulares só no lado do rasgo; os outros lados quase retos */
+  function poligonoRasgo(rnd, lado) {
+    /* rasgo de verdade: profundidade num passeio aleatório suave (não dentes de serra), com fibras miúdas por cima */
+    const pts = [];
+    const lado1 = (de, ate, fixo, rasgo, horiz) => {
+      const n = rasgo ? 90 : 8; let prof = 3 + rnd() * 2, vel = 0;
+      for (let i = 0; i <= n; i++) {
+        const t = de + (ate - de) * i / n;
+        let o;
+        if (rasgo) { vel = vel * 0.7 + (rnd() - 0.5) * 1.1; prof = Math.min(7.5, Math.max(1.2, prof + vel)); o = prof + (rnd() - 0.5) * 0.9 + (rnd() < 0.05 ? rnd() * 2.2 : 0); }
+        else o = rnd() * 0.5;
+        pts.push(horiz ? [t, fixo === 0 ? o : 100 - o] : [fixo === 0 ? o : 100 - o, t]);
+      }
+    };
+    lado1(0, 100, 0, lado === 'cima', true); lado1(0, 100, 100, lado === 'dir', false); lado1(100, 0, 100, lado === 'baixo', true); lado1(100, 0, 0, lado === 'esq', false);
+    return 'polygon(' + pts.map(([x, y]) => x.toFixed(2) + '% ' + y.toFixed(2) + '%').join(',') + ')';
+  }
+  function estiloPapel(d) {
+    const est = (Array.isArray(d.estragos) ? d.estragos : String(d.estragos || '').split(',')).map(x => String(x).trim()).filter(x => ESTRAGOS[x]);
+    const rnd = semente(d.titulo), v = [];
+    const pos = () => (12 + rnd() * 76).toFixed(1) + '%';
+    v.push('--m1x:' + pos(), '--m1y:' + pos(), '--m2x:' + pos(), '--m2y:' + pos(), '--m3x:' + pos(), '--m3y:' + pos(), '--rot:' + ((rnd() - 0.5) * 1.6).toFixed(2) + 'deg');
+    const lado = d.lado || ['baixo', 'dir', 'esq', 'cima'][Math.floor(rnd() * 4)];
+    if (est.includes('rasgado')) v.push('--rasgo:' + poligonoRasgo(rnd, lado));
+    if (d.fundo && /^data:image\/(png|jpeg|webp);base64,/.test(d.fundo)) v.push(`background-image:url("${d.fundo}")`, 'background-size:cover');
+    return { classes: est.map(x => ' dc-e-' + x).join('') + (est.includes('rasgado') ? ' dc-lado-' + lado : ''), estilo: v.join(';') };
+  }
   function htmlDoc(d, plano) {
     const m = MODELOS[d.modelo] ? d.modelo : 'carta';
+    const ep = plano ? { classes: '', estilo: '' } : estiloPapel(d);
     const cam = Object.values(obj(d.camadas)).filter(c => c && c.texto).sort((a, b) => (a.t || 0) - (b.t || 0));
     const img = d.imagem && /^data:image\/(png|jpeg|webp);base64,/.test(d.imagem) ? `<figure class="dc-fig"><img src="${d.imagem}" alt="${esc(d.alt || d.titulo || 'imagem do documento')}">${d.legenda ? `<figcaption>${esc(d.legenda)}</figcaption>` : ''}</figure>` : '';
-    return `<article class="dc dc-${m}${plano ? ' dc-plano' : ''}" aria-label="${esc(d.titulo || MODELOS[m])}">
+    return `<article class="dc dc-${m}${plano ? ' dc-plano' : ' dc-papelreal'}${ep.classes}${d.fundo && !plano ? ' dc-comfundo' : ''}" style="${esc(ep.estilo)}" aria-label="${esc(d.titulo || MODELOS[m])}">
+      ${plano ? '' : '<span class="dc-sujo" aria-hidden="true"></span>'}
       ${d.cabecalho ? `<div class="dc-cab">${marca(d.cabecalho, plano)}</div>` : ''}
       ${d.data ? `<div class="dc-data">${esc(d.data)}</div>` : ''}
       ${m === 'foto' ? img : ''}
@@ -235,6 +268,9 @@
       corpo: String(d.corpo || '').slice(0, 20000), guardavel: !!m.guardavel && !m.observacao, compartilhavel: m.compartilhavel !== false, removivel: m.removivel !== false, t: Date.now(), mudou: Date.now() };
     for (const k of ['cabecalho', 'anotacoes', 'autor', 'data', 'legenda', 'alt']) if (d[k]) o[k] = String(d[k]).slice(0, 4000);
     if (d.imagem && String(d.imagem).length < 280000) o.imagem = d.imagem;
+    if (d.fundo && String(d.fundo).length < 280000) o.fundo = d.fundo;
+    if (d.estragos && d.estragos.length) o.estragos = (Array.isArray(d.estragos) ? d.estragos : String(d.estragos).split(',')).filter(x => ESTRAGOS[x]);
+    if (d.lado) o.lado = d.lado;
     if (m.origem) o.origem = String(m.origem).slice(0, 200);
     return Object.assign(o, extra || {});
   };
@@ -394,6 +430,8 @@
         <label>Anotações à mão (na margem)<textarea name="anotacoes" rows="2">${esc(d.anotacoes || '')}</textarea></label>
         <label>Imagem (até 200 KB)<input type="file" name="img" accept="image/png,image/jpeg,image/webp">${d.imagem ? '<small>tem imagem</small> <label class="el-ck"><input type="checkbox" name="semImg"> tirar a imagem</label>' : ''}</label>
         <label>Legenda da imagem<input name="legenda" value="${esc(d.legenda || '')}"></label>
+        <div class="dg-estr"><span>Estado do papel</span>${Object.entries(ESTRAGOS).map(([k, t]) => `<label class="el-ck"><input type="checkbox" name="estr" value="${k}"${(d.estragos || []).includes(k) ? ' checked' : ''}> ${esc(t)}</label>`).join('')}${sel('lado', LADOS, d.lado || '')}</div>
+        <label>Textura do papel (imagem até 200 KB, opcional)<input type="file" name="fundoArq" accept="image/png,image/jpeg,image/webp">${d.fundo ? '<small>tem textura</small> <label class="el-ck"><input type="checkbox" name="semFundo"> tirar a textura</label>' : ''}</label>
         <label>Onde foi encontrado (o jogador vê)<input name="origem" value="${esc(m.origem || '')}" placeholder="Ex.: na calçada, sob o poste"></label>
         <label class="el-ck"><input type="checkbox" name="guardavel"${m.guardavel ? ' checked' : ''}> pode ir para o inventário</label>
         <label class="el-ck"><input type="checkbox" name="compartilhavel"${m.compartilhavel !== false ? ' checked' : ''}> pode ser mostrado / entregue a outro</label>
@@ -412,6 +450,10 @@
     const v = n => (F[n] ? String(F[n].value || '').trim() : ''), n = x => { const y = parseInt(v(x), 10); return Number.isFinite(y) && y > 0 ? y : null; };
     const doc = Object.assign({}, obj(p0.doc), { modelo: v('modelo'), titulo: v('titulo'), cabecalho: v('cabecalho'), data: v('data'), corpo: F.corpo ? F.corpo.value : '', autor: v('autor'), anotacoes: F.anotacoes ? F.anotacoes.value : '', legenda: v('legenda') });
     if (F.semImg && F.semImg.checked) delete doc.imagem;
+    if (F.semFundo && F.semFundo.checked) delete doc.fundo;
+    doc.estragos = [...form.querySelectorAll('input[name=estr]:checked')].map(x => x.value); doc.lado = v('lado');
+    const arqF = F.fundoArq && F.fundoArq.files && F.fundoArq.files[0];
+    if (arqF) { if (arqF.size > 200 * 1024) { SV.toast('Textura maior que 200 KB: reduza antes.', 'err'); return; } doc.fundo = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(arqF); }); }
     const arq = F.img && F.img.files && F.img.files[0];
     if (arq) { if (arq.size > 200 * 1024) { SV.toast('Imagem maior que 200 KB: reduza antes.', 'err'); return; } doc.imagem = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(arq); }); }
     const meta = Object.assign({}, obj(p0.meta), { classe: v('classe'), importancia: n('importancia'), categoria: v('categoria'), condicoes: v('condicoes'), alternativas: v('alternativas'), codigos: v('codigos'), origem: v('origem'),
@@ -434,7 +476,7 @@
     const id = b.dataset.id;
     if (a === 'dg-ed') { X.vista.edit = X.vista.edit === id ? '' : id; X.vista.ent = X.vista.int = ''; }
     else if (a === 'dg-nova') X.vista.edit = X.vista.edit === '__nova' ? '' : '__nova';
-    else if (a === 'dg-ver') { const form = b.closest('form'); let p = pistas()[id] || {}; if (form) { const F = form.elements; p = { titulo: F.nome.value, doc: { modelo: F.modelo.value, titulo: F.titulo.value, cabecalho: F.cabecalho.value, data: F.data.value, corpo: F.corpo.value, autor: F.autor.value, anotacoes: F.anotacoes.value, legenda: F.legenda.value, imagem: (p.doc || {}).imagem }, meta: { origem: F.origem.value } }; } abrir('', { doc: instancia(p) }); return true; }
+    else if (a === 'dg-ver') { const form = b.closest('form'); let p = pistas()[id] || {}; if (form) { const F = form.elements; p = { titulo: F.nome.value, doc: { modelo: F.modelo.value, titulo: F.titulo.value, cabecalho: F.cabecalho.value, data: F.data.value, corpo: F.corpo.value, autor: F.autor.value, anotacoes: F.anotacoes.value, legenda: F.legenda.value, imagem: (p.doc || {}).imagem, fundo: (p.doc || {}).fundo, estragos: [...form.querySelectorAll('input[name=estr]:checked')].map(x => x.value), lado: F.lado.value }, meta: { origem: F.origem.value } }; } abrir('', { doc: instancia(p) }); return true; }
     else if (a === 'dg-ent') { X.vista.ent = X.vista.ent === id ? '' : id; X.vista.int = ''; }
     else if (a === 'dg-int') { X.vista.int = X.vista.int === id ? '' : id; X.vista.ent = ''; }
     else if (a === 'dg-entok') { const box = b.closest('.dg-form'); entregar(id, { quem: box.querySelector('[data-dg="quem"]').value, grupo: box.querySelector('[data-dg="grupo"]').checked, resultado: b.dataset.r }); X.vista.ent = ''; }
