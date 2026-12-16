@@ -97,6 +97,7 @@
     /* pistas do mapa (marcador amarelo): posição, texto e estado só no banco do mestre; o jogador nunca recebe */
     if (SV.isGM) db.on('mestre/pistas3d', v => { D.pistas3d = v && typeof v === 'object' ? v : {}; avisa('pistas3d'); });
     /* a arte das peças fica guardada no caderno de cada um (só a pessoa lê), para voltar quando a peça sai e entra no mapa */
+    if (SV.isGM && SV.elenco) SV.elenco.liga(() => avisa('elenco'));
     if (SV.isGM) db.on('notas/' + me + '/posicoes', v => { D.posicoes = v && typeof v === 'object' ? v : {}; avisa('posicoes'); });
     db.on('notas/' + me + '/arte', v => { D.arteLib = v && typeof v === 'object' ? v : {}; avisa('arteLib'); SV.M && SV.M.sincArte && SV.M.sincArte(); });
     db.on('mesa/cena3d', v => { D.cena3d = v || null; avisa('cena3d'); });
@@ -220,7 +221,9 @@
     if (!p) return;
     const nome = nomeCurto(f), cor = f.cor || p.cor;
     const pub = pecaPublica(f);
-    if (SV.isGM && pub !== !!D.pecas[id]) { M.setVisivel(id, pub, true); return; }
+    /* NPC do elenco: quem decide se o jogador vê é o local lógico (mestre/elenco), não a ficha */
+    const doElenco = SV.elenco && SV.elenco.gere(f.id);
+    if (SV.isGM && !doElenco && pub !== !!D.pecas[id]) { M.setVisivel(id, pub, true); return; }
     const muda = {};
     if (p.nome !== nome || p.cor !== cor) Object.assign(muda, { nome, cor });
     const est = estadoPeca(f); if ((p.estado || 'normal') !== est) muda.estado = est;
@@ -553,6 +556,13 @@
     fichasPJ: () => (SV.isGM ? Object.values(D.fichas).map(x => x && x.f).filter(f => f && f.papel === 'pj').map(f => f.id) : []),
     porFicha: (fid, onde) => SV.F.porNoMapa(fid, false, onde),
     /* para as cópias do NPC nos cenários: nome, cor, se os jogadores já podem ver e o estado (só o mestre) */
+    /* campos da peça que vêm da ficha (o elenco usa para montar as representações) */
+    pecaBase(fid) {
+      const f = D.fichas[fid] && D.fichas[fid].f; if (!f) return null;
+      const est = estadoPeca(f), lib = D.arteLib[fid], o = { nome: nomeCurto(f), cor: f.cor || '', dono: f.dono || '', tipo: f.papel || 'npc', ficha: fid, estado: est };
+      const a = lib && lib.arte && arteVisivel(lib.arte, est); if (a) { o.arte = a; o.alt = +lib.alt || 1.75; }
+      return o;
+    },
     fichaInfo(fid) { const f = SV.isGM && D.fichas[fid] && D.fichas[fid].f; return f ? { nome: nomeCurto(f), cor: f.cor || '', tipo: f.papel || 'npc', publica: pecaPublica(f), estado: estadoPeca(f) } : null; },
     arteLib() { return Object.entries(D.arteLib || {}).filter(([, x]) => x && x.arte).map(([k, x]) => ({ chave: k, nome: String(x.nome || k), arte: x.arte, alt: x.alt })).sort((a, b) => a.nome.localeCompare(b.nome)); },
     async salvarArte(id, arte, alt) {
@@ -569,6 +579,9 @@
     /* ---------- pistas (amarelo, só o mestre) ---------- */
     pistas3d: () => (SV.isGM ? Object.assign({}, D.pistas3d) : {}),
     onPistas3d(cb) { return ouve('pistas3d', () => cb()); },
+    onElenco(cb) { return ouve('elenco', () => cb()); },
+    /* espiar: o mestre abre outro cenário sem levar os jogadores (setCena não envia enquanto espia) */
+    espiar: false,
     salvarPista3d(id, o) { if (!SV.isGM) return null; id = id || SV.db.key(); SV.db.set('mestre/pistas3d/' + id, Object.assign({}, o, { t: Date.now() })).catch(e => SV.toast('Não deu para salvar a pista (' + (e.code || e.message) + ').')); return id; },
     removerPista3d(id) { if (SV.isGM) SV.db.remove('mestre/pistas3d/' + id).catch(() => {}); },
     /* o mestre mostra o conteúdo de uma pista para todos: vai para o mural */
@@ -621,6 +634,8 @@
     setTrava(id, on) { if (SV.isGM) on ? SV.db.set('mesa/travas/' + id, true) : SV.db.remove('mesa/travas/' + id); },
     async setVisivel(id, on, deFicha) {
       if (!SV.isGM) return;
+      /* NPC do elenco: mostrar ou esconder passa pelo local lógico (as outras representações acompanham) */
+      if (SV.elenco && SV.elenco.gere(SV.elenco.entidadeDaPeca(id))) { await SV.elenco.setOculto(SV.elenco.entidadeDaPeca(id), !on); return; }
       const de = on ? 'pecas_gm/' : 'pecas/', para = on ? 'pecas/' : 'pecas_gm/';
       const p = (on ? D.pecasGM : D.pecas)[id];
       if (!p) return;
@@ -635,7 +650,7 @@
     nomeDe,
     cena: () => D.cena3d,
     onCena(cb) { return ouve('cena3d', () => cb(D.cena3d)); },
-    setCena(c) { if (SV.isGM) { D.cena3d = c; SV.db.set('mesa/cena3d', Object.assign({}, c, { t: Date.now() })).catch(() => {}); } },
+    setCena(c) { if (SV.isGM && !M.espiar) { D.cena3d = c; SV.db.set('mesa/cena3d', Object.assign({}, c, { t: Date.now() })).catch(() => {}); } },
     focar(id) { M._foco = id; avisa('foco'); },
     onFoco(cb) { return ouve('foco', () => cb(M._foco)); }
   });
@@ -817,6 +832,9 @@
         const arq = f.elements.arq.files[0]; if (!arq) { SV.toast('Escolha o arquivo segredos-mestre.json.'); return; }
         try {
           const o = JSON.parse(await arq.text()); if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('formato');
+          /* o mesmo botão aceita o arquivo do elenco (segredos-elenco.json) e o dos documentos (segredos-documentos.json): não mexem nos textos */
+          if (Array.isArray(o.elenco) && SV.elenco) { await SV.elenco.importar(o, { arquivarRemanso: true, sessao: +o.sessao || 1 }); SV.toast('Elenco importado: ' + o.elenco.length + ' NPCs (confira em Central → Elenco).'); f.reset(); return; }
+          if (Array.isArray(o.documentos) && SV.docs) { const n = await SV.docs.importar(o); SV.toast(n + ' pistas com documento importadas.'); f.reset(); return; }
           const limpo = {}; for (const [k, v] of Object.entries(o)) if (/^[A-Za-z0-9_-]{1,60}$/.test(k) && typeof v === 'string') limpo[k] = v.slice(0, k === 'npcs_dica' ? 60000 : 8000);
           /* o cartão dos NPCs no mapa (npcs_dica) não vem nesse arquivo: reimportar não apaga */
           if (!limpo.npcs_dica && D.segredos && typeof D.segredos.npcs_dica === 'string') limpo.npcs_dica = D.segredos.npcs_dica;

@@ -362,6 +362,38 @@ main { position: relative; min-height: 0; }
 .c-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .c-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; display: grid; gap: 4px; }
 .c-kpi b { font: 30px/1 var(--f-display); color: var(--paper); }
+/* elenco (Central → Elenco) */
+.el { display: grid; gap: 12px; }
+.el-barra { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; position: sticky; top: 0; z-index: 2; }
+.el-l { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.el-l > span, .el-l > b { margin-right: 6px; color: var(--paper-2); font-size: 13px; }
+.el-on { color: var(--ok); font-weight: 600; margin-left: 4px; } .el-off { color: var(--gold); margin-left: 4px; }
+.el-ck { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--paper-2); margin-left: 8px; }
+.el-erro { border: 1px solid var(--red); background: var(--red-soft); border-radius: 4px; padding: 8px 12px; font-size: 13px; }
+.el-erro ul { margin: 6px 0 0 18px; }
+.el-ok { color: var(--ok); font-size: 13px; }
+.el-filtros { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.el-filtros input { min-height: 34px; padding: 4px 9px; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 3px; color: var(--paper); font: 14px var(--f-body); }
+.el-lista { display: grid; border-top: 1px solid var(--line); }
+.el-np { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(220px, 2.2fr) 150px 92px minmax(250px, 1.6fr); gap: 8px 12px; align-items: center; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.el-np.oc .el-c1 b { color: var(--paper-2); }
+.el-c2 { line-height: 1.35; }
+.el-fonte { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.el-c3 select, .el-c5 select { min-height: 34px; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 3px; color: var(--paper); font: 13px var(--f-body); max-width: 100%; }
+.el-c5 { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.el-c5 select { flex: 1 1 160px; }
+.el-tag { display: inline-block; font: 11px var(--f-type); border: 1px solid var(--line-2); border-radius: 3px; padding: 1px 6px; margin-left: 4px; color: var(--paper-2); }
+.el-tag.prov { border-style: dashed; color: var(--gold); } .el-tag.man { color: var(--agua); border-color: var(--agua); } .el-tag.rot { color: var(--muted); }
+.el-det { grid-column: 1 / -1; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
+.el-det p { margin: 0; }
+.el-rot { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.el-rot caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.el-rot th, .el-rot td { border: 1px solid var(--line); padding: 6px; vertical-align: top; text-align: left; }
+.el-rot td small { color: var(--muted); }
+.el-rot select { width: 100%; margin-top: 4px; min-height: 30px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--paper); font: 12px var(--f-body); }
+.el-hist { margin: 6px 0 0 18px; font-size: 13px; } .el-hist time { color: var(--muted); font: 12px var(--f-type); margin-right: 4px; }
+.el-pend ul { margin: 6px 0 0 18px; display: grid; gap: 4px; } .el-pend small { color: var(--muted); }
+@media (max-width: 900px) { .el-np { grid-template-columns: 1fr 1fr; } .el-c2, .el-c5 { grid-column: 1 / -1; } .el-rot { table-layout: auto; font-size: 12px; } }
 /* quadro de pistas */
 .q-chip { background: var(--panel-2); border: 1px solid var(--line-2); color: var(--paper-2); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-family: inherit; cursor: pointer; margin: 2px 4px 2px 0; }
 .q-chip.on { border-color: var(--gold); color: var(--gold); background: rgba(225, 180, 90, 0.1); }
@@ -659,7 +691,8 @@ main { position: relative; min-height: 0; }
 <script src="voz.js?v=2"></script>
 <script src="sons.js?v=9"></script>
 <script src="progressao.js?v=1"></script>
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
+<script src="elenco.js?v=1"></script>
 <script src="quadro.js?v=4"></script>
 <script src="lab.js?v=2"></script>
 <script src="central.js?v=8"></script>

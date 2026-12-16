@@ -167,6 +167,9 @@ body { margin: 0; background: var(--night); color: var(--mist); font: 14px/1.45 
 .na-mesa .ch .acts { grid-column: 1 / -1; flex-wrap: wrap; }
 .na-mesa .ch.longe { border-style: dashed; }
 .na-mesa .ch.longe .nm small { color: #e0b45e; }
+.faixa-espiar{position:fixed;left:50%;transform:translateX(-50%);top:56px;z-index:60;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 32px);padding:8px 12px;border-radius:10px;background:#3a1d4d;color:#f3e9ff;border:2px solid #b07cff;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.faixa-espiar b{letter-spacing:.12em}.faixa-espiar .fe-j{opacity:.85}
+body.espiando::after{content:'';position:fixed;inset:0;border:4px solid #b07cff;pointer-events:none;z-index:59}
 </style>
 </head>
 <body>
@@ -250,6 +253,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 let BVH = null; // árvore de colisão para a câmera; se a CDN falhar, a colisão continua, só mais lenta
 try { BVH = await import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js'); THREE.Mesh.prototype.raycast = BVH.acceleratedRaycast; } catch (e) { console.warn('three-mesh-bvh indisponível', e); }
+/* elenco ligado (mestre): NPCs com local lógico único; a rotina antiga fica parada */
+const EL = () => { try { const e = window.parent.SV.elenco; return e && e.ativo() ? e : null; } catch (e) { return null; } };
 const PM = (() => { try { return window.parent !== window && window.parent.SV && window.parent.SV.M ? window.parent.SV.M : null; } catch (e) { return null; } })();
 const SO_JOGADOR = !!PM && !PM.isGM();
 if (PM) document.documentElement.classList.add('na-mesa', SO_JOGADOR ? 'pj' : 'gm');
@@ -1752,7 +1757,7 @@ function arrastaNoCen(hChao) {
   s.yAndar = yF; s.g.position.set(px, yF + 0.13, pz);
   if (PM) PM.mover(s.id, px, pz, false, undefined, yF);
 }
-const soltar = () => { if (!arrasto) return; if (PM) PM.mover(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, true, arrasto.face, modoCen && arrasto.yAndar != null ? arrasto.yAndar : undefined); arrasto.yAndar = null; arrasto = null; controls.enabled = true; canvas.style.cursor = ''; guardar(); };
+const soltar = () => { if (!arrasto) return; { const e = EL(), d = arrasto.dados || {}; if (e && PM && PM.isGM() && d.tipo !== 'pj' && arrasto.alvo && Math.hypot(arrasto.g.position.x - arrasto.alvo.x, arrasto.g.position.z - arrasto.alvo.z) > 0.15) e.ajustar(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, modoCen && arrasto.yAndar != null ? arrasto.yAndar : 0); } if (PM) PM.mover(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, true, arrasto.face, modoCen && arrasto.yAndar != null ? arrasto.yAndar : undefined); arrasto.yAndar = null; arrasto = null; controls.enabled = true; canvas.style.cursor = ''; guardar(); };
 canvas.addEventListener('pointerup', soltar); canvas.addEventListener('pointercancel', soltar);
 
 /* ---------- Remanso, 1979: a cidade debaixo da represa (mapa à parte) ---------- */
@@ -4507,8 +4512,10 @@ function aplicaMadr() {
   const b = $('#b-hora'); b.querySelector('.t').textContent = madr ? 'Madrugada' : noite ? 'Noite' : 'Dia'; b.classList.toggle('madr', madr);
   if (noite) { renderer.toneMappingExposure = madr ? 0.9 : 1.05; hemi.intensity = madr ? 0.85 : 1.05; if (glows) glows.visible = !madr; }
 }
-function poePeriodo(p) { madr = p === 'madrugada'; if ((p !== 'dia') !== noite) trocaNoite(); aplicaMadr(); }
-$('#b-hora').onclick = () => poePeriodo(madr ? 'dia' : noite ? 'madrugada' : 'noite');
+function poePeriodo(p) { if (p === 'manha' || p === 'tarde') p = 'dia'; madr = p === 'madrugada'; if ((p !== 'dia') !== noite) trocaNoite(); aplicaMadr(); rotuloHora(); }
+/* com o elenco ligado, o botão passa por Manhã, Tarde, Noite e Madrugada e grava tudo de uma vez (horário de todos + NPCs) */
+function rotuloHora() { const e = EL(); if (e && !noite === (e.periodo() === 'manha' || e.periodo() === 'tarde')) $('#b-hora').querySelector('.t').textContent = e.NOME_P[e.periodo()]; }
+$('#b-hora').onclick = () => { const e = EL(); if (e && PM && PM.isGM()) { e.proximoPeriodo(); return; } poePeriodo(madr ? 'dia' : noite ? 'madrugada' : 'noite'); };
 $('#b-hora').title = 'Dia, noite ou madrugada (os NPCs vão para os lugares do horário)';
 $('#b-nevoa').onclick = () => { nevoaOn = !nevoaOn; $('#b-nevoa').setAttribute('aria-pressed', String(nevoaOn)); aplicaNevoa(); fogSonho.density = nevoaOn ? 0.034 : 0.012; };
 $('#b-sombra').onclick = () => { const b = $('#b-sombra'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); renderer.shadowMap.enabled = on; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); };
@@ -4521,7 +4528,7 @@ $('#b-sonho').onclick = () => { if (modoRem) entrarRemanso(false); entrarSonho(!
 $('#b-rem').onclick = () => entrarRemanso(!modoRem);
 $('#b-mata').onclick = () => entrarMata(!modoMata);
 $('#b-cen').onclick = () => { if (modoCen) { $('#menu-cen').hidden = true; entrarCen(null); } else menuCen(); };
-$('#menu-cen').addEventListener('click', e => { const b = e.target.closest('[data-cen]'); if (!b) return; $('#menu-cen').hidden = true; entrarCen(b.dataset.cen); if (PM && PM.isGM()) PM.setCena(estadoCena()); });
+$('#menu-cen').addEventListener('click', e => { const b = e.target.closest('[data-cen]'); if (!b) return; $('#menu-cen').hidden = true; entrarCen(b.dataset.cen); if (PM && PM.isGM()) PM.setCena(estadoCena()); pintaFaixa(); });
 addEventListener('pointerdown', e => { const m = $('#menu-cen'); if (!m.hidden && !e.target.closest('#menu-cen, #b-cen')) m.hidden = true; });
 $('#painel-cen').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || SO_JOGADOR) return; const c = modoCen && CEN[modoCen]; if (!c) return;
@@ -4833,6 +4840,9 @@ function sincPecas(ps) {
     if (!!p.costas !== !!s.costas && Date.now() - (s.viradoEm || 0) > 1500) s.costas = !!p.costas; // de costas ou de frente: quem virou foi a rodinha
     s.dados = p;
     s.mat.opacity = p.visivel === false ? 0.5 : 1;
+    /* marcador do mestre: o NPC está dentro de um prédio, fora da cidade ou numa casa sem ponto no mapa */
+    const mk = p.dentro ? '⌂ ' : p.ausente ? '✈ ' : p.semPonto ? '? ' : '';
+    if (mk) { s.mat.opacity = 0.42; s.g.scale.setScalar(0.6); if (s.nome !== mk + nome) renomear(s, mk + nome); } else if (s.g.scale.x !== 1) s.g.scale.setScalar(1);
     if (focoPend === id) { focoPend = null; setTimeout(() => olharPeca(s), 50); }
   }
   for (const [id, s] of [...porId]) if (!vistos.has(id)) { if (s.g.parent) s.g.parent.remove(s.g); const i = standees.indexOf(s); if (i >= 0) standees.splice(i, 1); if (arrasto === s) arrasto = null; porId.delete(id); }
@@ -4857,7 +4867,7 @@ function pontoNoLugar(lug, usados) {
 /* rotina dos NPCs: 'casa' = foi para casa (some para os jogadores); 'fora' = não mexe; madrugada sem lugar = casa */
 let _rotOcultos = null;
 async function arrumarNPCs(turno) {
-  if (!PM || !PM.isGM() || !PM.posicoes) return 0;
+  if (!PM || !PM.isGM() || !PM.posicoes || EL()) return 0;
   const db = window.parent.SV.db, pos = PM.posicoes(), pecas = PM.pecas(), usados = []; let n = 0, foram = 0, voltaram = 0;
   if (!_rotOcultos) { try { _rotOcultos = (await db.get('mestre/rotinaOcultos')) || {}; } catch (e) { _rotOcultos = {}; } }
   for (const [fid, p] of Object.entries(pos)) {
@@ -4886,7 +4896,7 @@ async function rotCen(recarrega) {
 }
 const ehCopia = id => /^c_/.test(String(id || ''));
 async function arrumarCopias(turno) {
-  if (!PM || !PM.isGM() || !PM.fichaInfo) return 0;
+  if (!PM || !PM.isGM() || !PM.fichaInfo || EL()) return 0;
   const rc = await rotCen(true), pecas = PM.pecas(); let n = 0;
   for (const [cid, r] of Object.entries(rc)) {
     if (!r || !r.fid || !ehCen(r.cena)) continue;
@@ -4915,6 +4925,7 @@ async function guardarLugares() {
   const turno = turnoAtual(), cn = modoCen, rc = await rotCen(true), up = {}; let n = 0;
   for (const s of porId.values()) {
     if (!ehCopia(s.id) || s.cena !== cn) continue;
+    if (EL() && s.dados && (s.dados.visivel === false || window.parent.SV.M.pecas && !window.parent.SV._.D.pecas[s.id])) continue; // com o elenco ligado, a cópia escondida só não é o corpo agora
     if (!rc[s.id]) up[s.id + '/fid'] = s.dados.ficha, up[s.id + '/cena'] = cn;
     up[s.id + '/' + turno] = s.dados && s.dados.visivel === false ? null : { x: r2(s.g.position.x), z: r2(s.g.position.z), y: r2(andarDe(s)), r: r2(s.face || 0) }; n++;
   }
@@ -4924,7 +4935,8 @@ async function guardarLugares() {
   setTimeout(() => avisoMarc(''), 5000);
 }
 const TURNO_NOME = { dia: 'Dia', noite: 'Noite', madrugada: 'Madrugada' };
-const turnoAtual = () => (madr ? 'madrugada' : noite ? 'noite' : 'dia');
+const turnoAtual = () => { const e = EL(); if (e) return e.periodo(); return madr ? 'madrugada' : noite ? 'noite' : 'dia'; };
+Object.assign(TURNO_NOME, { manha: 'Manhã', tarde: 'Tarde' });
 /* os jogadores em pé no corredor do ônibus */
 function jogadoresNoOnibus() {
   if (!PM || !PM.isGM() || !PM.fichasPJ) return;
@@ -5034,7 +5046,7 @@ function renderLista() {
   if (!lista.length) { const p = document.createElement('p'); p.textContent = 'Nenhuma peça no mapa ainda.'; box.append(p); }
   const fora = lista.filter(s => s.dados?.tipo === 'pj' && !ondeEsta(s));
   if (gm && PM.posicoes) {
-    const turno = turnoAtual(), b1 = bt('NPCs nos lugares (' + turno + ')', 'Põe cada NPC onde ele costuma estar ' + ({ dia: 'de dia', noite: 'à noite', madrugada: 'de madrugada (quase todos em casa)' })[turno], () => arrumarNPCs(turno)); b1.classList.add('grupo'); box.append(b1);
+    const turno = turnoAtual(), b1 = EL() ? bt('Elenco (Central)', 'Lista do elenco: onde cada NPC está, rotina e etapas da sessão', () => { const S = window.parent.SV; S._ && S._.irAba('central'); S.central && S.central.ver && S.central.ver('elenco'); }) : bt('NPCs nos lugares (' + turno + ')', 'Põe cada NPC onde ele costuma estar ' + ({ dia: 'de dia', noite: 'à noite', madrugada: 'de madrugada (quase todos em casa)' })[turno], () => arrumarNPCs(turno)); b1.classList.add('grupo'); box.append(b1);
     if (modoCen && lista.some(s => ehCopia(s.id))) { const bg = bt('Guardar os lugares (' + turno + ')', 'Guarda onde as cópias deste cenário estão agora como o lugar delas ' + ({ dia: 'de dia', noite: 'à noite', madrugada: 'de madrugada' })[turno] + '. Cópia escondida = não fica aqui neste horário.', () => guardarLugares()); bg.classList.add('grupo'); box.append(bg); }
     const b2 = bt('Jogadores no ônibus', 'Põe as peças de todos os jogadores no corredor do ônibus (estrada)', () => jogadoresNoOnibus()); b2.classList.add('grupo'); box.append(b2);
     const b3 = bt(SUSTO_UI.aberto ? 'Fechar susto' : 'Susto na pousada', 'À noite, na saída da pousada: alguém observa do outro lado da rua, olha, vira a esquina e some', () => { SUSTO_UI.aberto = !SUSTO_UI.aberto; renderLista(); }); b3.classList.add('grupo'); box.append(b3);
@@ -5047,7 +5059,7 @@ function renderLista() {
   add.lastChild.textContent = gm ? 'Adicionar figura' : 'Pôr a minha figura';
 }
 function estadoCena() {
-  return { susto: SUSTO, cam: CAM_TRAVA, nivel: Object.keys(NIVEIS).find(k => NIVEIS[k] === nivelAlvo) || 'normal', rem: !!modoRem, mata: !!modoMata, estr: !!modoEstr, anda: !!estrAndando, sonho: !!modoSonho, cen: modoCen || '', cenEst: Object.assign({}, CEN_EST), noite: !!noite, madr: !!madr, nevoa: !!nevoaOn, navio: !!(navio && navio.visible) };
+  return { susto: SUSTO, cam: CAM_TRAVA, nivel: Object.keys(NIVEIS).find(k => NIVEIS[k] === nivelAlvo) || 'normal', rem: !!modoRem, mata: !!modoMata, estr: !!modoEstr, anda: !!estrAndando, sonho: !!modoSonho, cen: modoCen || '', cenEst: Object.assign({}, CEN_EST), noite: !!noite, madr: !!madr, periodo: (EL() && EL().periodo()) || (madr ? 'madrugada' : noite ? 'noite' : 'dia'), nevoa: !!nevoaOn, navio: !!(navio && navio.visible) };
 }
 function aplicaCena(c) {
   if (!c) return;
@@ -5067,7 +5079,8 @@ function aplicaCena(c) {
   if (c.sonho && !modoSonho) { if (modoRem) entrarRemanso(false); entrarSonho(true); }
   if (c.cen && ehCen(c.cen) && c.cen !== modoCen) entrarCen(c.cen);
   if (c.nivel && NIVEIS[c.nivel] != null && NIVEIS[c.nivel] !== nivelAlvo) document.querySelector('[data-nivel="' + c.nivel + '"]')?.onclick();
-  if (c.noite != null) { const p = c.noite ? (c.madr ? 'madrugada' : 'noite') : 'dia'; if (p !== turnoAtual()) poePeriodo(p); }
+  if (c.noite != null) { const p = c.noite ? (c.madr ? 'madrugada' : 'noite') : 'dia', agora = madr ? 'madrugada' : noite ? 'noite' : 'dia'; if (p !== agora) poePeriodo(p); }
+  if (c.periodo && !SO_JOGADOR) rotuloHora();
   if (c.nevoa != null && !!c.nevoa !== nevoaOn) $('#b-nevoa').onclick();
   if (navio && c.navio != null && !!c.navio !== navio.visible) $('#b-navio').onclick();
 }
@@ -5243,7 +5256,8 @@ function iniciaMarcadores(gm) {
       else if (MARC.modo === 'mover' && MARC.alvoMover) { const a = MARC.alvoMover; if (a.tipo === 'pista') PM.salvarPista3d(a.id, Object.assign({}, PM.pistas3d()[a.id], pos)); else PM.salvarObjeto(a.id, Object.assign({}, PM.objetos()[a.id], pos)); }
       MARC.modo = null; MARC.alvoMover = null; avisoMarc(null); return;
     }
-    const h = marcadorClicado(e); if (!h) return;
+    const h = marcadorClicado(e);
+    if (!h) { if (gm && EL()) { const st = pegar(e); if (st && st.dados && st.dados.tipo !== 'pj') cartaoNPC(st); } return; }
     if (h.tipo === 'pista' && gm) dlgPista(h.id);
     else if (h.tipo === 'objeto' && gm) dlgObjetoGM(h.id);
   });
@@ -5287,6 +5301,72 @@ function iniciaMarcadores(gm) {
   $('#dias').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b || !gm || !PM.setDias) return; const c = PM.cheia && PM.cheia(); const d = c && c.dias != null && c.dias !== '' ? +c.dias : null; PM.setDias(d == null ? 30 : d + +b.dataset.d); });
   window.__cheia(PM.cheia ? PM.cheia() : null);
 }
+/* ===================== elenco (NPCs com local lógico único) =====================
+   O mapa do mestre calcula os pontos do vale (lugares, casas com âncora no Livro, bancos do ônibus) e manda para
+   mestre/elenco/pontos os que faltam; clicar num NPC abre o cartão; "Espiar" abre um cenário sem levar os jogadores. */
+const NOME_LUGAR = { pousada: 'Pousada da Lúcia', prefeitura: 'Prefeitura', praca: 'Praça', orelhao: 'Orelhão', comercio: 'Mercearia Pozzobon', bar: 'Bar e cancha do Ivo', padaria: 'Padaria (e a rádio em cima)', iracema: 'Casa da Iracema', rodoviaria: 'Rodoviária', posto: 'Posto de gasolina', escola: 'Escola Estadual', brigada: 'Delegacia e Brigada', saude: 'Posto de Saúde', capela: 'Matriz nova', salao: 'Salão da Comunidade', cemiterio: 'Cemitério', canteiro: 'Canteiro da Usina', campo: 'Campo de futebol', cooperativa: 'Cooperativa', serraria: 'Serraria', colonia: 'Colônia (Casa da Nonna)', antena: 'Antena velha', barragem: 'Barragem (abaixo)' };
+function pontosDoMapa(existentes) {
+  const out = {}, usados = [];
+  for (const [k, n] of Object.entries(NOME_LUGAR)) { if (existentes[k] || !L[k]) continue; const pt = pontoNoLugar(k, usados) || [L[k].x, L[k].z]; out[k] = { nome: n, x: pt[0], z: pt[1] }; }
+  /* pontos novos (vieram do arquivo do elenco com base e deslocamento): o primeiro chão livre perto */
+  for (const [k, p] of Object.entries(existentes)) {
+    if (!p || p.x != null || !p.base) continue;
+    const b = p.base === '_xy' ? { x: +p.bx || 0, z: +p.bz || 0 } : L[p.base]; if (!b) continue;
+    const alvo = { x: b.x + (+p.dx || 0), z: b.z + (+p.dz || 0) };
+    L['__tmp'] = alvo; const pt = pontoNoLugar('__tmp', usados) || [alvo.x, alvo.z]; delete L['__tmp'];
+    out[k] = Object.assign({}, p, { x: pt[0], z: pt[1] });
+  }
+  /* o ônibus: motorista, um banco para a hóspede e cinco bancos para os jogadores (do lado do corredor) */
+  const banco = (x, z) => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+  const B = [[-2.21, 1.29], [-2.21, 2.31], [-0.49, 1.29], [-0.49, 2.31], [1.23, 1.29]];
+  if (!existentes.motorista) out.motorista = Object.assign({ nome: 'Ônibus: ao volante' }, banco(ESTR.x1 - 0.95, ESTR.z0 + 0.6));
+  if (!existentes.onibus) out.onibus = Object.assign({ nome: 'Ônibus: banco do meio' }, banco(2.09, 2.31));
+  B.forEach(([x, z], i) => { if (!existentes['_banco' + (i + 1)]) out['_banco' + (i + 1)] = Object.assign({ nome: 'Ônibus: banco ' + (i + 1) }, banco(x, z)); });
+  return out;
+}
+function iniciaElenco() {
+  const S = window.parent.SV; if (!S || !S.elenco) return;
+  let feito = false;
+  const tenta = () => { if (feito || !S.elenco.ativo()) return; const ex = S.elenco.pontos() || {}; const pts = pontosDoMapa(ex); feito = true; if (Object.keys(pts).length) S.db.update('mestre/elenco/pontos', pts).catch(() => { feito = false; }); };
+  setTimeout(tenta, 2500); PM.onElenco && PM.onElenco(() => { setTimeout(tenta, 300); rotuloHora(); });
+  /* espiar: botão ao lado de Cenários */
+  const b = document.createElement('button'); b.className = 'btn'; b.id = 'b-espiar'; b.type = 'button'; b.title = 'Abrir um cenário só para você: os jogadores continuam onde estão'; b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="t">Espiar</span>';
+  $('#b-cen').after(b);
+  b.onclick = () => espiar(!PM.espiar);
+}
+function espiar(on, cena) {
+  const S = window.parent.SV, faixa = $('#faixa-espiar') || (() => { const d = document.createElement('div'); d.id = 'faixa-espiar'; d.className = 'faixa-espiar'; d.hidden = true; document.body.append(d); return d; })();
+  if (on) {
+    PM.espiar = true; S.M.espiar = true; $('#b-espiar').setAttribute('aria-pressed', 'true'); document.body.classList.add('espiando');
+    if (cena && ehCen(cena)) entrarCen(cena); else if (!modoCen) menuCen();
+  } else {
+    PM.espiar = false; S.M.espiar = false; $('#b-espiar').setAttribute('aria-pressed', 'false'); document.body.classList.remove('espiando');
+    const c = PM.cena(); if (c) aplicaCena(c); if (c && !c.cen && modoCen) entrarCen(null);
+  }
+  pintaFaixa();
+}
+function pintaFaixa() {
+  const f = $('#faixa-espiar'); if (!f) return;
+  if (!PM || !PM.espiar) { f.hidden = true; return; }
+  const c = PM.cena() || {}, onde = c.cen ? (CEN[c.cen] ? CEN[c.cen].nome : c.cen) : c.estr ? 'na estrada (ônibus)' : c.rem ? 'em Remanso' : c.mata ? 'na mata' : 'no vale';
+  f.innerHTML = `<b>ESPIANDO</b> <span>${esc(modoCen && CEN[modoCen] ? CEN[modoCen].nome : 'escolha um cenário')}</span> <span class="fe-j">Os jogadores continuam ${esc(onde)}.</span> <button class="btn" type="button">Voltar</button>`;
+  f.querySelector('button').onclick = () => espiar(false); f.hidden = false;
+}
+function cartaoNPC(st) {
+  const S = window.parent.SV, E = S.elenco, id = E.entidadeDaPeca(st.id), x = E.info(id); if (!x) return;
+  const l = x.loc || {}, vis = !l.oculto && l.presenca !== 'ausente', interior = /^c-/.test(l.cena || '') && !E.REMANSO.has(l.cena);
+  const d = abreCartao(`<div class="mk-t"><b>${esc(x.nome)}</b><span class="mk-dt">${vis ? 'jogadores veem' : 'oculto'}</span></div>
+    <div class="mk-l">📍 ${esc(x.texto)}${x.prov ? ' · <i>provisório</i>' : ''}</div>
+    ${x.excecao ? `<div class="mk-d">${esc(x.excecao)}</div>` : ''}${x.previsto && x.diverge ? `<div class="mk-d">⟳ Pela rotina (${esc(E.NOME_P[E.periodo()])}): ${esc(x.previsto)}</div>` : ''}
+    <div class="mk-d"><b>Aparece em:</b> ${x.reps.map(r => esc(r.onde) + (r.publica ? '' : ' (só você)')).join(' · ')}</div>
+    <div class="lin"><button class="btn" type="button" data-k="vis">${vis ? 'Ocultar' : 'Mostrar'}</button>${interior ? '<button class="btn" type="button" data-k="esp">Espiar dentro</button>' : ''}${x.excecao ? '<button class="btn" type="button" data-k="rot">Voltar à rotina</button>' : ''}${x.ficha ? '<button class="btn" type="button" data-k="fic">Ficha</button>' : ''}<button class="btn" type="button" data-k="lista">Mover / rotina</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
+  d.querySelector('[data-x]').onclick = fechaMarc;
+  d.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; fechaMarc();
+    if (k === 'vis') E.setOculto(id, vis); else if (k === 'esp') espiar(true, l.cena); else if (k === 'rot') E.voltarRotina(id); else if (k === 'fic') S.F.abrir(id);
+    else if (k === 'lista') { S._.irAba('central'); S.central && S.central.ver && S.central.ver('elenco'); } });
+}
+
 function iniciaPonte() {
   const gm = PM.isGM();
   try { iniciaMarcadores(gm); } catch (e) { console.error('[marcadores]', e); }
@@ -5298,7 +5378,7 @@ function iniciaPonte() {
     if (gm) { const n = porId.size + 1; PM.novaPeca(null, { nome: 'Figura ' + n, tipo: 'npc', x, z, cena: cenaAqui() === 'vale' ? '' : cenaAqui() }, true); }
     else { const id = PM.novaPeca('pj_' + PM.me(), { nome: (window.parent.SV.meuNome?.() || 'Eu'), tipo: 'pj', dono: PM.me(), x, z, cena: cenaAqui() === 'vale' ? '' : cenaAqui() }, true); focoPend = id; }
   };
-  if (gm) document.querySelector('.hud.top').addEventListener('click', e => { if (e.target.closest('#b-sombra, #b-pers, #b-pistas, #b-fundo')) return; setTimeout(() => PM.setCena(estadoCena()), 0); });
+  if (gm) document.querySelector('.hud.top').addEventListener('click', e => { if (e.target.closest('#b-sombra, #b-pers, #b-pistas, #b-fundo, #b-espiar') || (e.target.closest('#b-hora') && EL())) return; setTimeout(() => PM.setCena(estadoCena()), 0); });
   if (gm) {
     const mk = (id, txt, title) => { const b = document.createElement('button'); b.className = 'btn'; b.id = id; b.type = 'button'; b.title = title; b.setAttribute('aria-label', title);
       b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/></svg><span class="t"></span>'; b.querySelector('.t').textContent = txt; return b; };
@@ -5310,7 +5390,8 @@ function iniciaPonte() {
     const c0 = PM.cena(); if (c0 && c0.cam) { CAM_TRAVA = c0.cam; pinta(); }
   }
   if (gm) $('#b-anda').addEventListener('click', () => setTimeout(() => PM.setCena(estadoCena()), 0));
-  if (gm) $('#b-hora').addEventListener('click', () => setTimeout(() => { arrumarNPCs(turnoAtual()); renderLista(); }, 0)); // mudou o horário: cada NPC vai para o seu lugar (de madrugada, quase todos para casa)
+  if (gm) $('#b-hora').addEventListener('click', () => setTimeout(() => { if (!EL()) arrumarNPCs(turnoAtual()); renderLista(); }, 0));
+  if (gm) iniciaElenco(); // mudou o horário: cada NPC vai para o seu lugar (de madrugada, quase todos para casa)
   focoPend = PM._foco || null; PM._foco = null;
   let psPend = null; const off1 = PM.onPecas(ps => { const ja = psPend; psPend = ps; if (!ja) requestAnimationFrame(() => { const v = psPend; psPend = null; sincPecas(v); }); }), off2 = PM.onCena(aplicaCena);
   const off3 = PM.onFoco(id => { PM._foco = null; const s = porId.get(id); if (s) olharPeca(s); else focoPend = id; });
