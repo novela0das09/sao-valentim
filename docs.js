@@ -26,7 +26,7 @@
   const LIBERA = { interpretar: 'Ao interpretar (sucesso)', alto: 'Sucesso alto', parcial: 'Falha com consequência (parcial)', conhecimento: 'Conhecimento específico', npc: 'Falou com alguém', manual: 'O mestre libera' };
   const TIPOS_CAD = { documento: ['📄', 'Documento coletado'], evidencia: ['🔎', 'Evidência'], observacao: ['👁', 'Observação'], relato: ['💬', 'Relato'], hipotese: ['❓', 'Hipótese'], conclusao: ['✔', 'Conclusão confirmada'] };
   const DT_NIVEL = [['Fácil', 7], ['Média', 9], ['Difícil', 12], ['Só treinados', 13]];
-  const X = { docs: {}, idx: {}, cad: {}, subs: {}, ouv: new Set(), vista: { aba: 'docs', filtroCad: '', edit: '', ex: false, ent: null, abertos: {} }, lidos: {}, log: {}, ligado: false };
+  const X = { docs: {}, receb: {}, idx: {}, cad: {}, subs: {}, ouv: new Set(), vista: { aba: 'docs', filtroCad: '', edit: '', ex: false, ent: null, abertos: {} }, lidos: {}, log: {}, ligado: false };
   try { X.lidos = JSON.parse(localStorage.getItem('sv.docs.lidos') || '{}') || {}; } catch (e) { X.lidos = {}; }
   const muda = () => { for (const f of [...X.ouv]) { try { f(); } catch (e) { X.ouv.delete(f); } } };
   const D = () => (SV._ ? SV._.D : {});
@@ -47,6 +47,7 @@
     if (SV.isGM) {
       SV.db.on('docs', v => { X.docs = obj(v); muda(); });
       SV.db.on('mestre/pistas_log', v => { X.log = obj(v); muda(); });
+      SV.db.on('mestre/docs_receb', v => { X.receb = obj(v); muda(); });
     } else {
       SV.db.on('docs_idx/' + SV.me.uid, v => {
         X.idx = obj(v);
@@ -132,7 +133,7 @@
   }
   /* leitor em tela cheia (jogador e mestre) */
   function abrir(did, opts = {}) {
-    const d = opts.doc || X.docs[did]; if (!d) return;
+    const d = opts.doc || X.docs[did]; if (!d) { SV.toast('Este documento não está mais disponível.'); return; }
     if (!opts.doc) marcaLido(did);
     fechar();
     const w = document.createElement('div'); w.className = 'dc-leitor'; w.id = 'dc-leitor'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', d.titulo || 'Documento');
@@ -275,29 +276,50 @@
     return Object.assign(o, extra || {});
   };
   const uidsDe = fids => [...new Set(fids.map(fid => { const f = fichas().find(x => x.id === fid); return f && f.dono; }).filter(Boolean))];
-  /* entregar: uma instância por pista; grupo = todos os jogadores leem; posse vai para quem achou (se guardável) */
+  /* entregar: uma instância por pista (o mesmo id sempre); "só esta personagem" ou "o grupo todo" acrescenta leitores,
+     nunca copia. Cada destinatário ganha um recibo em mestre/docs_receb/<did>/<fid> { t, uid, via, pid } (o mestre vê quem
+     recebeu e quando). O estado atual do documento é lido do banco antes de gravar (não do cache), para nunca sobrescrever
+     leitores, posse ou trechos já liberados. */
   async function entregar(pid, o) {
+    o = o || {};
     if (!SV.isGM) return null;
-    const p = pistas()[pid]; if (!p) { SV.toast('Pista não encontrada.'); return null; }
+    const p = pistas()[pid]; if (!p) { SV.toast('Pista não encontrada (foi apagada?). Nada entregue.', 'err'); return null; }
+    if (p.estado === 'indisponivel') { SV.toast('Esta pista está marcada como indisponível. Mude o estado no editor para entregar.', 'err'); return null; }
     const m = obj(p.meta), res = o.resultado || 'sucesso';
     const essencial = m.classe === 'essencial';
     if (res === 'falha' && !(essencial && m.falhaEntrega !== false)) { await registra(pid, '', 'encontrar', res, o.quem); SV.toast('Falhou: nada entregue.' + (p.resultados && p.resultados.falha ? ' Nota: ' + p.resultados.falha : '')); return null; }
-    const did = p.docId || SV.db.key(), atual = X.docs[did], t = Date.now();
-    const quem = o.quem || '', leitores = o.grupo ? pjs().map(f => f.id) : [quem].filter(Boolean);
+    const ps = pjs(), quem = o.quem && ps.some(f => f.id === o.quem) ? o.quem : '';
+    if (!o.grupo && !quem) { SV.toast('Escolha a personagem que recebe (ou marque o grupo todo).', 'err'); return null; }
+    const did = p.docId || SV.db.key(), t = Date.now();
+    let atual = null;
+    if (p.docId) { try { atual = await SV.db.get('docs/' + did); } catch (e) { SV.toast('Não deu para ler o documento já entregue (' + (e.code || e.message) + '). Nada foi gravado.', 'err'); return null; } }
+    let receb = {}; try { receb = obj(await SV.db.get('mestre/docs_receb/' + did)); } catch (e) {}
+    const alvos = o.grupo ? ps.map(f => f.id) : [quem];
+    const semJog = alvos.filter(fid => !(ps.find(f => f.id === fid) || {}).dono);
+    const novos = alvos.filter(fid => !receb[fid]);
     const up = {};
-    if (!atual) up['docs/' + did] = instancia(p, { achado: { t, fid: quem, nome: nomeFicha(quem) }, posse: m.guardavel && !m.observacao && quem && !o.semPosse ? quem : '', leitores: {} });
-    const lu = uidsDe(leitores);
+    const posse = m.guardavel && !m.observacao && quem && !o.semPosse ? quem : '';
+    if (!atual) up['docs/' + did] = instancia(p, { achado: { t, fid: quem, nome: nomeFicha(quem) }, posse, leitores: {} });
+    const lu = uidsDe(alvos);
     for (const u of lu) { up['docs/' + did + '/leitores/' + u] = true; up['docs_idx/' + u + '/' + did] = t; }
-    if (!atual && m.guardavel && !m.observacao && quem && !o.semPosse) up['fichas_docs/' + quem + '/' + did] = t;
+    if (!atual && posse) up['fichas_docs/' + posse + '/' + did] = t;
+    for (const fid of novos) { const f = ps.find(x => x.id === fid) || {}; up['mestre/docs_receb/' + did + '/' + fid] = { t, uid: f.dono || '', via: o.grupo ? 'grupo' : 'entrega', pid, nome: nomeFicha(fid) }; }
     if (!atual) up['caderno/' + SV.db.key()] = { tipo: m.observacao ? 'observacao' : m.modeloEvidencia || (obj(p.doc).modelo === 'objeto' ? 'evidencia' : 'documento'), texto: instancia(p).titulo + (m.origem ? ' — ' + m.origem : ''), doc: did, autor: SV.me.uid, nome: 'Mestre', mestre: true, t };
     up['mestre/pistas3d/' + pid + '/docId'] = did; up['mestre/pistas3d/' + pid + '/estado'] = 'descoberta';
     /* camadas que o sucesso alto ao encontrar já libera */
-    if (res === 'alto') for (const [cid, c] of Object.entries(obj(p.camadas))) if (c && c.libera === 'alto') up['docs/' + did + '/camadas/' + cid] = { texto: String(c.texto || '').slice(0, 4000), t };
-    if (res === 'alto' || atual) up['docs/' + did + '/mudou'] = t;
-    up['mestre/pistas_log/' + SV.db.key()] = { pid, did, etapa: 'encontrar', resultado: res, fid: quem, leitores: leitores.length, t };
-    try { await SV.db.update('/', up); } catch (e) { SV.toast('Não deu para entregar (' + (e.code || e.message) + ').', 'err'); return null; }
+    const ja = obj(atual && atual.camadas);
+    if (res === 'alto') for (const [cid, c] of Object.entries(obj(p.camadas))) if (c && c.libera === 'alto' && !ja[cid]) up['docs/' + did + '/camadas/' + cid] = { texto: String(c.texto || '').slice(0, 4000), t };
+    if (atual && (novos.length || res === 'alto')) up['docs/' + did + '/mudou'] = t;
+    up['mestre/pistas_log/' + SV.db.key()] = { pid, did, etapa: 'encontrar', resultado: res, fid: quem, leitores: alvos.length, novos: novos.length, t };
+    try { await SV.db.update('/', up); }
+    catch (e) { const c = e.code || e.message; SV.toast('Não deu para entregar: ' + (/PERMISSION/i.test(c) ? 'o banco recusou a gravação (regras do Firebase).' : c) + ' Nada foi gravado.', 'err'); console.warn('[docs] entrega recusada', c); return null; }
+    /* confere se ficou gravado (persistência) */
+    try { const v = obj(await SV.db.get('docs/' + did + '/leitores')); const falta = lu.filter(u => !v[u]); if (falta.length) { SV.toast('A entrega não ficou gravada para ' + falta.length + ' jogador(es). Tente de novo.', 'err'); return null; } } catch (e) {}
+    const nomes = novos.map(nomeFicha).filter(Boolean);
     if (res === 'falha') SV.toast('Pista essencial: entregue mesmo com a falha. Cobre o custo' + (p.resultados && p.resultados.falhaConseq ? ': ' + p.resultados.falhaConseq : ' (tempo, PD ou atenção).'));
-    else SV.toast('Entregue: ' + instancia(p).titulo + (lu.length ? ' (' + lu.length + ' jogador' + (lu.length === 1 ? '' : 'es') + ')' : '') + '.');
+    else if (!novos.length) SV.toast('Já estava com ' + (alvos.length === 1 ? nomeFicha(alvos[0]) : 'todos') + '. Nada duplicado.');
+    else SV.toast('Entregue: ' + instancia(p).titulo + ' → ' + nomes.join(', ') + '.');
+    if (semJog.length) SV.toast(semJog.map(nomeFicha).join(', ') + ' ainda não tem jogador ligado à ficha: o recibo ficou, mas ninguém lê até ligar.', 'err');
     return did;
   }
   /* interpretar ou conhecimento: libera as camadas daquele resultado (nunca antes) */
@@ -336,6 +358,7 @@
       if (d && f && f.dono) {
         up['docs/' + p.doc + '/leitores/' + f.dono] = true; up['docs_idx/' + f.dono + '/' + p.doc] = t; up['docs/' + p.doc + '/mudou'] = t;
         if (p.acao === 'entregar' && d.guardavel) { if (d.posse) up['fichas_docs/' + d.posse + '/' + p.doc] = null; up['docs/' + p.doc + '/posse'] = p.para; up['fichas_docs/' + p.para + '/' + p.doc] = t; }
+        if (!obj(X.receb[p.doc])[p.para]) up['mestre/docs_receb/' + p.doc + '/' + p.para] = { t, uid: f.dono, via: p.acao === 'entregar' ? 'passou' : 'mostrou', de: uid, nome: nomeFicha(p.para) };
         up['mestre/pistas_log/' + SV.db.key()] = { did: p.doc, etapa: p.acao, resultado: 'aprovado', fid: p.para, t };
       }
     }
@@ -349,22 +372,25 @@
     return best;
   };
   const sugere = (r, dt) => { if (!r || !dt) return ''; const tot = parseInt(r.tot, 10); if (!Number.isFinite(tot)) return ''; const crit = /cr[ií]tico/i.test([r.v, r.vt, r.det].join(' ')); return tot >= dt + 3 || crit ? 'alto' : tot >= dt ? 'sucesso' : 'falha'; };
+  const VIA = { entrega: 'entregue pelo mestre', grupo: 'entregue ao grupo', passou: 'passado por outro jogador (aprovado)', mostrou: 'mostrado por outro jogador (aprovado)' };
   const NOME_RES = { sucesso: 'Sucesso', alto: 'Sucesso alto', falha: 'Falha', parcial: 'Falha com consequência' };
   function vistaGM() {
     if (!SV.isGM) return '';
     const ps = Object.entries(pistas()).sort((a, b) => String(resolve(a[1].titulo)).localeCompare(String(resolve(b[1].titulo))));
     const ped = pedidosDoc(), ed = X.vista.edit;
     const linha = ([pid, p]) => { const m = obj(p.meta), d = obj(p.doc), inst = p.docId && X.docs[p.docId];
-      const leit = inst ? Object.keys(obj(inst.leitores)).length : 0;
+      const rc = Object.entries(obj(p.docId && X.receb[p.docId])).sort((a, b) => a[1].t - b[1].t);
+      const leit = inst ? Object.keys(obj(inst.leitores)).length : rc.length;
+      const recibos = rc.length ? `<div class="dg-rec">Recebido por: ${rc.map(([fid, r]) => `<span title="${esc(VIA[r.via] || r.via || '')}">${esc(nomeFicha(fid) || r.nome || fid)} <time>${new Date(r.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></span>`).join(' · ')}</div>` : '';
       return `<div class="dg-p"><div class="dg-l"><b>${esc(resolve(p.titulo) || pid)}</b>
         <span class="q-tag">${esc(MODELOS[d.modelo] || (d.corpo ? 'documento' : 'sem documento'))}</span>${m.classe ? `<span class="q-tag dg-${esc(m.classe)}">${esc(CLASSES[m.classe])}</span>` : ''}
         ${m.dt && (m.dt.encontrar || m.dt.interpretar) ? `<span class="q-tag">DT ${esc([m.dt.encontrar ? 'achar ' + m.dt.encontrar : '', m.dt.interpretar ? 'interpretar ' + m.dt.interpretar : '', m.dt.conhecimento ? 'conhecer ' + m.dt.conhecimento : ''].filter(Boolean).join(' · '))}</span>` : ''}
-        <span class="q-tag">${esc(p.cena || 'vale')}</span><span class="q-tag">${inst ? 'entregue · ' + leit + ' leitor(es)' : esc(p.estado || 'escondida')}</span></div>
+        <span class="q-tag">${esc(p.cena || 'vale')}</span><span class="q-tag">${inst || rc.length ? 'entregue · ' + leit + ' leitor(es)' : esc(p.estado || 'escondida')}</span></div>
         <div class="dg-a"><button class="btn sm" type="button" data-c="dg-ed" data-id="${esc(pid)}">${ed === pid ? 'Fechar' : 'Editar'}</button>
         ${d.corpo || d.titulo ? `<button class="btn sm" type="button" data-c="dg-ver" data-id="${esc(pid)}">Ver como o jogador</button>` : ''}
-        <button class="btn sm red" type="button" data-c="dg-ent" data-id="${esc(pid)}">${inst ? 'Mostrar a mais gente' : 'Entregar'}</button>
+        <button class="btn sm red" type="button" data-c="dg-ent" data-id="${esc(pid)}">${inst || p.docId ? 'Mostrar a mais gente' : 'Entregar'}</button>
         ${inst ? `<button class="btn sm" type="button" data-c="dg-int" data-id="${esc(pid)}">Interpretar</button>` : ''}</div>
-        ${X.vista.ent === pid ? formEntrega(pid, p) : ''}${X.vista.int === pid ? formInterpretar(pid, p) : ''}${ed === pid ? editor(pid, p) : ''}</div>`; };
+        ${recibos}${X.vista.ent === pid ? formEntrega(pid, p) : ''}${X.vista.int === pid ? formInterpretar(pid, p) : ''}${ed === pid ? editor(pid, p) : ''}</div>`; };
     return `<section class="cartao"><h2>Documentos <small>as mesmas pistas do mapa e do quadro, com o que o jogador lê</small></h2>
       <p class="c-dica">DT: fácil 7 · média 9 · difícil 12 · 13 só para treinados. Sucesso alto: total ≥ DT + 3 ou crítico. Uma rolagem por grupo (quem lidera rola; os outros dão um dado de ajuda). Pista essencial: sem DT para encontrar; a falha entrega com custo ou abre o caminho alternativo; a DT decide só os extras.</p>
       ${ped.length ? `<div class="dg-ped"><b>Pedidos dos jogadores</b>${ped.map(p => `<div>${esc(SV._.nomeDe ? SV._.nomeDe(p.uid) : p.uid)}: ${esc(p.texto)} <button class="btn sm red" type="button" data-c="dg-ap" data-u="${esc(p.uid)}" data-id="${esc(p.id)}">Aprovar</button><button class="btn sm" type="button" data-c="dg-rec" data-u="${esc(p.uid)}" data-id="${esc(p.id)}">Recusar</button></div>`).join('')}</div>` : ''}
@@ -380,8 +406,11 @@
     const quem = X.vista.quem && ps.some(f => f.id === X.vista.quem) ? X.vista.quem : (ps[0] || {}).id;
     const r = quem && ultimaRolagem(quem), s = sugere(r, +dt);
     return `<div class="dg-form"><b>Entregar${m.classe === 'essencial' ? ' (essencial: não trava numa rolagem)' : ''}</b>
-      <label>Quem achou <select data-dg="quem">${ps.map(f => `<option value="${esc(f.id)}"${f.id === quem ? ' selected' : ''}>${esc(f.nome)}</option>`).join('')}</select></label>
-      <label class="el-ck"><input type="checkbox" data-dg="grupo" checked> o grupo todo pode ler</label>
+      ${ps.length ? '' : '<p class="c-dica">Nenhuma ficha de jogador na mesa.</p>'}
+      <label>Quem achou / recebe <select data-dg="quem">${ps.map(f => `<option value="${esc(f.id)}"${f.id === quem ? ' selected' : ''}>${esc(f.nome)}${f.dono ? '' : ' (sem jogador)'}${obj(X.receb[p.docId])[f.id] ? ' · já tem' : ''}</option>`).join('')}</select></label>
+      <fieldset class="dg-para"><legend>Para quem</legend><label class="el-ck"><input type="radio" name="dg-para-${esc(pid)}" data-dg="grupo" value="1"${X.vista.soUm ? '' : ' checked'}> o grupo todo</label><label class="el-ck"><input type="radio" name="dg-para-${esc(pid)}" value="0"${X.vista.soUm ? ' checked' : ''}> só esta personagem</label></fieldset>
+      ${p.estado === 'indisponivel' ? '<p class="c-dica">Esta pista está marcada como indisponível: mude o estado no editor para poder entregar.</p>' : ''}
+      ${!obj(p.doc).corpo && !obj(p.doc).titulo ? '<p class="c-dica">Esta pista ainda não tem documento escrito: o jogador vai ver só o título. Use Editar para escrever o que ele lê.</p>' : ''}
       ${dt && m.classe !== 'essencial' ? `<p>DT para encontrar: <b>${esc(dt)}</b>${r ? ` · última rolagem de ${esc(nomeFicha(quem))}: <b>${esc(r.tot)}</b>${s ? ' → ' + NOME_RES[s] : ''}` : ''}</p>` : '<p>Sem DT para encontrar: quem procura no lugar certo acha.</p>'}
       <div class="lin">${['sucesso', 'alto', 'falha'].map(k => `<button class="btn sm${k === s ? ' red' : ''}" type="button" data-c="dg-entok" data-id="${esc(pid)}" data-r="${k}">${NOME_RES[k]}${k === 'falha' && m.classe === 'essencial' && m.falhaEntrega !== false ? ' (entrega com custo)' : ''}</button>`).join('')}</div></div>`;
   }
@@ -490,6 +519,7 @@
   }
   function mudaGM(el) {
     if (el.dataset && el.dataset.dg === 'quem') { X.vista.quem = el.value; muda(); return true; }
+    if (el.type === 'radio' && /^dg-para-/.test(el.name || '')) { X.vista.soUm = el.value === '0'; return true; }
     return false;
   }
   /* a caixa de DT: os botões Fácil/Média/Difícil preenchem o número (clique dentro do formulário) */
