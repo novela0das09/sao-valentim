@@ -4221,6 +4221,8 @@ INT({
   },
 }); }
 
+/* câmeras de prédio pequeno: o corte de cada andar mais perto (de longe o telhado não some) */
+const camsPerto = (W, D, AND, extras = []) => [['Por fora', { pos: [W * 0.55, 6, D / 2 + 14], alvo: [0, 2, D / 2 + 1.5] }]].concat(AND.map(A => [A.nome, { pos: [0, A.y + 8.5, D * 0.42 + 2.5], alvo: [0, A.y + 1.2, -0.5], andar: A.y }]), extras);
 /* ---------- os prédios de hoje que faltavam (Livro, Parte 5 §3.1 e §4): Bettin, padaria e rádio, bar e cancha, mercearia, casa do zelador ---------- */
 /* Casa dos Bettin: casa de colono, colada à pousada. Porão de pedra (adega), varanda na frente, galpão e parreira nos fundos */
 { const AND = [AN('Porão', -2.4, 2.3), AN('Térreo', 0, 3.0)];
@@ -4228,7 +4230,7 @@ INT({
   id: 'c-bettin', nome: 'Casa dos Bettin', para: 'a casa dos Bettin', curto: 'Casa dos Bettin', em: 'na casa dos Bettin', dica: 'varanda, porão de pedra e galpão · colada à pousada',
   nota: 'Casa de colono de origem italiana, colada à pousada. Varanda na frente: o Alcides e a Zélia ficam ali até as 3h17. Térreo: sala com o rádio do futebol, cozinha grande com fogão a lenha e a mesa da família, despensa com o alçapão do porão, quarto do casal, quarto de costura da Zélia e banheiro. Porão de pedra: pipas de vinho, salame pendurado, conservas, e a água que sobe sozinha. Fundos: o galpão do Alcides, a parreira, a horta e a lenha.',
   raio: 24,
-  cams: camsPredio(12, 11, AND, [['A varanda', { pos: [4.5, 1.7, 9.2], alvo: [-1, 1.2, 6.4] }], ['O porão', { pos: [3.5, -0.7, 3.5], alvo: [-2, -2.2, -2] }], ['O galpão e a parreira', { pos: [3, 3.2, -9], alvo: [-1, 1, -15] }]]),
+  cams: camsPerto(12, 11, AND, [['A varanda', { pos: [4.5, 1.7, 9.2], alvo: [-1, 1.2, 6.4] }], ['O porão (adega e água)', { pos: [2, 4.5, 6.5], alvo: [-1, -2.2, -1], andar: -2.4 }], ['O galpão e a parreira', { pos: [3, 3.2, -9], alvo: [-1, 1, -15] }]]),
   monta(c) {
     const mad = CX.matTex('madeira', 1, 1, 0x6a4a30), ferro = new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.6, metalness: 0.5 });
     montaPredio(c, { w: 12, d: 11, raio: 24, recuo: 2.2, venezianas: 0x2e5a3e, soco: 'pedra', socoCor: 0x8a8478, matFaixa: CX.matTex('madeira', 4, 1, 0x5a3e2a), matRua: CX.matTex('terra', 10, 2),
@@ -4286,7 +4288,7 @@ INT({
   id: 'c-padaria', nome: 'Panificadora Fontana e Rádio Valentim FM', para: 'a padaria', curto: 'Padaria e rádio', em: 'na padaria', dica: '2 andares · forno a lenha · a rádio e a casa em cima',
   nota: 'Térreo: a loja (balcão-vitrine, prateleiras de pão, mesinhas e o balcão de café; o rádio da padaria na prateleira), o forno a lenha com a masseira e os sacos de farinha, o depósito e o banheiro. Uma porta lateral dá na escada. Em cima, na frente: a Rádio Valentim FM (recepção, estúdio e cabine atrás do vidro). Nos fundos: a casa do Ademir e do Diego (sala, cozinha, dois quartos e banheiro). A antena fica no telhado.',
   raio: 26,
-  cams: camsPredio(14, 13, AND, [['O balcão', { pos: [0, 1.9, 8.5], alvo: [0, 1.1, 2.5] }], ['O forno', { pos: [0, 2.2, -1.5], alvo: [-5, 1, -5] }], ['O estúdio', { pos: [-2, 5.4, 1.5], alvo: [2, 4.3, 5] }]]),
+  cams: camsPerto(14, 13, AND, [['O balcão', { pos: [0, 1.9, 8.5], alvo: [0, 1.1, 2.5] }], ['O forno', { pos: [0, 2.2, -1.5], alvo: [-5, 1, -5] }], ['O estúdio', { pos: [-2, 5.4, 1.5], alvo: [2, 4.3, 5] }]]),
   monta(c) {
     const mad = CX.matTex('madeira', 1, 1, 0x7a5638), inox = new THREE.MeshStandardMaterial({ color: 0xb8bcbc, roughness: 0.3, metalness: 0.6 }), tij = CX.matTex('tijolo', 2, 1.4, 0xd89a78);
     montaPredio(c, { w: 14, d: 13, raio: 26, parede: CX.matTex('reboco_pintado', 3.5, 0.8, 0xf6e6c0), venezianas: 0x7a4a2a, piso: CX.matTex('concreto', 5, 5, 0xc8b8a0),
@@ -4335,9 +4337,9 @@ INT({
         CX.toldo(g, 0, 3.0, Z, 8, 1.4, ['#8a4a2a', '#f2e6c8']);
         const t = CX.letreiro(['PANIFICADORA FONTANA'], { w: 9, h: 0.75, cor: '#6a2a14', contorno: '#f2e6c8', fonte: 'classica', desgaste: 0.45 }); t.position.set(0, 3.45, Z); g.add(t);
         const s = CX.letreiro(['pão quente · cuca · café'], { w: 3.4, h: 0.4, cor: '#4a2a14', fonte: 'script', desgaste: 0.4 }); s.position.set(-4.5, 2.55, Z); g.add(s);
-        const rd = CX.letreiro(['RÁDIO VALENTIM FM'], { w: 4.2, h: 0.5, cor: '#1e3a5a', fonte: 'condensada', desgaste: 0.5 }); rd.position.set(3.2, 5.9, Z); g.add(rd);
-        const fe = new THREE.MeshStandardMaterial({ color: 0x8a8e90, metalness: 0.7, roughness: 0.4 }); // a antena da rádio no telhado
-        CX.cil(g, 0.05, 0.07, 7, 4.5, 6.4, -4, fe, 8); for (let i = 1; i < 5; i++) CX.caixa(g, 1.4 - i * 0.2, 0.04, 0.04, 4.5, 6.4 + i * 1.4, -4, fe, 0, false);
+        const rd = CX.texto(['RÁDIO', 'VALENTIM FM', '↑ 1º andar'], 0.9, 0.9, { fundo: '#1e3a5a', cor: '#f0e8d0', fonte: 44 }); rd.position.set(r.W / 2 + 0.12, 2.0, 0.6); rd.rotation.y = Math.PI / 2; g.add(rd); // a placa da rádio na porta da escada, do lado
+        const fe = new THREE.MeshStandardMaterial({ color: 0x8a8e90, metalness: 0.7, roughness: 0.4 }); // a antena da rádio no telhado (some junto com o telhado quando se olha dentro)
+        { const ant = new THREE.Group(); g.add(ant); CX.cil(ant, 0.05, 0.07, 7, 4.5, 6.4, -4, fe, 8); for (let i = 1; i < 5; i++) CX.caixa(ant, 1.4 - i * 0.2, 0.04, 0.04, 4.5, 6.4 + i * 1.4, -4, fe, 0, false); ant.userData.semColisao = true; (c.tetos ||= []).push(ant); }
       } });
   },
 }); }
@@ -4348,7 +4350,7 @@ INT({
   id: 'c-bar', nome: 'Bar e Cancha do Ivo', para: 'o bar do Ivo', curto: 'Bar do Ivo', em: 'no bar do Ivo', dica: 'balcão, mesas e a cancha de bocha coberta · o Ivo mora nos fundos',
   nota: 'Salão do bar: balcão comprido com a prateleira de garrafas, freezer, mesas de fórmica, a mesa do carteado, a televisão no alto e o quadro do time de bocha. Banheiro dos fregueses no canto. Atrás do balcão: a cozinha dos petiscos, o depósito (galões no Ato 3) e a casa do Ivo (quarto e banheiro). Ao lado, a cancha de bocha coberta, de saibro, com bancos e o quadro de pontos. O estojo da gaita do Tonico fica com o Ivo, atrás do balcão.',
   raio: 28,
-  cams: camsPredio(12, 12, AND, [['O balcão', { pos: [-2, 1.8, 5], alvo: [2, 1.1, 0] }], ['A cancha', { pos: [9.5, 3.5, 12], alvo: [9.5, 0.3, -4] }]]),
+  cams: camsPerto(12, 12, AND, [['O balcão', { pos: [-2, 1.8, 5], alvo: [2, 1.1, 0] }], ['A cancha', { pos: [9.5, 3.5, 12], alvo: [9.5, 0.3, -4] }]]),
   monta(c) {
     const mad = CX.matTex('madeira', 1, 1, 0x6a4a30), form = new THREE.MeshStandardMaterial({ color: 0xd8c89a, roughness: 0.5 }), fe = new THREE.MeshStandardMaterial({ color: 0x6a6e70, metalness: 0.6, roughness: 0.5 });
     montaPredio(c, { w: 12, d: 12, raio: 28, parede: CX.matTex('reboco_pintado', 3, 0.8, 0xe8dcc0), venezianas: 0x2f6b8a, piso: CX.matTex('concreto', 4, 4, 0xa89c88),
@@ -4398,7 +4400,7 @@ INT({
   id: 'c-mercearia', nome: 'Mercearia Pozzobon', para: 'a mercearia', curto: 'Mercearia', em: 'na mercearia', dica: 'loja, depósito, o caderno de fiado · a Neusa mora nos fundos',
   nota: 'A mercearia de hoje (não o Armazém Pozzobon de Remanso, de 1979). Loja comprida com o balcão, a caixa registradora e o caderno de fiado, a balança, o freezer, a gôndola do meio e as prateleiras até o teto. Depósito, escritório (a Neusa passa o caderno a limpo à noite) e, nos fundos, a casa dela: cozinha, quarto e banheiro. No quintal, a torneira sem cano que pinga de madrugada.',
   raio: 26,
-  cams: camsPredio(10, 15, AND, [['O balcão', { pos: [2.5, 1.8, 9], alvo: [-2.5, 1.1, 3.5] }], ['O escritório', { pos: [1, 1.8, 1.5], alvo: [3.5, 1, -1] }], ['O quintal (a torneira)', { pos: [2, 2.5, -14], alvo: [-2, 0.6, -9.6] }]]),
+  cams: camsPerto(10, 15, AND, [['O balcão', { pos: [2.5, 1.8, 9], alvo: [-2.5, 1.1, 3.5] }], ['O escritório', { pos: [1, 1.8, 1.5], alvo: [3.5, 1, -1] }], ['O quintal (a torneira)', { pos: [2, 2.5, -14], alvo: [-2, 0.6, -9.6] }]]),
   monta(c) {
     const fe = new THREE.MeshStandardMaterial({ color: 0x7a7e80, metalness: 0.6, roughness: 0.4 });
     montaPredio(c, { w: 10, d: 15, raio: 26, parede: CX.matTex('reboco_pintado', 2.5, 0.8, 0xf4ecd8), venezianas: 0x2c4a2e, piso: CX.matTex('concreto', 3, 5, 0xb8ac98),
@@ -4443,7 +4445,7 @@ INT({
   id: 'c-zelador', nome: 'Casa do zelador', para: 'a casa do zelador', curto: 'Casa do zelador', em: 'na casa do zelador', dica: 'colada ao muro do cemitério · limpa demais',
   nota: 'Casa pequena do Benedito, colada ao muro do cemitério. Limpa demais: a cama feita, uma xícara na mesa, uma cadeira só. Sala e cozinha juntas, o quarto com o armário (os frascos estão nele) e o banheiro. À tarde, o livro de sepultamentos fica na mesa. No dia 26 ele guarda aqui a cópia da fita do padre.',
   raio: 18,
-  cams: camsPredio(7, 6, AND, [['A mesa', { pos: [1.5, 1.6, 2.8], alvo: [-1, 0.8, 1] }], ['O muro', { pos: [6, 2.5, -2], alvo: [0, 1.2, -4.5] }]]),
+  cams: camsPerto(7, 6, AND, [['A mesa', { pos: [1.5, 1.6, 2.8], alvo: [-1, 0.8, 1] }], ['O muro', { pos: [6, 2.5, -2], alvo: [0, 1.2, -4.5] }]]),
   monta(c) {
     const mad = CX.matTex('madeira', 1, 1, 0x5e4330);
     montaPredio(c, { w: 7, d: 6, raio: 18, parede: CX.matTex('reboco_pintado', 2, 0.8, 0xe8e4d8), venezianas: 0x4a5a4a, matRua: CX.matTex('terra', 8, 2),
