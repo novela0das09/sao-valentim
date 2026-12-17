@@ -299,16 +299,19 @@
     const novos = alvos.filter(fid => !receb[fid]);
     const up = {};
     const posse = m.guardavel && !m.observacao && quem && !o.semPosse ? quem : '';
-    if (!atual) up['docs/' + did] = instancia(p, { achado: { t, fid: quem, nome: nomeFicha(quem) }, posse, leitores: {} });
+    /* documento novo: vai inteiro num caminho só (leitores e trechos dentro dele); já existente: só os campos que mudam.
+       O Firebase recusa um update que grave um caminho e também um filho dele. */
+    const nova = atual ? null : instancia(p, { achado: { t, fid: quem, nome: nomeFicha(quem) }, posse, leitores: {} });
+    if (nova) up['docs/' + did] = nova;
     const lu = uidsDe(alvos);
-    for (const u of lu) { up['docs/' + did + '/leitores/' + u] = true; up['docs_idx/' + u + '/' + did] = t; }
+    for (const u of lu) { if (nova) nova.leitores[u] = true; else up['docs/' + did + '/leitores/' + u] = true; up['docs_idx/' + u + '/' + did] = t; }
     if (!atual && posse) up['fichas_docs/' + posse + '/' + did] = t;
     for (const fid of novos) { const f = ps.find(x => x.id === fid) || {}; up['mestre/docs_receb/' + did + '/' + fid] = { t, uid: f.dono || '', via: o.grupo ? 'grupo' : 'entrega', pid, nome: nomeFicha(fid) }; }
     if (!atual) up['caderno/' + SV.db.key()] = { tipo: m.observacao ? 'observacao' : m.modeloEvidencia || (obj(p.doc).modelo === 'objeto' ? 'evidencia' : 'documento'), texto: instancia(p).titulo + (m.origem ? ' — ' + m.origem : ''), doc: did, autor: SV.me.uid, nome: 'Mestre', mestre: true, t };
     up['mestre/pistas3d/' + pid + '/docId'] = did; up['mestre/pistas3d/' + pid + '/estado'] = 'descoberta';
     /* camadas que o sucesso alto ao encontrar já libera */
     const ja = obj(atual && atual.camadas);
-    if (res === 'alto') for (const [cid, c] of Object.entries(obj(p.camadas))) if (c && c.libera === 'alto' && !ja[cid]) up['docs/' + did + '/camadas/' + cid] = { texto: String(c.texto || '').slice(0, 4000), t };
+    if (res === 'alto') for (const [cid, c] of Object.entries(obj(p.camadas))) if (c && c.libera === 'alto' && !ja[cid]) { const cam = { texto: String(c.texto || '').slice(0, 4000), t }; if (nova) (nova.camadas ||= {})[cid] = cam; else up['docs/' + did + '/camadas/' + cid] = cam; }
     if (atual && (novos.length || res === 'alto')) up['docs/' + did + '/mudou'] = t;
     up['mestre/pistas_log/' + SV.db.key()] = { pid, did, etapa: 'encontrar', resultado: res, fid: quem, leitores: alvos.length, novos: novos.length, t };
     try { await SV.db.update('/', up); }

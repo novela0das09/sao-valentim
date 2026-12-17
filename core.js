@@ -55,7 +55,11 @@
       query(path, child, eq, cb) { const s = { path: norm(path), cb, q: { child, eq } }; subs.add(s); dispara(s); return () => subs.delete(s); },
       async get(path) { return clone(pega(norm(path))); },
       async set(path, v) { poe(norm(path), v); mudou(norm(path)); },
-      async update(path, obj) { for (const [k, v] of Object.entries(obj || {})) poe(norm(path) + '/' + k, v); mudou(norm(path)); },
+      async update(path, obj) {
+        /* como o Firebase: recusa gravar um caminho e um filho dele no mesmo update */
+        const ks = new Set(Object.keys(obj || {}).map(k => k.replace(/^\/+|\/+$/g, '')));
+        for (const k of ks) { const ps = k.split('/'); for (let i = 1; i < ps.length; i++) { const a = ps.slice(0, i).join('/'); if (ks.has(a)) throw new Error('update failed: values argument contains a path /' + a + ' that is ancestor of another path /' + k); } }
+        for (const [k, v] of Object.entries(obj || {})) poe(norm(path) + '/' + k, v); mudou(norm(path)); },
       async remove(path) { poe(norm(path), null); mudou(norm(path)); },
       async push(path, v) { const id = SV.uid(); poe(norm(path) + '/' + id, v); mudou(norm(path) + '/' + id); return id; },
       onDisconnectRemove(path) { addEventListener('pagehide', () => { ler(); poe(norm(path), null); guarda(); bc && bc.postMessage({ p: norm(path) }); }); },
