@@ -280,11 +280,14 @@
      nunca copia. Cada destinatário ganha um recibo em mestre/docs_receb/<did>/<fid> { t, uid, via, pid } (o mestre vê quem
      recebeu e quando). O estado atual do documento é lido do banco antes de gravar (não do cache), para nunca sobrescrever
      leitores, posse ou trechos já liberados. */
+  /* sem nada para o jogador ler: nem texto, nem imagem, nem nota à mão (só o título e a nota do mestre) */
+  function semTexto(p) { const d = obj(p && p.doc); return !(String(d.corpo || '').trim() || d.imagem || String(d.anotacoes || '').trim()); }
   async function entregar(pid, o) {
     o = o || {};
     if (!SV.isGM) return null;
     const p = pistas()[pid]; if (!p) { SV.toast('Pista não encontrada (foi apagada?). Nada entregue.', 'err'); return null; }
     if (p.estado === 'indisponivel') { SV.toast('Esta pista está marcada como indisponível. Mude o estado no editor para entregar.', 'err'); return null; }
+    if (semTexto(p)) { SV.toast('Este documento está em branco: ainda não tem o texto que o jogador lê. Use Editar para escrever antes de entregar. Nada foi entregue.', 'err'); return null; }
     const m = obj(p.meta), res = o.resultado || 'sucesso';
     const essencial = m.classe === 'essencial';
     if (res === 'falha' && !(essencial && m.falhaEntrega !== false)) { await registra(pid, '', 'encontrar', res, o.quem); SV.toast('Falhou: nada entregue.' + (p.resultados && p.resultados.falha ? ' Nota: ' + p.resultados.falha : '')); return null; }
@@ -386,7 +389,7 @@
       const leit = inst ? Object.keys(obj(inst.leitores)).length : rc.length;
       const recibos = rc.length ? `<div class="dg-rec">Recebido por: ${rc.map(([fid, r]) => `<span title="${esc(VIA[r.via] || r.via || '')}">${esc(nomeFicha(fid) || r.nome || fid)} <time>${new Date(r.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></span>`).join(' · ')}</div>` : '';
       return `<div class="dg-p"><div class="dg-l"><b>${esc(resolve(p.titulo) || pid)}</b>
-        <span class="q-tag">${esc(MODELOS[d.modelo] || (d.corpo ? 'documento' : 'sem documento'))}</span>${m.classe ? `<span class="q-tag dg-${esc(m.classe)}">${esc(CLASSES[m.classe])}</span>` : ''}
+        <span class="q-tag">${esc(MODELOS[d.modelo] || (d.corpo ? 'documento' : 'sem documento'))}</span>${semTexto(p) ? '<span class="q-tag dg-branco" title="Sem texto para o jogador: não dá para entregar">em branco</span>' : ''}${m.classe ? `<span class="q-tag dg-${esc(m.classe)}">${esc(CLASSES[m.classe])}</span>` : ''}
         ${m.dt && (m.dt.encontrar || m.dt.interpretar) ? `<span class="q-tag">DT ${esc([m.dt.encontrar ? 'achar ' + m.dt.encontrar : '', m.dt.interpretar ? 'interpretar ' + m.dt.interpretar : '', m.dt.conhecimento ? 'conhecer ' + m.dt.conhecimento : ''].filter(Boolean).join(' · '))}</span>` : ''}
         <span class="q-tag">${esc(p.cena || 'vale')}</span><span class="q-tag">${inst || rc.length ? 'entregue · ' + leit + ' leitor(es)' : esc(p.estado || 'escondida')}</span></div>
         <div class="dg-a"><button class="btn sm" type="button" data-c="dg-ed" data-id="${esc(pid)}">${ed === pid ? 'Fechar' : 'Editar'}</button>
@@ -413,7 +416,7 @@
       <label>Quem achou / recebe <select data-dg="quem">${ps.map(f => `<option value="${esc(f.id)}"${f.id === quem ? ' selected' : ''}>${esc(f.nome)}${f.dono ? '' : ' (sem jogador)'}${obj(X.receb[p.docId])[f.id] ? ' · já tem' : ''}</option>`).join('')}</select></label>
       <fieldset class="dg-para"><legend>Para quem</legend><label class="el-ck"><input type="radio" name="dg-para-${esc(pid)}" data-dg="grupo" value="1"${X.vista.soUm ? '' : ' checked'}> o grupo todo</label><label class="el-ck"><input type="radio" name="dg-para-${esc(pid)}" value="0"${X.vista.soUm ? ' checked' : ''}> só esta personagem</label></fieldset>
       ${p.estado === 'indisponivel' ? '<p class="c-dica">Esta pista está marcada como indisponível: mude o estado no editor para poder entregar.</p>' : ''}
-      ${!obj(p.doc).corpo && !obj(p.doc).titulo ? '<p class="c-dica">Esta pista ainda não tem documento escrito: o jogador vai ver só o título. Use Editar para escrever o que ele lê.</p>' : ''}
+      ${semTexto(p) ? '<p class="c-dica">Documento em branco: ainda não tem o texto que o jogador lê, e o site não deixa entregar assim. Use Editar para escrever.</p>' : ''}
       ${dt && m.classe !== 'essencial' ? `<p>DT para encontrar: <b>${esc(dt)}</b>${r ? ` · última rolagem de ${esc(nomeFicha(quem))}: <b>${esc(r.tot)}</b>${s ? ' → ' + NOME_RES[s] : ''}` : ''}</p>` : '<p>Sem DT para encontrar: quem procura no lugar certo acha.</p>'}
       <div class="lin">${['sucesso', 'alto', 'falha'].map(k => `<button class="btn sm${k === s ? ' red' : ''}" type="button" data-c="dg-entok" data-id="${esc(pid)}" data-r="${k}">${NOME_RES[k]}${k === 'falha' && m.classe === 'essencial' && m.falhaEntrega !== false ? ' (entrega com custo)' : ''}</button>`).join('')}</div></div>`;
   }
@@ -563,5 +566,7 @@
   /* abre a gestão da pista na Central → Documentos (do mapa ou do quadro) */
   function gerir(pid, modo) { try { document.activeElement && document.activeElement.blur(); } catch (e) {} X.vista.edit = modo === 'ed' ? pid : ''; X.vista.ent = modo === 'ent' ? pid : ''; X.vista.int = modo === 'int' ? pid : ''; if (SV._) SV._.irAba('central'); if (SV.central && SV.central.ver) SV.central.ver('docs'); muda(); }
   SV.docs = { liga, gerir, abrir, fechar, montaInvestigacao, desenhaInv, vistaGM, cliqueGM, mudaGM, entregar, interpretar, liberarCamada, aprovarPedido, importar, htmlDoc, MODELOS, CLASSES,
+    /* para o cartão do marcador no mapa: entregar sem sair da cena */
+    pjs, ultimaRolagem, sugere, semTexto, recebidoPor: pid => { const p = pistas()[pid]; return Object.keys(obj(p && p.docId && X.receb[p.docId])); },
     daFicha: fid => Object.entries(X.docs).filter(([, d]) => d && d.posse === fid).map(([did, d]) => ({ did, titulo: d.titulo, modelo: d.modelo, novo: !lido(did) })), _X: X };
 })();

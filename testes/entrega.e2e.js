@@ -107,6 +107,31 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   await gm.check('.dg-form input[type=radio][value="0"]'); await sleep(200);
   await gm.click('.dg-form [data-c="dg-entok"][data-r="sucesso"]'); await sleep(1500);
   ok('12. Pela interface: Caio recebe a carta (só ele a mais)', (await db('docs/' + d1 + '/leitores/' + uC)) === true && (await idsDe(caio)).includes(d1));
+  // 13. documento em branco (só título e nota do mestre) não é entregue
+  for (const p of [ana, caio]) await p.keyboard.press('Escape');
+  await gm.evaluate(() => SV.db.set('mestre/pistas3d/t_branco', { titulo: 'Bilhete em branco — DT 9', cena: 'estrada', x: 0, z: 0, estado: 'escondida', texto: 'STATUS: PROPOSTA (nota do mestre)' })); await sleep(800);
+  const nT = toasts.length;
+  const d13 = await gm.evaluate(() => SV.docs.entregar('t_branco', { quem: 'fana', grupo: false })); await sleep(800);
+  ok('13. Documento em branco: recusado, nada gravado, aviso claro', !d13 && !(await db('mestre/pistas3d/t_branco/docId')) && toasts.slice(nT).some(t => /em branco/.test(t)));
+  // 14. histórico de rolagens: no máximo 5 por pessoa, a mais antiga sai
+  for (let i = 1; i <= 8; i++) { await ana.evaluate(i => SV.db.push('rolagens/' + SV.me.uid, { quem: 'Ana Teste', o: 'Teste ' + i, tot: String(i), t: Date.now() + i, por: SV.me.uid }), i); await sleep(250); }
+  await sleep(1200);
+  const rolA = Object.values((await db('rolagens/' + uA)) || {}).map(r => r.o);
+  ok('14. Rolagens: ficam só as 5 últimas da Ana (4 a 8)', rolA.length === 5 && ['Teste 4', 'Teste 5', 'Teste 6', 'Teste 7', 'Teste 8'].every(o => rolA.includes(o)), rolA.join(', '));
+  ok('14. A mesa mostra no máximo 5 da Ana', (await ana.evaluate(() => SV._ && SV._.D ? Object.keys(SV._.D.rolagens[SV.me.uid] || {}).length : -1)) <= 5);
+  // 15. item azul: entrega vai direto para a mochila; não entrega duas vezes; devolver tira da mochila
+  await gm.evaluate(() => { SV.M.salvarObjeto('o_isq', { nome: 'Isqueiro — DT 5', cena: 'c-armazem', x: 0, z: 0, dt: 5, item: { nome: 'Isqueiro', qtd: 1 }, estado: 'escondido' }); SV.M.salvarObjeto('o_sem', { nome: 'Lanterna velha — DT 7', cena: 'c-armazem', x: 0, z: 0, dt: 7, estado: 'escondido' }); }); await sleep(800);
+  const qtdNa = async (fid, nome) => { const j = await db('fichas/' + fid + '/json'); const f = JSON.parse(j || '{}'); const it = (f.itens || []).find(i => i.nome === nome); return it ? (it.qtd ?? 1) : 0; };
+  const e1 = await gm.evaluate(() => SV.M.entregarObjeto('o_isq', 'fana')); await sleep(1500);
+  ok('15. Item azul vai para a mochila da Ana', e1 === true && (await qtdNa('fana', 'Isqueiro')) === 1 && (await db('mestre/objetos/o_isq/estado')) === 'recolhido');
+  const e2 = await gm.evaluate(() => SV.M.entregarObjeto('o_isq', 'fcaio')); await sleep(800);
+  ok('15. Já entregue: não entrega de novo ao Caio', e2 === false && (await qtdNa('fcaio', 'Isqueiro')) === 0);
+  const e3 = await gm.evaluate(() => SV.M.entregarObjeto('o_sem', 'fcaio')); await sleep(1500);
+  ok('15. Objeto sem item cadastrado: entra com o nome (sem a DT)', e3 === true && (await qtdNa('fcaio', 'Lanterna velha')) === 1);
+  await gm.evaluate(() => SV.M.devolverObjeto('o_isq')); await sleep(1500);
+  ok('15. Devolver ao lugar: sai da mochila e volta a escondido', (await qtdNa('fana', 'Isqueiro')) === 0 && (await db('mestre/objetos/o_isq/estado')) === 'escondido');
+  ok('15. A aba da Ana vê a mochila atualizada', (await ana.evaluate(() => { const x = SV._ && SV._.D && SV._.D.fichas.fana; return x && x.f ? (x.f.itens || []).some(i => i.nome === 'Isqueiro') : null; })) === false);
+  ok('16. Ajudantes da entrega no mapa existem', await gm.evaluate(() => ['pjs', 'ultimaRolagem', 'sugere', 'semTexto', 'recebidoPor'].every(k => typeof SV.docs[k] === 'function') && SV.docs.sugere({ tot: '10' }, 9) === 'sucesso' && SV.docs.sugere({ tot: '7' }, 9) === 'falha'));
   ok('Sem erros de página', errs.length === 0, errs.join(' | '));
   await b.close();
   for (const r of R) console.log(r[0], r[1], r[2] ? '· ' + r[2] : '');

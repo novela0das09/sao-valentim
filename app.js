@@ -44,6 +44,21 @@
 
   /* ---------- o que vem do banco ---------- */
   const D = { nexLivre: false, users: {}, online: {}, fichas: {}, npcs: {}, pecas: {}, pecasGM: {}, travas: {}, cena3d: null, mural: {}, pedidos: {}, rolagens: {}, regras: null, modo: '', banidos: {}, arteLib: {}, posicoes: {}, objetos: {}, objPriv: {}, pistas3d: {} };
+  /* histórico curto: cada pessoa guarda só as 5 rolagens mais recentes; ao rolar a sexta, a mais antiga sai.
+     Cada um apara a própria lista; o mestre apara a de todos (inclusive o que já tinha acumulado). */
+  const MAX_ROL = 5;
+  /* o item que vai para a mochila: o cadastrado no objeto, ou o próprio nome dele sem a DT */
+  const itemDoObjeto = o => { o = o || {}; if (o.item && o.item.nome) return { nome: String(o.item.nome), qtd: +o.item.qtd || 1 }; const n = String(o.nome || '').replace(/\s*[—-]\s*(DT\s*\d+|sem DT).*$/i, '').trim(); return { nome: n, qtd: 1 }; };
+  function aparaRolagens() {
+    if (!SV.me || !SV.me.uid) return;
+    const up = {};
+    for (const [u, l] of Object.entries(D.rolagens || {})) {
+      if (!l || typeof l !== 'object' || (u !== SV.me.uid && !SV.isGM)) continue;
+      const ks = Object.keys(l).sort((a, b) => ((+(l[a] || {}).t || 0) - (+(l[b] || {}).t || 0)) || (a < b ? -1 : a > b ? 1 : 0));
+      for (const k of ks.slice(0, Math.max(0, ks.length - MAX_ROL))) { up[u + '/' + k] = null; delete l[k]; }
+    }
+    if (Object.keys(up).length) SV.db.update('rolagens', up).catch(() => {});
+  }
   const ouvintes = {};
   const ouve = (k, f) => { (ouvintes[k] ||= new Set()).add(f); return () => ouvintes[k].delete(f); };
   const avisa = k => { for (const f of [...(ouvintes[k] || [])]) { try { f(D[k]); } catch (e) { ouvintes[k].delete(f); console.warn(e); } } };
@@ -122,7 +137,7 @@
       D.pedidos.__ok = true; render.mesa(); badges();
     };
     if (SV.isGM) db.on('pedidos', pedidos); else db.on('pedidos/' + me, pedidos);
-    db.on('rolagens', v => { D.rolagens = v || {}; render.mesa(); avisa('rolagens'); });
+    db.on('rolagens', v => { D.rolagens = v || {}; aparaRolagens(); render.mesa(); avisa('rolagens'); });
     if (SV.isGM) db.on('mesa/banidos', v => { D.banidos = v || {}; render.mesa(); });
   }
 
@@ -607,7 +622,13 @@
       D.objPriv[id] = priv; avisa('objetos'); return id;
     },
     removerObjeto(id) { if (SV.isGM) SV.db.remove('mestre/objetos/' + id).catch(() => {}); },
-    devolverObjeto(id) { if (SV.isGM) SV.db.update('mestre/objetos/' + id, { estado: 'escondido', recolhidoPor: null }).catch(() => {}); },
+    /* volta o objeto para o lugar e tira da mochila de quem recebeu (se ainda estiver lá) */
+    devolverObjeto(id) {
+      if (!SV.isGM) return;
+      const o = D.objPriv[id] || {}, fid = o.recolhidoPor && o.recolhidoPor.fid, it = itemDoObjeto(o), x = fid && D.fichas[fid];
+      if (x && x.f && Array.isArray(x.f.itens) && it.nome) { const i = x.f.itens.findIndex(y => y && y.nome === it.nome); if (i >= 0) { const q = (x.f.itens[i].qtd ?? 1) - (it.qtd || 1); if (q > 0) x.f.itens[i].qtd = q; else x.f.itens.splice(i, 1); grava(x.f); avisa('fichas'); } }
+      SV.db.update('mestre/objetos/' + id, { estado: 'escondido', recolhidoPor: null }).catch(() => {});
+    },
     /* o marcador azul é só do mestre: quando o personagem acha o objeto, o mestre entrega.
        A troca é atômica (dois cliques ao mesmo tempo não entregam duas vezes) e o item entra na mochila da ficha. */
     async entregarObjeto(id, fid) {
@@ -619,7 +640,7 @@
       try { r = await SV.db.transacao('mestre/objetos/' + id, cur => { if (cur == null) return cur; if (cur.estado === 'recolhido') return; return Object.assign({}, cur, { estado: 'recolhido', recolhidoPor: quem }); }); }
       catch (e) { SV.toast('Não deu para entregar (' + (e.code || e.message) + ').'); return false; }
       if (!r.ok || !r.val || !r.val.recolhidoPor || r.val.recolhidoPor.t !== quem.t) { SV.toast('Esse objeto já foi entregue.'); return false; }
-      const it = r.val && r.val.item; if (it && it.nome) M.darItem(fid, it.nome, it.qtd || 1);
+      const it = itemDoObjeto(r.val); if (it.nome) M.darItem(fid, it.nome, it.qtd || 1);
       SV.toast(quem.nome + ' pegou ' + (r.val.nome || 'o objeto') + '.'); return true;
     },
     /* põe um item na mochila da ficha (o mesmo inventário de sempre; soma se já tiver) */
@@ -682,8 +703,8 @@
       p.inert = k !== a;
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
-    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=71' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=40' + location.search.replace('?', '&'); }
+    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=72' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=41' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
@@ -760,7 +781,7 @@
     for (const [u, l] of Object.entries(D.rolagens)) for (const [id, r] of Object.entries(l || {})) if (r && r.t) rols.push(Object.assign({ id, u }, r));
     rols.sort((a, b) => b.t - a.t);
     const cls = v => (v === 'ok' ? 'ok' : v === 'bad' ? 'bad' : v === 'crit' ? 'crit' : '');
-    const rolHTML = `<div class="cartao"><h2>Rolagens <small>da mesa toda</small></h2>
+    const rolHTML = `<div class="cartao"><h2>Rolagens <small>as 5 últimas de cada um</small></h2>
       <div class="lista">${rols.length ? rols.slice(0, 40).map(r => `<div class="rol ${cls(r.v)}"><b>${esc(r.quem)} · ${esc(r.o)}</b><span class="tot">${esc(r.tot)}</span><small>${esc([r.vt, r.det].filter(Boolean).join(' · '))}${r.u !== SV.me.uid ? ' · ' + esc(nomeDe(r.u).split(' ')[0]) : ''} · ${quando(r.t)}</small></div>`).join('') : '<p class="vazio">Quando alguém rolar um teste nas fichas, aparece aqui para todos.</p>'}</div>
       ${gm && rols.length ? '<div class="acoes"><button class="btn sm" type="button" data-acao="limpar-rol">Limpar rolagens</button></div>' : ''}</div>`;
     /* pedidos */
