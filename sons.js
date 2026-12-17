@@ -483,7 +483,7 @@
       const p = { liberado: !!(this.ac && this.ac.state === 'running') && !this.ytBloq, mudo: !!this.mudo, fundo: document.visibilityState !== 'visible', outraAba: !!this.outraAba, ios: IOS,
         musica: this.estado && this.estado.musica && this.estado.musica.n || '', yt, erro: Object.keys(this.erros).length ? Object.values(this.erros).map(e => e.tipo + ':' + e.cod).join(',') : '' };
       const j = JSON.stringify(p);
-      if (j === this.presJ) return;
+      if (j === this.presJ && Date.now() - (this.presT || 0) < 60000) return; // sem mudança: só um sinal de vida por minuto
       if (Date.now() - (this.presT || 0) < 1500) { clearTimeout(this.presTm); this.presTm = setTimeout(() => this.presenca(), 1600); return; }
       this.presJ = j; this.presT = Date.now();
       SV.db.update('online/' + SV.me.uid, { som: Object.assign(p, { t: Date.now() }) }).catch(() => {});
