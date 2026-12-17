@@ -5492,7 +5492,7 @@ function dadosNPC(s) {
 }
 const npcHTML = x => `<div class="mk-t"><b>${esc(x.nome)}</b><span class="mk-dt">${esc(x.tag)}</span></div>${x.prof ? `<div class="mk-l">🏘 ${esc(x.prof)}</div>` : ''}${x.pers ? `<div class="mk-d"><b>Personalidade:</b> ${esc(x.pers)}</div>` : ''}${x.papel ? `<div class="mk-d"><b>Na vila:</b> ${esc(x.papel)}</div>` : ''}${x.interp ? `<div class="mk-d mk-i">🎭 ${esc(x.interp)}</div>` : ''}${x.vazio ? `<div class="mk-l">Sem descrição: preencha Ocupação e Breve descrição na ficha.</div>` : ''}`;
 let _ultPos = { x: innerWidth / 2, y: 120 };
-function abreCartao(html) { const d = abreDlg(html); d.classList.add('mk-card'); const w = 300; d.style.left = Math.min(innerWidth - w - 12, Math.max(12, _ultPos.x + 14)) + 'px'; d.style.top = Math.min(innerHeight - 260, Math.max(64, _ultPos.y - 20)) + 'px'; d.style.right = 'auto'; return d; }
+function abreCartao(html) { const d = abreDlg(html); d.classList.add('mk-card'); const w = 320; document.querySelectorAll('.mk-dica').forEach(x => { x.hidden = true; }); d.style.left = Math.min(innerWidth - w - 12, Math.max(12, _ultPos.x + 14)) + 'px'; d.style.right = 'auto'; d.style.top = Math.max(64, _ultPos.y - 20) + 'px'; const h = d.offsetHeight; d.style.top = Math.max(56, Math.min(innerHeight - h - 12, _ultPos.y - 20)) + 'px'; return d; }
 /* entregar sem sair da cena: cada personagem com a última rolagem dela contra a DT (passou / não passou) e um botão */
 const SVp = () => { try { return window.parent.SV; } catch (e) { return null; } };
 const numDT = (...v) => { for (const x of v) { const n = parseInt(String(x ?? '').replace(/\D+/g, ' ').trim(), 10); if (Number.isFinite(n) && n > 0) return n; } return 0; };
@@ -5501,9 +5501,9 @@ function linhasEntrega(dt, jaTem, rotulo) {
   const G = SVp(), D = G && G.docs; if (!D || !D.pjs) return '<p class="mk-aviso">A entrega não carregou: recarregue a página.</p>';
   const ps = D.pjs(); if (!ps.length) return '<p class="mk-aviso">Nenhuma ficha de jogador na mesa.</p>';
   return ps.map(f => {
-    const r = D.ultimaRolagem(f.id), s = dt && r ? D.sugere(r, dt) : '', tem = jaTem.includes(f.id);
+    const r = D.ultimaRolagem(f.id), recente = r && Date.now() - (+r.t || 0) < 15 * 60000, s = dt && recente ? D.sugere(r, dt) : '', tem = jaTem.includes(f.id);
     const cls = s === 'falha' ? 'no' : s ? 'ok' : '';
-    const res = !r ? 'sem rolagem ainda' : `última: <b>${esc(r.tot)}</b> ${esc(String(r.o || '').slice(0, 28))} · ${haQuanto(r.t)}${dt ? (s === 'falha' ? ' · <span class="no">não passou</span>' : s ? ' · <span class="ok">passou' + (s === 'alto' ? ' (alto)' : '') + '</span>' : '') : ''}`;
+    const res = !r ? 'sem rolagem ainda' : `${recente ? 'última' : 'antiga'}: <b>${esc(r.tot)}</b> ${esc(String(r.o || '').slice(0, 28))} · ${haQuanto(r.t)}${dt && recente ? (s === 'falha' ? ' · <span class="no">não passou</span>' : s ? ' · <span class="ok">passou' + (s === 'alto' ? ' (alto)' : '') + '</span>' : '') : ''}`;
     return `<div class="mk-pj ${cls}"><span>${esc(f.nome)}${f.dono ? '' : ' <small>(sem jogador)</small>'}</span><small>${tem ? 'já tem' : res}</small>
       <button class="btn${s && s !== 'falha' ? ' red' : ''}" type="button" data-ent="${esc(f.id)}" data-res="${s === 'alto' ? 'alto' : 'sucesso'}"${tem ? ' disabled' : ''}>${tem ? '✓' : rotulo}</button></div>`;
   }).join('');
