@@ -183,7 +183,7 @@
       this.bloqueado = this.ac.state !== 'running';
       return this.ac;
     },
-    aplicaVol() { if (this.master) { this.master.gain.setTargetAtTime(this.mudo ? 0 : this.vol, this.ac.currentTime, 0.1); this.musG.gain.setTargetAtTime(this.musVol, this.ac.currentTime, 0.1); } },
+    aplicaVol() { if (this.master) { this.master.gain.setTargetAtTime(this.mudo ? 0 : this.vol, this.ac.currentTime, 0.1); this.musG.gain.setTargetAtTime(this.musVol, this.ac.currentTime, 0.1); } this.ytVol(); },
     /* só o mestre muda o volume; vai para o banco e todo mundo aplica o mesmo */
     gravaVol() { clearTimeout(this.tVol); this.tVol = setTimeout(() => { this.tVol = null; SV.db.set('sons/vol', { sons: this.vol, musica: this.musVol, t: Date.now() }).catch(() => SV.toast('Não deu para gravar o volume.', 'err')); }, 250); },
     setMusVol(v) { if (!SV.isGM) return; this.musVol = clamp(v, 0, 1); this.aplicaVol(); this.gravaVol(); },
@@ -271,6 +271,9 @@
       if (n === this.musN && (quer === !!this.musH || this.musFalhou === n)) return;
       this.musN = n;
       const velho = this.musH; this.musH = null;
+      /* música pelo player oficial do YouTube (id 'y:<vídeo>'): um player só, pequeno e visível no canto */
+      if (m && m.id && m.id.startsWith('y:') && quer) { if (velho) velho.then(x => { if (!x) return; x.g.gain.setTargetAtTime(0.0001, this.ac.currentTime, 1.2); setTimeout(() => { try { x.parar(); } catch {} x.g.disconnect(); }, 5000); }); this.ytToca(m); this.musH = Promise.resolve(null); this.avisa(); return; }
+      if (this.ytAtivo) this.ytPara(m && m.corte);
       if (velho) velho.then(x => { if (!x) return; const rapido = m && m.corte; x.g.gain.setTargetAtTime(0.0001, this.ac.currentTime, rapido ? 0.03 : m && m.silencio && m.quieto ? 0.45 : 1.2); setTimeout(() => { try { x.parar(); } catch {} x.g.disconnect(); }, rapido ? 300 : 5000); });
       if (m && m.id && !m.corte && !m.silencio) {
         const h = this.toca(m.id, m.loop !== false, 1, this.musG);
@@ -279,6 +282,38 @@
       }
       this.avisa();
     },
+    /* ---------- YouTube (player oficial; o áudio não é baixado) ---------- */
+    ytApi() {
+      if (this.ytProm) return this.ytProm;
+      this.ytProm = new Promise((ok, falha) => {
+        if (window.YT && window.YT.Player) return ok(window.YT);
+        const antes = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { try { antes && antes(); } catch {} ok(window.YT); };
+        const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = () => { this.ytProm = null; falha(new Error('YouTube')); }; document.head.appendChild(sc);
+      });
+      return this.ytProm;
+    },
+    ytCaixa(on) {
+      let c = document.getElementById('sv-yt');
+      if (!c) { c = document.createElement('div'); c.id = 'sv-yt'; c.innerHTML = '<div id="sv-yt-p"></div>'; document.body.appendChild(c); }
+      c.classList.toggle('on', !!on); return c;
+    },
+    ytVol() { if (this.ytP && this.ytPronto) try { this.ytP.setVolume(Math.round(100 * (this.mudo ? 0 : this.vol) * this.musVol)); } catch {} },
+    ytToca(m) {
+      const vid = m.id.slice(2), n = m.n, pos = Math.max(0, (Date.now() - (+m.t || Date.now())) / 1000);
+      this.ytN = n; this.ytAtivo = true; this.ytLoop = m.loop !== false; this.ytCaixa(true);
+      this.ytApi().then(YT => {
+        if (this.ytN !== n) return;
+        if (!this.ytP) {
+          this.ytP = new YT.Player('sv-yt-p', { width: 200, height: 200, videoId: vid, playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, fs: 0, iv_load_policy: 3, start: Math.floor(pos), origin: location.origin },
+            events: {
+              onReady: () => { this.ytPronto = true; this.ytVol(); try { this.ytP.playVideo(); } catch {} },
+              onStateChange: e => { if (e.data === 0 && this.ytAtivo) { if (this.ytLoop) { this.ytP.seekTo(0, true); this.ytP.playVideo(); } else { this.ytPara(true); } } },
+              onError: e => { if (SV.isGM) SV.toast('Esse vídeo não toca fora do YouTube (código ' + e.data + '). Escolha outra versão ou anexe um arquivo.', 'err'); this.ytPara(true); }
+            } });
+        } else if (this.ytPronto) { this.ytP.loadVideoById({ videoId: vid, startSeconds: pos }); this.ytVol(); }
+      }).catch(() => { if (SV.isGM) SV.toast('O YouTube não carregou.', 'err'); });
+    },
+    ytPara() { this.ytAtivo = false; this.ytN = ''; try { this.ytP && this.ytPronto && this.ytP.pauseVideo(); } catch {} this.ytCaixa(false); },
     musicaAtual() { const m = this.estado && this.estado.musica; return m && m.id && !m.corte && !m.silencio ? m : null; },
     musica(id, loop = true) { if (SV.isGM && id) SV.db.update('sons/estado', { musica: { id, loop: !!loop, t: Date.now(), n: SV.uid() }, quieto: null }); },
     cortar() { if (SV.isGM) SV.db.set('sons/estado/musica', { corte: true, t: Date.now(), n: SV.uid() }); },

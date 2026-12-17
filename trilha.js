@@ -9,13 +9,14 @@
 (function () {
   'use strict';
   const SV = window.SV, esc = SV.esc, $ = s => document.querySelector(s);
-  const T = (SV.trilha = { cat: null, aba: SV.ls.get('trAba', 'sessoes'), busca: '', abertos: new Set(SV.ls.get('trAbertos', [])), enviando: {}, repetir: SV.ls.get('trRepetir', true) });
+  const T = (SV.trilha = { cat: null, aba: SV.ls.get('trAba', 'catalogo'), busca: '', abertos: new Set(SV.ls.get('trAbertos', [])), enviando: {}, repetir: SV.ls.get('trRepetir', true) });
   const arr = v => Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : [];
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
   function faixas() { return (T.cat && T.cat.faixas) || {}; }
-  function arqDe(fid) { const f = faixas()[fid]; return f && f.arq && SV.sons.item(f.arq) ? f.arq : ''; }
-  function tocandoFid() { const m = SV.sons.musicaAtual(); if (!m) return ''; return Object.keys(faixas()).find(k => faixas()[k].arq === m.id) || ('#' + m.id); }
+  /* o que toca: o arquivo anexado; sem arquivo, o vídeo pelo player oficial do YouTube */
+  function arqDe(fid) { const f = faixas()[fid]; if (!f) return ''; return f.arq && SV.sons.item(f.arq) ? f.arq : f.yt ? 'y:' + f.yt : ''; }
+  function tocandoFid() { const m = SV.sons.musicaAtual(); if (!m) return ''; return Object.keys(faixas()).find(k => arqDe(k) === m.id) || ('#' + m.id); }
 
   function linha(fid, extra) {
     const f = faixas()[fid]; if (!f) return '';
@@ -24,8 +25,9 @@
     return `<div class="tr-f${on ? ' on' : ''}">
       ${tem ? `<button class="tr-play" type="button" data-tocar="${esc(fid)}" aria-label="${on ? 'Parar' : 'Tocar'} ${esc(f.nome)}">${on ? '■' : '▶'}</button>`
         : `<label class="tr-anexa${env ? ' env' : ''}" title="Anexar o arquivo de áudio desta música"><input type="file" accept="audio/*" data-anexar="${esc(fid)}" hidden>${env ? '…' : '+'}</label>`}
-      <div class="tr-txt"><b>${esc(f.nome)}</b>${extra ? `<i>${esc(extra)}</i>` : ''}<small>${esc(f.origem || '')}${f.origem ? ' · ' : ''}${esc(f.uso || '')}</small></div>
-      ${tem ? `<button class="tr-x" type="button" data-desanexar="${esc(fid)}" aria-label="Tirar o arquivo de ${esc(f.nome)}" title="Tirar o arquivo">×</button>` : ''}
+      <div class="tr-txt"><b>${esc(f.nome)}</b>${extra ? `<i>${esc(extra)}</i>` : ''}<small>${f.arq ? 'arquivo' : f.yt ? 'YouTube' : ''}${(f.arq || f.yt) && (f.origem || f.uso) ? ' · ' : ''}${esc(f.origem || '')}${f.origem && f.uso ? ' · ' : ''}${esc(f.uso || '')}</small></div>
+      ${f.arq && tem ? `<button class="tr-x" type="button" data-desanexar="${esc(fid)}" aria-label="Tirar o arquivo de ${esc(f.nome)}" title="Tirar o arquivo">×</button>`
+        : tem ? `<label class="tr-anexa pq${env ? ' env' : ''}" title="Anexar um arquivo seu (toca no lugar do vídeo)"><input type="file" accept="audio/*" data-anexar="${esc(fid)}" hidden>${env ? '…' : '+'}</label>` : ''}
     </div>`;
   }
   const opcoes = sel => `<option value="">—</option>` + Object.entries(faixas()).sort((a, b) => a[1].nome.localeCompare(b[1].nome)).map(([k, f]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(f.nome)}${arqDe(k) ? '' : ' (sem arquivo)'}</option>`).join('');
@@ -37,9 +39,15 @@
   }
   const bloco = (id, titulo, sub, corpo) => `<details class="tr-bl" data-bl="${esc(id)}"${T.abertos.has(id) || T.busca ? ' open' : ''}><summary><b>${esc(titulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</summary>${corpo}</details>`;
 
-  const ABAS = [['sessoes', 'Sessões'], ['viloes', 'Vilões'], ['cats', 'Categorias'], ['pers', 'Personagens'], ['motivos', 'Motivos']];
+  const ABAS = [['catalogo', 'Catálogo'], ['sessoes', 'Sessões'], ['viloes', 'Vilões'], ['cats', 'Categorias'], ['pers', 'Personagens'], ['motivos', 'Motivos']];
   function corpoAba() {
     const C = T.cat;
+    /* catálogo livre: todas as músicas em ordem alfabética, é só clicar */
+    if (T.aba === 'catalogo') {
+      const ks = Object.keys(faixas()).sort((a, b) => String(faixas()[a].nome).localeCompare(String(faixas()[b].nome)));
+      return bloco('yt', 'Importar do YouTube', 'playlist ou vídeos', `<form data-form="tr-yt" class="tr-nova"><textarea class="campo" name="links" rows="3" placeholder="Cole o link da playlist e/ou de vídeos, um por linha"></textarea><button class="btn sm red" type="submit">${T.importando ? esc(T.importando) : 'Importar'}</button></form><p class="vazio">Cada vídeo vira uma música do catálogo, com o nome do YouTube, e toca pelo player oficial. Músicas que já estão no catálogo só ganham o link.</p>`) +
+        (ks.map(k => linha(k)).join('') || '<p class="vazio">Nenhuma música.</p>');
+    }
     if (T.aba === 'sessoes') return arr(C.sessoes).map((s, i) => bloco('s:' + s.id, s.nome, s.tema,
       `<p class="tr-dir">${esc(s.direcao || '')}</p>${arr(s.faixas).map(f => linha(f)).join('')}`)).join('');
     if (T.aba === 'viloes') {
@@ -103,12 +111,51 @@
     if (!novo || typeof novo.faixas !== 'object') { SV.toast('Esse não é o arquivo da trilha.', 'err'); return; }
     const velho = T.cat || {};
     /* preserva o que o mestre já fez: arquivos anexados e escolhas de etapas, personagens e motivos */
-    for (const [k, f] of Object.entries(velho.faixas || {})) { if (novo.faixas[k]) { if (f.arq) novo.faixas[k].arq = f.arq; } else if (f.nova) novo.faixas[k] = f; }
+    for (const [k, f] of Object.entries(velho.faixas || {})) { if (novo.faixas[k]) { if (f.arq) novo.faixas[k].arq = f.arq; if (f.yt && !novo.faixas[k].yt) novo.faixas[k].yt = f.yt; } else if (f.nova) novo.faixas[k] = f; }
     arr(novo.viloes).forEach(v => { const o = arr(velho.viloes).find(x => x.id === v.id); if (o && o.etapas) v.etapas = Object.assign({}, v.etapas, o.etapas); });
     arr(novo.personagens).forEach(p => { const o = arr(velho.personagens).find(x => x.id === p.id); if (o && o.faixa) p.faixa = o.faixa; });
     arr(novo.motivos).forEach(p => { const o = arr(velho.motivos).find(x => x.id === p.id); if (o && o.faixa) p.faixa = o.faixa; });
     await SV.db.set('mestre/trilha', novo);
     SV.toast(Object.keys(novo.faixas).length + ' músicas no catálogo.');
+  }
+
+  /* importa uma playlist (o player oficial devolve a lista de vídeos) e/ou vídeos soltos; o nome vem do YouTube */
+  async function importarYT(texto) {
+    const listas = [...texto.matchAll(/[?&]list=([\w-]{10,})/g)].map(x => x[1]);
+    const vids = new Set([...texto.matchAll(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/g)].map(x => x[1]));
+    if (!listas.length && !vids.size) { SV.toast('Não achei nenhum link do YouTube.', 'err'); return; }
+    const YT = await SV.sons.ytApi();
+    for (const lista of [...new Set(listas)]) {
+      T.importando = 'Lendo a playlist…'; render();
+      const ids = await new Promise(ok => {
+        const c = document.createElement('div'); c.className = 'tr-ytimp'; const d = document.createElement('div'); c.appendChild(d); document.body.appendChild(c);
+        let feito = false; const fim = v => { if (feito) return; feito = true; try { p.destroy(); } catch {} c.remove(); ok(v || []); };
+        const p = new YT.Player(d, { width: 200, height: 200, playerVars: { listType: 'playlist', list: lista, autoplay: 0, controls: 0 },
+          events: { onReady: () => setTimeout(() => fim(p.getPlaylist && p.getPlaylist()), 2500), onError: () => setTimeout(() => fim(p.getPlaylist && p.getPlaylist()), 1500) } });
+        setTimeout(() => fim(p.getPlaylist && p.getPlaylist()), 20000);
+      });
+      ids.forEach(v => vids.add(v));
+    }
+    const todas = faixas(), jaYT = new Set(Object.values(todas).map(f => f.yt).filter(Boolean)), novos = [...vids].filter(v => !jaYT.has(v));
+    let feitos = 0, fora = 0; const up = {};
+    const semLink = Object.entries(todas).filter(([, f]) => !f.yt && f.nome && norm(f.nome).length >= 4).sort((a, b) => b[1].nome.length - a[1].nome.length);
+    const palavra = (t, n) => new RegExp('(^|[^a-z0-9])' + norm(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])').test(norm(t));
+    for (let i = 0; i < novos.length; i += 8) {
+      T.importando = 'Lendo nomes ' + Math.min(i + 8, novos.length) + '/' + novos.length + '…'; render();
+      await Promise.all(novos.slice(i, i + 8).map(async v => {
+        let titulo = '';
+        try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v)); if (r.ok) titulo = (await r.json()).title || ''; } catch {}
+        if (!titulo) { fora++; return; }
+        /* a música já está no catálogo (mesmo nome dentro do título)? só ganha o link */
+        const ja = semLink.find(([k, f]) => !up[k + '/yt'] && palavra(titulo, f.nome));
+        if (ja) up[ja[0] + '/yt'] = v;
+        else up['y-' + v] = { nome: titulo.slice(0, 100), yt: v, origem: '', uso: '', cats: ['semclass'], nova: true, ordem: 999 };
+        feitos++;
+      }));
+    }
+    if (Object.keys(up).length) await SV.db.update('mestre/trilha/faixas', up);
+    T.importando = ''; render();
+    SV.toast(feitos + ' músicas do YouTube no catálogo' + (vids.size - novos.length ? ' (' + (vids.size - novos.length) + ' já estavam)' : '') + (fora ? '; ' + fora + ' vídeos indisponíveis ficaram de fora' : '') + '.');
   }
 
   function eventos(box) {
@@ -132,6 +179,7 @@
     box.addEventListener('focusout', () => setTimeout(() => { if (T.pendente) render(); }, 0));
     box.addEventListener('submit', async e => {
       e.preventDefault(); const f = e.target;
+      if (f.dataset.form === 'tr-yt') { if (T.importando) return; try { await importarYT(f.elements.links.value); f.reset(); } catch (er) { T.importando = ''; render(); SV.toast('Não deu para importar (' + (er.message || er) + ').', 'err'); } return; }
       if (f.dataset.form === 'tr-imp') { const a = f.elements.arq.files[0]; if (!a) { SV.toast('Escolha o arquivo segredos-trilha.json.'); return; } await importar(a); return; }
       if (f.dataset.form === 'tr-nova') {
         const nome = f.elements.nome.value.trim().slice(0, 60); if (!nome) return;
@@ -146,6 +194,7 @@
     box.hidden = !on; bt.setAttribute('aria-expanded', on); bt.classList.toggle('on', on); SV.ls.set('trAberto', on);
     if (on) render();
   }
+  T.render = () => render();
   T.inicia = function () {
     if (!SV.isGM || T.ok) return; T.ok = true;
     const sec = $('#p-mapa'); if (!sec) return;

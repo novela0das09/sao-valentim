@@ -5770,5 +5770,10 @@ function iniciaPonte() {
   loop();
 })().catch(e => { console.error('[SV3D]', e); fail('Algo deu errado ao montar o mapa: ' + e.message); });
 </script>
+<script>
+/* o toque no mapa também libera o som da mesa (o navegador só toca depois de um toque na página) */
+(function () { const libera = () => { try { const S = window.parent && window.parent.SV && window.parent.SV.sons; if (S && S.ctx) { S.ctx(); S.aplica(); } } catch (e) {} };
+  addEventListener('pointerdown', libera, { passive: true }); addEventListener('keydown', libera); })();
+</script>
 </body>
 </html>
