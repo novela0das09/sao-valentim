@@ -703,7 +703,7 @@
       p.inert = k !== a;
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
-    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=74' + location.search.replace('?', '&'); }
+    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=73' + location.search.replace('?', '&'); }
     if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=41' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
@@ -920,11 +920,7 @@
     const amb = todos.filter(x => x.tipo === 'ambiente'), efe = todos.filter(x => x.tipo !== 'ambiente' && x.tipo !== 'musica');
     const pad = (x, modo) => `<button class="pad${loops[x.id] ? ' on' : ''}" type="button" data-som="${esc(x.id)}" data-modo="${modo}" ${gm ? '' : 'disabled'} aria-pressed="${!!loops[x.id]}"><b>${esc(x.nome)}</b><small>${modo === 'loop' ? (loops[x.id] ? 'tocando' : 'ambiente') : 'efeito'}${x.pronto ? '' : ' · arquivo'}</small>${gm && !x.pronto ? `<span class="del" role="button" tabindex="0" data-apaga-som="${esc(x.id)}" aria-label="Apagar ${esc(x.nome)}">×</span>` : ''}</button>`;
     const mus = S.musicaAtual(), tocando = (mus ? ['♪ ' + (S.item(mus.id) || { nome: 'Música' }).nome] : []).concat(Object.keys(loops).map(id => (S.item(id) || { nome: 'Som' }).nome));
-    /* Central de Áudio: o mestre tem abas (Ao vivo, Biblioteca, Roteiros, Listas, Origem e licenças) */
-    if (gm && SV.audio && SV.audio.aba !== 'vivo') { box.innerHTML = `<div class="titulo-pg"><h1>Central de Áudio</h1><p>Prepare aqui; na sessão, use a barra de baixo.</p></div>${SV.audio.cabecalho()}`; SV.audio.render(box); return; }
-    /* o jogador não vê o nome do que está tocando (entregaria a direção da cena) */
-    if (!gm) tocando.splice(0, tocando.length, ...[['musica', 'Música'], ['ambf', 'Ambiente'], ['voz', 'Uma voz']].filter(([k]) => S.faixaAtual && S.faixaAtual(k)).map(([, n]) => n), ...(Object.keys(loops).length ? ['Sons do lugar'] : []));
-    box.innerHTML = `<div class="titulo-pg"><h1>${gm ? 'Central de Áudio' : 'Sons'}</h1><p>${gm ? 'O que você tocar aqui toca para todos ao mesmo tempo. Ambientes ficam em loop; efeitos tocam uma vez.' : 'O mestre controla os sons e o volume da mesa. Aqui você pode silenciar no seu aparelho.'}</p></div>${gm && SV.audio ? SV.audio.cabecalho() : ''}
+    box.innerHTML = `<div class="titulo-pg"><h1>Sons</h1><p>${gm ? 'O que você tocar aqui toca para todos ao mesmo tempo. Ambientes ficam em loop; efeitos tocam uma vez.' : 'O mestre controla os sons e o volume da mesa. Aqui você pode silenciar no seu aparelho.'}</p></div>
       <div class="mesa"><div class="col">
       ${gm ? `<div class="cartao c-quieto${S.quieto() ? ' on' : ''}"><h2>Silêncio <small>${S.quieto() ? 'segurado: nada volta sozinho' : 'o susto mais barato que existe'}</small></h2>
         ${S.quieto() ? `<p class="vazio">Música e ambientes estão desligados para todos, e as regras automáticas esperam. Efeitos e sons privados continuam funcionando.</p><div class="acoes"><button class="btn" type="button" data-acao="voltar-som">Voltar o som do lugar</button></div>`
@@ -937,7 +933,8 @@
         `<div class="cartao"><h2>Tocando agora</h2>${tocando.length ? `<div class="lista">${tocando.map(n => `<div class="rol"><b>${esc(n)}</b></div>`).join('')}</div>` : '<p class="vazio">Silêncio no vale.</p>'}</div>`}
       </div><div class="col">
       ${gm ? `<div class="cartao"><h2>Volume da mesa <small>vale para todos</small></h2>
-        ${(S.CANAIS || [['geral', 'Geral']]).map(([k, n]) => `<div class="faixa"><span>${esc(n)}</span><input type="range" min="0" max="1" step="0.05" value="${S.vols ? S.vols[k] : S.vol}" data-au-vol="${k}" aria-label="Volume ${esc(n)} para todos"><b>${Math.round((S.vols ? S.vols[k] : S.vol) * 100)}%</b></div>`).join('')}
+        <div class="faixa"><span>Sons</span><input type="range" min="0" max="1" step="0.05" value="${S.vol}" data-vol aria-label="Volume dos ambientes e efeitos para todos"><b>${Math.round(S.vol * 100)}%</b></div>
+        <div class="faixa"><span>Música</span><input type="range" min="0" max="1" step="0.05" value="${S.musVol}" data-musvol aria-label="Volume da música para todos"><b>${Math.round(S.musVol * 100)}%</b></div>
         <p class="vazio">O volume que você deixar aqui é o mesmo no aparelho de todo mundo. Os jogadores só podem silenciar.</p></div>` : ''}
       <div class="cartao"><h2>No seu aparelho</h2>
         ${gm ? '' : `<p class="vazio">O mestre define o volume da mesa: sons ${Math.round(S.vol * 100)}%, música ${Math.round(S.musVol * 100)}%.</p>`}
@@ -991,9 +988,8 @@
     box.addEventListener('input', e => { if (e.target.dataset.vol != null) { SV.sons.setVol(+e.target.value); e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + '%'; } if (e.target.dataset.musvol != null) { SV.sons.setMusVol(+e.target.value); e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + '%'; } });
     box.addEventListener('change', e => { if (e.target.dataset.mudo != null) SV.sons.setMudo(e.target.checked); if (e.target.dataset.autoOn != null) SV.sons.setAuto(e.target.checked); });
     box.addEventListener('submit', async e => {
-      const f = e.target;
-      if (f.dataset.form && f.dataset.form.startsWith('au-')) return; // formulários da Central de Áudio (audio.js)
       e.preventDefault();
+      const f = e.target;
       if (f.dataset.form === 'som-priv') { const us = [...f.querySelectorAll('input[name=u]:checked')].map(x => x.value); if (!us.length) { SV.toast('Marque quem vai ouvir.'); return; } SV.sons.privado(us, f.elements.som.value); SV.toast('Tocando só para ' + us.map(u => nomeDe(u).split(' ')[0]).join(', ') + '.'); return; }
       if (f.dataset.form === 'som-auto') { const ss = [...f.querySelectorAll('input[name=s]:checked')].map(x => x.value); if (!ss.length) { SV.toast('Escolha ao menos um ambiente.'); return; } SV.sons.salvarRegra({ nome: f.elements.nome.value.trim().slice(0, 40) || 'Regra', mapa: f.elements.mapa.value, periodo: f.elements.periodo.value, clima: f.elements.clima.value, agua: f.elements.agua.value, sons: Object.fromEntries(ss.map(x => [x, 1])), t: Date.now() }); f.reset(); return; }
       const arq = f.elements.arq.files[0];
@@ -1360,7 +1356,6 @@
     montaAbas(); montaTopo(); eventosMesa(); eventosSons(); eventosVoz();
     SV.voz.init();
     SV.sons.init();
-    if (SV.audio) SV.audio.inicia();
     SV.sons.onChange(() => { if (aba === 'sons' && !campoAberto($('#p-sons'))) render.sons(); });
     assina();
     montaNotas(); ligaNotas();
@@ -1370,6 +1365,6 @@
     abaPronta = true; avisaHabPerfil();
     setInterval(() => { if (aba === 'mesa') render.mesa(); }, 30000);
   }
-  SV._ = { renderSons: () => render.sons(), D, ouve, avisa, esc, quando, nomeDe, ehGM, avatar, ini, lista, grava, irAba: a => irAba(a), aba: () => aba, notaRapida: () => notaRapida(), notas: { novaN, abreN, mexeN } };
+  SV._ = { D, ouve, avisa, esc, quando, nomeDe, ehGM, avatar, ini, lista, grava, irAba: a => irAba(a), aba: () => aba, notaRapida: () => notaRapida(), notas: { novaN, abreN, mexeN } };
   SV.entrar(inicia);
 })();

@@ -5769,9 +5769,6 @@ function iniciaPonte() {
   $('#loading').style.opacity = '0'; setTimeout(() => { $('#loading').hidden = true; }, 850);
   loop();
 })().catch(e => { console.error('[SV3D]', e); fail('Algo deu errado ao montar o mapa: ' + e.message); });
-
-/* atalhos da Central de Áudio funcionam com o foco no mapa: Alt+→/←, Alt+S, Alt+X, Alt+N */
-addEventListener('keydown', e => { if (!e.altKey) return; try { const A = window.parent && window.parent.SV && window.parent.SV.audio; if (A && A.tecla && A.tecla(e)) e.stopPropagation(); } catch (er) {} }, true);
 </script>
 </body>
 </html>
