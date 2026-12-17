@@ -147,7 +147,8 @@
         try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v)); if (r.ok) titulo = (await r.json()).title || ''; } catch {}
         if (!titulo) { fora++; return; }
         /* a música já está no catálogo (mesmo nome dentro do título)? só ganha o link */
-        const ja = semLink.find(([k, f]) => !up[k + '/yt'] && palavra(titulo, f.nome));
+        /* só junta se o nome E o jogo da música estiverem no título (evita "Forest" de outro jogo) */
+        const ja = semLink.find(([k, f]) => !up[k + '/yt'] && palavra(titulo, f.nome) && (!f.origem || palavra(titulo, f.origem)));
         if (ja) up[ja[0] + '/yt'] = v;
         else up['y-' + v] = { nome: titulo.slice(0, 100), yt: v, origem: '', uso: '', cats: ['semclass'], nova: true, ordem: 999 };
         feitos++;
