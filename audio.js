@@ -159,11 +159,14 @@
   function ouvintes() {
     const D = SV._ && SV._.D; if (!D) return [];
     const on = A.online || D.online || {}, us = D.users || {}, m = S().estado && S().estado.musica, out = [];
+    const agora = Date.now();
     for (const [u, o] of Object.entries(on)) {
       if (u === SV.me.uid || (SV._.ehGM && SV._.ehGM(u))) continue;
+      /* registro velho (a saída não foi registrada): não conta. Quem está no site manda sinal a cada minuto. */
+      if (o && o.som ? agora - (+o.som.t || 0) > 180000 : agora - (+(o && o.t) || 0) > 6 * 3600000) continue;
       const s = (o && o.som) || null, nome = ((us[u] && us[u].nome) || 'Jogador').split(' ')[0];
       let cor = 'verde', mot = 'ouvindo';
-      if (!s) { cor = 'amarelo'; mot = 'sem informação de som'; }
+      if (!s) { cor = 'amarelo'; mot = 'versão antiga do site: peça para recarregar'; }
       else if (s.erro) { cor = 'vermelho'; mot = 'erro: ' + s.erro; }
       else if (!s.liberado) { cor = 'amarelo'; mot = 'precisa tocar na tela'; }
       else if (s.fundo) { cor = 'amarelo'; mot = 'site em segundo plano'; }
