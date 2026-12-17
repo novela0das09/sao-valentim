@@ -28,7 +28,7 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   await sleep(1200);
   const n = await gm.evaluate(d => SV.docs.importar(d), DOCS); await sleep(800);
   const db = p => gm.evaluate(p => SV.db.get(p), p);
-  ok('Importação: 5 pistas da Sessão 1 com documento', n === 5 && !!(await db('mestre/pistas3d/s1_ata/doc')));
+  ok('Importação: 9 pistas da Sessão 1 com documento (5 do Livro e 4 do roteiro)', n === 9 && !!(await db('mestre/pistas3d/s1_ata/doc')));
   const ata = await db('mestre/pistas3d/s1_ata');
   ok('Importação: a folha fica no poste da rua da pousada (ponto do elenco)', ata.cena === 'vale' && Math.abs(ata.x + 26.8) < 0.5);
 

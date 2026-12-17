@@ -24,7 +24,7 @@
   /* cenários de Remanso (1979): o interior não é o prédio de hoje; cópias lá ficam fora da projeção */
   const REMANSO = new Set(['c-igreja', 'c-altar', 'c-macedo', 'c-dalmolin', 'c-radio', 'c-armazem', 'c-paroquial', 'c-construtora']);
   const NOME_CENA = { 'c-pousada': 'Pousada', 'c-prefeitura': 'Prefeitura', 'c-escola': 'Escola', 'c-delegacia': 'Delegacia', 'c-posto': 'Posto de Saúde', 'c-cemiterio': 'Cemitério', 'c-nonna': 'Casa da Nonna', 'c-tonico': 'Casa do Tonico', 'c-iracema': 'Casa da Iracema', 'c-canteiro': 'Canteiro', 'c-cooperativa': 'Cooperativa', 'c-serraria': 'Serraria', 'c-salao': 'Salão', 'c-praca': 'Praça (arena)', 'c-bettin': 'Casa dos Bettin', 'c-padaria': 'Padaria e rádio', 'c-bar': 'Bar do Ivo', 'c-mercearia': 'Mercearia', 'c-zelador': 'Casa do zelador', estrada: 'Ônibus (estrada)' };
-  const SALA = { cozinha: 'Cozinha', recepcao: 'Recepção', sala: 'Sala', lavanderia: 'Lavanderia', quarto: 'Quarto', quarto_ind: 'Quarto', deposito: 'Depósito', consultorio: 'Consultório', enfermagem: 'Enfermagem', gabinete: 'Gabinete', escritorio: 'Escritório', arquivo: 'Arquivo', sala_aula: 'Sala de aula', cabine: 'Cabine', varanda: 'Varanda', galpao: 'Galpão', porao: 'Porão', portao: 'Portão', costura: 'Quarto de costura', loja: 'Loja', balcao: 'Atrás do balcão', forno: 'Forno', estudio: 'Estúdio da rádio', salao: 'Salão do bar', cancha: 'Cancha de bocha', quintal: 'Quintal', porta: 'Na porta' };
+  const SALA = { cozinha: 'Cozinha', recepcao: 'Recepção', sala: 'Sala', lavanderia: 'Lavanderia', quarto: 'Quarto', quarto_ind: 'Quarto', deposito: 'Depósito', consultorio: 'Consultório', enfermagem: 'Enfermagem', gabinete: 'Gabinete', escritorio: 'Escritório', arquivo: 'Arquivo', sala_aula: 'Sala de aula', cabine: 'Cabine', varanda: 'Varanda', galpao: 'Galpão', porao: 'Porão', portao: 'Portão', costura: 'Quarto de costura', loja: 'Loja', balcao: 'Atrás do balcão', forno: 'Forno', estudio: 'Estúdio da rádio', salao: 'Salão do bar', cancha: 'Cancha de bocha', quintal: 'Quintal', porta: 'Na porta', figurinos: 'Depósito de figurinos', plateia: 'Plateia', palco: 'Palco', foyer: 'Entrada' };
   /* cômodos conhecidos dos cenários de hoje (centro x, z e altura do andar), para pôr a cópia quando ela ainda não tem ponto guardado */
   const COMODOS = {
     'c-pousada': { cozinha: [7.5, 4.5, 0], recepcao: [0, 4.5, 0], sala: [-7.5, 4.5, 0], lavanderia: [1.5, -4, 0], deposito: [5, -4, 0], quarto_ind: [-9, -4, 0], quarto: [-4.4, 4.5, 3.3] },
@@ -39,7 +39,8 @@
     'c-padaria': { loja: [-2.5, 4.5, 0], balcao: [-1.5, 1.6, 0], forno: [-3.5, -3.5, 0], recepcao: [-4.5, 4, 3.5], estudio: [0.5, 3.4, 3.5], cabine: [5.5, 3.6, 3.5], sala: [2.6, -0.5, 3.5], quarto: [-4.5, -3.5, 3.5], quarto_ind: [-4, -1, 3.5], cozinha: [2.5, -4.6, 3.5], _: [-2.5, 4.5, 0] },
     'c-bar': { salao: [-1.2, 3.8, 0], balcao: [1.5, -0.4, 0], cancha: [9.4, -3, 0], quarto: [0.5, -3.3, 0], cozinha: [-3.7, -2, 0], deposito: [5.25, -1.8, 0], _: [-1.2, 3.8, 0] },
     'c-mercearia': { loja: [-1.5, 5.5, 0], balcao: [-4.4, 3.8, 0], escritorio: [2.4, -1.2, 0], deposito: [-2, -1.5, 0], cozinha: [-4, -4.6, 0], quarto: [1.5, -5.3, 0], quintal: [-1, -10, 0], _: [-1.5, 5.5, 0] },
-    'c-zelador': { sala: [0.5, 1.5, 0], quarto: [-0.6, -1.4, 0], porta: [0, 4.2, 0], _: [0.5, 1.5, 0] }
+    'c-zelador': { sala: [0.5, 1.5, 0], quarto: [-0.6, -1.4, 0], porta: [0, 4.2, 0], _: [0.5, 1.5, 0] },
+    'c-salao': { figurinos: [-2.4, 6.0, -2.8], plateia: [0, 3.5, 0], palco: [0, -6, 1], foyer: [0, 8.5, 0], _: [0, 8.5, 0] }
   };
   const E = { pontos: {}, casa: {}, rotina: {}, etapas: {}, local: {}, estado: { periodo: 'tarde', giro: 0, sessao: 1, etapa: '', auto: true, ativo: false }, arquivo: {}, hist: {}, ouvindo: false, ouv: new Set(), vista: { filtro: 'todos', aberto: {}, rot: {}, hist: {}, busca: '' } };
   const avisaMuda = () => { for (const f of [...E.ouv]) { try { f(); } catch (e) { E.ouv.delete(f); } } };
@@ -57,6 +58,7 @@
     sub('etapas', v => { E.etapas = v; });
     sub('local', v => { E.local = v; });
     sub('arquivo', v => { E.arquivo = v; });
+    sub('social', v => { E.social = v; });
     SV.db.on('mestre/elenco/aba', v => { E.aba = obj(v); });
     sub('estado', v => { E.estado = Object.assign({ periodo: 'tarde', giro: 0, sessao: 1, etapa: '', auto: true, ativo: false }, v); });
   }
@@ -219,6 +221,8 @@
       'mesa/cena3d/noite': p === 'noite' || p === 'madrugada', 'mesa/cena3d/madr': p === 'madrugada', 'mesa/cena3d/periodo': p, 'mesa/cena3d/t': Date.now() };
     if (et.mapa === 'estrada') Object.assign(extra, { 'mesa/cena3d/estr': true, 'mesa/cena3d/cen': '', 'mesa/cena3d/rem': false, 'mesa/cena3d/mata': false, 'mesa/cena3d/sonho': false });
     else if (et.mapa === 'vale') Object.assign(extra, { 'mesa/cena3d/estr': false, 'mesa/cena3d/cen': '', 'mesa/cena3d/rem': false, 'mesa/cena3d/mata': false, 'mesa/cena3d/sonho': false });
+    else if (et.mapa === 'sonho') Object.assign(extra, { 'mesa/cena3d/sonho': true, 'mesa/cena3d/estr': false, 'mesa/cena3d/cen': '', 'mesa/cena3d/rem': false, 'mesa/cena3d/mata': false });
+    else if (/^c-/.test(et.mapa || '')) Object.assign(extra, { 'mesa/cena3d/cen': et.mapa, 'mesa/cena3d/estr': false, 'mesa/cena3d/rem': false, 'mesa/cena3d/mata': false, 'mesa/cena3d/sonho': false });
     const muda = {};
     for (const [id, l] of Object.entries(et.locais)) muda[id] = Object.assign(normaliza(l), { excecao: { ate: 'sessao', chave: sessao } });
     /* os jogadores vão juntos (a chegada leva quem estava no ônibus) */
@@ -227,6 +231,7 @@
       Object.values(d.fichas || {}).map(x => x && x.f).filter(f => f && f.papel === 'pj').forEach((f, i) => {
         const pid = 'f_' + f.id, path = d.pecas[pid] ? 'pecas/' : d.pecasGM[pid] ? 'pecas_gm/' : ''; if (!path) return;
         if (et.pjs.cena === 'estrada') { const s2 = E.pontos['_banco' + (i + 1)] || pt; Object.assign(extra, { [path + pid + '/x']: r2(s2.x), [path + pid + '/z']: r2(s2.z), [path + pid + '/cena']: 'estrada' }); }
+        else if (/^c-/.test(et.pjs.cena || '')) { const sl = (COMODOS[et.pjs.cena] || {})[et.pjs.sala] || (COMODOS[et.pjs.cena] || {})._ || [0, 0, 0]; Object.assign(extra, { [path + pid + '/x']: r2(sl[0] + (i - 2) * 0.9), [path + pid + '/z']: r2(sl[1] + 1.2), [path + pid + '/y']: sl[2] || 0, [path + pid + '/cena']: et.pjs.cena }); }
         else Object.assign(extra, { [path + pid + '/x']: r2((+pt.x || 0) + (i - 2) * 1.1), [path + pid + '/z']: r2((+pt.z || 0) + 2), [path + pid + '/cena']: null, [path + pid + '/y']: null });
       });
     }
@@ -296,7 +301,7 @@
     const reps = [];
     const P = d.pecas || {}, G = d.pecasGM || {};
     for (const k of [...Object.keys(P), ...Object.keys(G)]) if (k === 'f_' + id || k === id || k.startsWith('c_' + id + '_')) { const p = P[k] || G[k]; reps.push({ id: k, publica: !!P[k], onde: p.dentro ? 'vila (marcador do mestre na porta: ' + (NOME_CENA[p.dentro] || p.dentro) + ')' : p.cena && /^c-/.test(p.cena) ? (NOME_CENA[p.cena] || p.cena) + (REMANSO.has(p.cena) ? ' (1979)' : '') : p.cena === 'estrada' ? 'ônibus' : 'vila' }); }
-    return { id, nome: nomeDe(id), loc, texto: textoLocal(loc), previsto: prev ? textoLocal(prev) : '', diverge: !!(prev && loc && textoLocal(prev) !== textoLocal(loc)), excecao: excecaoValida(loc) ? (loc.excecao.ate === 'sessao' ? 'manual até o fim da sessão' : 'manual até o fim do período') : '', reps, ficha: !!(d.fichas && d.fichas[id]), casa: E.casa[id] || null, prov: !!(loc && loc.prov) };
+    return { id, nome: nomeDe(id), loc, texto: textoLocal(loc), previsto: prev ? textoLocal(prev) : '', diverge: !!(prev && loc && textoLocal(prev) !== textoLocal(loc)), excecao: excecaoValida(loc) ? (loc.excecao.ate === 'sessao' ? 'manual até o fim da sessão' : 'manual até o fim do período') : '', reps, ficha: !!(d.fichas && d.fichas[id]), casa: E.casa[id] || null, prov: !!(loc && loc.prov), social: (E.social || {})[id] || null };
   }
 
   /* ---------------------------------------------------------- Central → Elenco */

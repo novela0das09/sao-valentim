@@ -32,7 +32,7 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
     up['mestre/rotinaCen/c_fe9xsbrn_pousada'] = { fid: 'fe9xsbrn', cena: 'c-pousada', dia: { x: 0, z: 3, y: 0 } };
     up['pecas/p_motorista'] = { nome: 'Seu Lauro (motorista)', tipo: 'npc', cena: 'estrada', x: 5, z: 1, t: 1 };
     // pontos que o mapa do mestre calcularia (o mapa 3D não carrega no teste local)
-    const P = { pousada: [-34, -86], praca: [-12, -70], bar: [27, -79], comercio: [8, -79], padaria: [29, -71], cemiterio: [-123, -132], canteiro: [151, -63], colonia: [31, -159], capela: [-35, -132], escola: [-4, -104], brigada: [-49, -104], saude: [29, -96], prefeitura: [-10, -80], rodoviaria: [-122, -60], barragem: [100, 0], _bettin: [-21, -86], _poste: [-28, -77], _zelador: [-131, -126], _margem: [40, -20], _aloj: [141, -57], _paroquial: [-26, -132], _tonico: [-26, -60], _marlene: [67, -50], _duda: [-39, -96], _brandalise: [-16, -95], _prefeito: [4, -76], _estrada_velha: [-15, -30], motorista: [5.25, 1.15], onibus: [2.09, 2.31], _banco1: [-2.21, 1.29], _banco2: [-2.21, 2.31], _banco3: [-0.49, 1.29], _banco4: [-0.49, 2.31], _banco5: [1.23, 1.29] };
+    const P = { pousada: [-34, -86], praca: [-12, -70], bar: [27, -79], comercio: [8, -79], padaria: [29, -71], cemiterio: [-123, -132], canteiro: [151, -63], colonia: [31, -159], capela: [-35, -132], escola: [-4, -104], brigada: [-49, -104], saude: [29, -96], prefeitura: [-10, -80], rodoviaria: [-122, -60], salao: [-40, -128], barragem: [100, 0], _bettin: [-21, -86], _poste: [-28, -77], _zelador: [-131, -126], _margem: [40, -20], _aloj: [141, -57], _paroquial: [-26, -132], _tonico: [-26, -60], _marlene: [67, -50], _duda: [-39, -96], _brandalise: [-16, -95], _prefeito: [4, -76], _estrada_velha: [-15, -30], motorista: [5.25, 1.15], onibus: [2.09, 2.31], _banco1: [-2.21, 1.29], _banco2: [-2.21, 2.31], _banco3: [-0.49, 1.29], _banco4: [-0.49, 2.31], _banco5: [1.23, 1.29] };
     for (const [k, [x, z]] of Object.entries(P)) up['mestre/elenco/pontos/' + k] = { nome: k, x, z };
     await SV.db.update('/', up);
   }, { dados: DADOS, uidAna });
@@ -43,7 +43,7 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   const E = () => gm.evaluate(() => ({ P: SV._.D.pecas, G: SV._.D.pecasGM }));
   const db = p => gm.evaluate(p => SV.db.get(p), p);
   ok('Importação: rotina de 4 períodos gravada (Lúcia)', !!(await db('mestre/elenco/rotina/fe9xsbrn/manha')) && !!(await db('mestre/elenco/rotina/fe9xsbrn/madrugada')));
-  ok('Importação: 4 etapas da Sessão 1', Object.keys((await db('mestre/elenco/etapas/s1')) || {}).length === 4);
+  ok('Importação: 8 etapas da Sessão 1 (roteiro do mestre)', Object.keys((await db('mestre/elenco/etapas/s1')) || {}).length === 8);
   ok('Importação: cópia no Armazém de 1979 foi para o arquivo (fora da rotina dos cenários)', !!(await db('mestre/elenco/arquivo/c_fz6721r1_armazem')) && !(await db('mestre/rotinaCen/c_fz6721r1_armazem')));
   ok('Importação: rotina antiga (cópia da pousada) continua lá', !!(await db('mestre/rotinaCen/c_fe9xsbrn_pousada')));
   ok('Importação: sessão 1 com a rotina automática desligada', (await db('mestre/elenco/estado/auto')) === false);
@@ -69,7 +69,7 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   const inf = await gm.evaluate(() => SV.elenco.info('fe9xsbrn'));
   ok('Teste 3 (identidade): o cartão lista as duas representações de um só NPC', inf.reps.length === 2 && inf.nome === 'Lúcia Bortolini', JSON.stringify(inf.reps));
   ok('Etapa "chegada": a jogadora e o ônibus vão para a frente da pousada; cena volta ao vale; noite', P.f_fpjana && !P.f_fpjana.cena && Math.hypot(P.f_fpjana.x + 34, P.f_fpjana.z + 86) < 6 && (await db('mesa/cena3d/estr')) === false && (await db('mesa/cena3d/noite')) === true);
-  ok('Etapa "chegada": Alcides no portão (fora, visível), Lauro na rodoviária', P.f_fk9s47tb && !P.f_fk9s47tb.cena && P.p_motorista && !P.p_motorista.cena);
+  ok('Etapa "chegada": Alcides no portão (fora, visível); o Seu Lauro já saiu do vale', P.f_fk9s47tb && !P.f_fk9s47tb.cena && !P.p_motorista && G.p_motorista && G.p_motorista.ausente);
   ok('Etapa "chegada": Benedito na Represa Velha, oculto', !P.f_flyrjr28 && G.f_flyrjr28 && !G.f_flyrjr28.dentro);
 
   // ---------- Teste 2 e 4: o mestre move
@@ -150,14 +150,27 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   ok('Plano B: desligado, o elenco não gere mais ninguém (volta a rotina antiga)', await gm.evaluate(() => !SV.elenco.gere('fe9xsbrn')));
   await gm.evaluate(() => SV.db.update('mestre/elenco/estado', { ativo: true })); await sleep(500);
 
+  // ---------- etapas novas do roteiro do mestre
+  await gm.evaluate(() => SV.elenco.aplicarEtapa(1, 'prologo')); await sleep(1000);
+  ok('Etapa "prólogo": a tela dos jogadores vai para o sonho; ninguém do elenco à vista', (await db('mesa/cena3d/sonho')) === true && (await db('mesa/cena3d/estr')) === false && !(await E()).P.f_fbjrmeo1);
+  await gm.evaluate(() => SV.elenco.aplicarEtapa(1, 'rodoviaria')); await sleep(1000);
+  { const { P } = await E(); ok('Etapa "rodoviária": o Diego, o Seu Lauro e a Júlia à vista na rodoviária; a jogadora lá também', P.f_f0l0h6ab && Math.hypot(P.f_f0l0h6ab.x + 122, P.f_f0l0h6ab.z + 60) < 6 && P.p_motorista && P.f_fbjrmeo1 && Math.hypot(P.f_fpjana.x + 122, P.f_fpjana.z + 60) < 6 && (await db('mesa/cena3d/sonho')) === false); }
+  await gm.evaluate(() => SV.elenco.aplicarEtapa(1, 'figurinos')); await sleep(1000);
+  { const { P } = await E(); ok('Etapa opcional "figurinos": tela no Salão Paroquial; Gema e Pietra à vista no depósito; a jogadora lá, no andar de baixo', (await db('mesa/cena3d/cen')) === 'c-salao' && P.c_f99hj1ys_salao && P.c_f99hj1ys_salao.cena === 'c-salao' && P.c_fh3gj0m9_salao && P.f_fpjana.cena === 'c-salao' && P.f_fpjana.y === -2.8, JSON.stringify(P.f_fpjana)); }
+  await gm.evaluate(() => SV.elenco.aplicarEtapa(1, 'depois')); await sleep(1000);
+  { const { P } = await E(); ok('Etapa "depois": tela volta ao vale e a jogadora à pousada; Gema e Pietra fora da vista', (await db('mesa/cena3d/cen')) === '' && !P.f_fpjana.cena && Math.hypot(P.f_fpjana.x + 34, P.f_fpjana.z + 86) < 6 && !P.c_f99hj1ys_salao); }
+  await gm.evaluate(() => SV.elenco.aplicarEtapa(1, 'manha')); await sleep(1000);
+  { const { P } = await E(); ok('Etapa "manhã do dia 29": período manhã; o Alcides no portão à vista; o Seu Lauro fora', (await db('mesa/cena3d/periodo')) === 'manha' && P.f_fk9s47tb && !P.f_fk9s47tb.cena && !P.p_motorista); }
+  ok('Verificador sem problemas depois das etapas novas', (await gm.evaluate(() => SV.elenco.verificar())).length === 0);
+
   // ---------- Central → Elenco desenha
   await gm.evaluate(() => { SV._.irAba('central'); SV.central && SV.central.ver('elenco'); }); await sleep(1200);
   const linhas = await gm.$$eval('.el-np', e => e.length);
   ok('Central → Elenco: uma linha por NPC (27)', linhas === 27, String(linhas));
-  await gm.screenshot({ path: '/tmp/claude-0/-home-claude/7099edb4-63c5-5021-8a65-f98d99e832bf/scratchpad/s1/tela_elenco.png', fullPage: false });
+  await gm.screenshot({ path: '/home/claude/s1work/tela_elenco.png', fullPage: false });
   await gm.click('.el-np [data-c="el-mais"]'); await sleep(600);
   ok('Central → Elenco: "Mais" abre rotina (4 períodos) e histórico', (await gm.$$eval('.el-rot th', e => e.length)) === 4 && (await gm.$('.el-hist')) !== null);
-  await gm.screenshot({ path: '/tmp/claude-0/-home-claude/7099edb4-63c5-5021-8a65-f98d99e832bf/scratchpad/s1/tela_elenco2.png', fullPage: false });
+  await gm.screenshot({ path: '/home/claude/s1work/tela_elenco2.png', fullPage: false });
 
   // ---------- Teste 10: regressão (testes internos das fichas)
   await gm.evaluate(() => SV.irAba('fichas')); await sleep(2000);

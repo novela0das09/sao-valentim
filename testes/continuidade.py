@@ -29,7 +29,7 @@ ok('Lauro: depois da chegada sai do vale', l['s1']['depois']['presenca'] == 'aus
 # 3. 3h17: os jogadores ficam na pousada (nenhuma etapa da madrugada os põe numa casa); moradores na própria casa
 ok('3h17: a etapa da madrugada não move os jogadores', not et['madrugada'].get('pjs'))
 ok('3h17: a chegada leva os jogadores à pousada', (et['chegada'].get('pjs') or {}).get('lugar') == 'pousada')
-ok('3h17: a nota da etapa separa jogadores (pousada) e moradores (cada um em casa)', 'pousada' in et['madrugada']['nota'] and 'própria casa' in et['madrugada']['nota'])
+ok('3h17: a etapa não teletransporta ninguém e lembra a Lúcia na cozinha', 'onde cada um estiver' in et['madrugada']['nota'] and 'Lúcia' in et['madrugada']['nota'])
 ok('3h17: Lúcia acordada na cozinha da pousada', E['fe9xsbrn']['s1']['madrugada']['sala'] == 'cozinha')
 ok('3h17: Zélia na varanda dos Bettin (fora)', E['f8qaiq6j']['s1']['madrugada']['lugar'] == '_bettin' and not E['f8qaiq6j']['s1']['madrugada']['cena'])
 

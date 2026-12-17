@@ -4539,6 +4539,31 @@ INT({
 }); }
 
 /* Salão Paroquial da Filodrammatica: bilheteria, plateia, palco e coxias; embaixo, camarins, figurinos e o depósito dos manequins */
+/* o depósito de figurinos do salão (cena opcional da S1, do roteiro do mestre): araras cobertas, caixas até o peito, a máquina de costura
+   com o pedal preso por uma tira de couro, linhas esticadas entre as araras passando por três carretéis e o contrapeso atrás da última arara */
+function figurinos(g, y) {
+  const fe = new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.6, roughness: 0.4 }), lenc = new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 1 }), couro = new THREE.MeshStandardMaterial({ color: 0x6a3a1e, roughness: 0.8 });
+  const fio = new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.6 }), pret = new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 0.4, metalness: 0.3 });
+  const araras = [2.0, 4.0, 6.6, 8.8];
+  araras.forEach((z, k) => { const gg = new THREE.Group(); gg.position.set(-8.2, y, z); g.add(gg); for (const sx of [-3, 3]) CX.cil(gg, 0.025, 0.025, 1.75, sx, 0, 0, fe, 6); const b = CX.cil(gg, 0.018, 0.018, 6, 0, 1.72, 0, fe, 6); b.rotation.z = Math.PI / 2; b.position.y = 1.72;
+    for (let i = 0; i < 26; i++) CX.caixa(gg, 0.07, 1.05, 0.48, -2.8 + i * 0.22, 0.6, 0, new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(rnd(), 0.35, 0.22 + rnd() * 0.2), roughness: 1 }), 0, false);
+    if (k === 1 || k === 2) CX.caixa(gg, 6.1, 1.15, 0.62, 0, 0.55, 0, lenc, 0, false); }); // os lençóis por cima das roupas
+  for (let i = 0; i < 9; i++) CX.modelo(g, 'm', 'cardboardBoxClosed', -12.2 + (i % 3) * 0.75, y + Math.floor(i / 3) * 0.42, 10.2 - (i % 2) * 0.1, rnd() * 0.3, 1.1); // caixas até a altura do peito
+  for (let i = 0; i < 6; i++) CX.modelo(g, 'm', 'cardboardBoxClosed', -3.6 + (i % 2) * 0.75, y + Math.floor(i / 2) * 0.42, 0.8, rnd() * 0.3, 1.1);
+  /* a máquina de costura antiga, o pedal e a tira de couro que o prende */
+  CX.mesa(g, -1.6, y, 9.6, 1.1, 0.55); { const mq = new THREE.Group(); mq.position.set(-1.6, y + 0.8, 9.6); g.add(mq); CX.caixa(mq, 0.48, 0.06, 0.22, 0, 0, 0, pret); CX.caixa(mq, 0.08, 0.28, 0.13, 0.18, 0.06, 0, pret); CX.caixa(mq, 0.42, 0.08, 0.12, 0, 0.32, 0, pret); CX.cil(mq, 0.09, 0.09, 0.03, -0.24, 0.25, 0, pret, 14).rotation.z = Math.PI / 2; }
+  CX.caixa(g, 0.55, 0.05, 0.32, -1.6, y + 0.06, 9.7, pret); CX.caixa(g, 0.07, 0.04, 0.36, -1.75, y + 0.11, 9.7, couro);
+  /* três carretéis numa tábua, as linhas esticadas e o contrapeso atrás da última arara */
+  CX.caixa(g, 0.9, 0.5, 0.05, -0.12, y + 1.5, 7.2, CX.matTex('madeira', 1, 1, 0x6a4a30)).rotation.y = Math.PI / 2;
+  const car = [];
+  for (let i = 0; i < 3; i++) { const cz = 6.9 + i * 0.3; CX.cil(g, 0.05, 0.05, 0.1, -0.2, y + 1.5, cz, new THREE.MeshStandardMaterial({ color: [0xb02a22, 0x2a4a8a, 0xd8c8a0][i], roughness: 0.7 }), 10).rotation.z = Math.PI / 2; car.push(new THREE.Vector3(-0.25, y + 1.5, cz)); }
+  const linha = (a, b) => { const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, d.length(), 4), fio); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.userData.semColisao = true; g.add(m); };
+  const pedal = new THREE.Vector3(-1.6, y + 0.12, 9.7), cp = new THREE.Vector3(-11.4, y + 1.2, 9.4);
+  linha(pedal, car[2]); linha(car[0], new THREE.Vector3(-5.2, y + 1.72, 2.0)); linha(car[1], new THREE.Vector3(-5.2, y + 1.72, 6.6)); linha(car[2], new THREE.Vector3(-5.2, y + 1.72, 8.8)); linha(new THREE.Vector3(-11.2, y + 1.72, 8.8), cp);
+  linha(new THREE.Vector3(-5.2, y + 1.72, 4.0), new THREE.Vector3(-11.2, y + 1.72, 6.6)); linha(new THREE.Vector3(-11.2, y + 1.72, 2.0), new THREE.Vector3(-5.2, y + 1.72, 8.8));
+  CX.caixa(g, 0.25, 0.3, 0.25, cp.x, cp.y - 0.45, cp.z, new THREE.MeshStandardMaterial({ color: 0x3a3630, roughness: 0.5, metalness: 0.5 })); linha(cp, new THREE.Vector3(cp.x, cp.y - 0.15, cp.z));
+  CX.papel(g, -3.55, y + 0.44, 0.8, 0.2, 0.3, 0.42, 0xe8dcc0); // o desenho antigo das araras, na caixa de figurino
+}
 { const AND = [AN('Embaixo (camarins)', -2.8, 2.7), AN('Salão', 0, 5.0)];
 INT({
   id: 'c-salao', nome: 'Salão Paroquial (Filodrammatica)', para: 'o salão paroquial', curto: 'Salão Paroquial', em: 'no salão paroquial', dica: 'plateia, palco e coxias · embaixo: os manequins e o baú',
@@ -4551,13 +4576,14 @@ INT({
       escadas: [{ x0: 11.2, x1: 12.6, z0: -10.0, z1: -5.2, y0: -2.8, y1: 0 }],
       relevo: (x, z, y) => (y === 0 && x > -10 && x < 10 && z > -11 && z < -3 ? 1.0 : y),
       andares: [
-        Object.assign(AND[0], { comodos: [[-13, -11, 0, 0, 'vazio'], [0, -11, 5, 0, 'camarim'], [5, -11, 10, 0, 'camarim'], [10, -11, 13, 11, 'corredor'], [-13, 0, 0, 11, 'figurinos'], [0, 0, 10, 11, 'deposito']],
+        Object.assign(AND[0], { comodos: [[-13, -11, 0, 0, 'vazio'], [0, -11, 5, 0, 'camarim'], [5, -11, 10, 0, 'camarim'], [10, -11, 13, 11, 'corredor'], [-13, 0, 0, 11, 'vazio'], [0, 0, 10, 11, 'deposito']],
           extra(g, y) { CX.manequim(g, -9, y, -8.5, 0.4, 'mascara'); CX.manequim(g, -7.5, y, -9.2, 0.2, 'mascara'); CX.manequim(g, -6, y, -8.5, -0.2, 'mascara'); CX.manequim(g, -4.5, y, -9.2, -0.5, 'flores');
             for (let i = 0; i < 4; i++) { const mol = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 6, 4), new THREE.MeshStandardMaterial({ color: 0xb08a3a, metalness: 0.8, roughness: 0.35 })); mol.rotation.z = Math.PI / 4; mol.position.set(-9 + i * 1.5, y + 1.6, -10.86); g.add(mol); }
             CX.bau(g, -6.8, y, -4.5, 0); CX.mesa(g, -3, y, -4.6, 1.2, 0.6); for (let i = 0; i < 5; i++) CX.papel(g, -3.4 + i * 0.16, y + 0.8 + i * 0.002, -4.6, (rnd() - 0.5) * 0.5, 0.09, 0.13, 0xf2ead2);
             const faca = CX.caixa(g, 0.25, 0.01, 0.03, -2.6, y + 0.8, -4.75, new THREE.MeshStandardMaterial({ color: 0xa8a8a0, metalness: 0.7, roughness: 0.3 })); faca.rotation.y = 0.3;
             const tg = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 8, 0, TAU, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a5a3a, roughness: 0.9, side: THREE.DoubleSide })); tg.position.set(-3.6, y + 0.94, -4.4); g.add(tg);
-            for (let i = 0; i < 2; i++) CX.prateleira(g, -12.5, y, -8 + i * 3, 2.4, 2.2, Math.PI / 2, 'caixas'); for (let i = 0; i < 4; i++) CX.manequim(g, 1.5 + i * 1.2, y, 6 + (i % 2) * 0.6, Math.PI); } }),
+            for (let i = 0; i < 2; i++) CX.prateleira(g, -12.5, y, -8 + i * 3, 2.4, 2.2, Math.PI / 2, 'caixas'); for (let i = 0; i < 4; i++) CX.manequim(g, 1.5 + i * 1.2, y, 6 + (i % 2) * 0.6, Math.PI);
+            figurinos(g, y); } }),
         Object.assign(AND[1], { comodos: [[-13, 6, -6, 11, 'bilheteria'], [-6, 6, 6, 11, 'corredor'], [6, 6, 13, 11, 'deposito'], [-13, -3, -10, 6, 'corredor'], [-10, -3, 10, 6, 'vazio'], [10, -3, 13, 6, 'corredor'], [-13, -11, -10, -3, 'coxia'], [-10, -11, 10, -3, 'vazio', 'aberto'], [10, -11, 13, -3, 'vazio']], portas: [{ lado: 's', pos: 13, l: 2.4, h: 2.8 }],
           extra(g, y) { const mad = CX.matTex('tabua', 6, 2, 0x7a5a3c); CX.caixa(g, 20, 1.0, 8, 0, y, -7, mad); for (let i = 0; i < 3; i++) CX.caixa(g, 1.6, 0.33 * (i + 1), 0.35, -8 + 0, y, -3 + 0.35 * 2 - i * 0.35, mad); for (let i = 0; i < 3; i++) CX.caixa(g, 1.6, 0.33 * (i + 1), 0.35, 8, y, -3 + 0.7 - i * 0.35, mad);
             CX.cortina(g, -6.5, y + 1.0, -3.3, 7, 3.6, 0); CX.cortina(g, 6.5, y + 1.0, -3.3, 7, 3.6, 0); CX.caixa(g, 20, 0.6, 0.2, 0, y + 4.5, -3.3, new THREE.MeshStandardMaterial({ color: 0x4a0e12, roughness: 0.9 })); CX.cortina(g, 0, y + 1.0, -10.8, 19.5, 3.8, 0, 0x2a1a14);
@@ -5631,6 +5657,7 @@ function cartaoNPC(st) {
     <div class="mk-l">📍 ${esc(x.texto)}${x.prov ? ' · <i>provisório</i>' : ''}</div>
     ${x.excecao ? `<div class="mk-d">${esc(x.excecao)}</div>` : ''}${x.previsto && x.diverge ? `<div class="mk-d">⟳ Pela rotina (${esc(E.NOME_P[E.periodo()])}): ${esc(x.previsto)}</div>` : ''}
     <div class="mk-d"><b>Aparece em:</b> ${x.reps.map(r => esc(r.onde) + (r.publica ? '' : ' (só você)')).join(' · ')}</div>
+    ${x.social ? `<div class="mk-d"><b>DTs sociais:</b> Diplomacia ${esc(x.social.dipl || '—')} · Enganação ${esc(x.social.eng || '—')} · Intimidação ${esc(x.social.intim || '—')}${x.social.postura ? `<br>${esc(x.social.postura)}` : ''}</div>` : ''}
     <div class="lin"><button class="btn" type="button" data-k="vis">${vis ? 'Ocultar' : 'Mostrar'}</button>${interior ? '<button class="btn" type="button" data-k="esp">Espiar dentro</button>' : ''}${x.excecao ? '<button class="btn" type="button" data-k="rot">Voltar à rotina</button>' : ''}${x.ficha ? '<button class="btn" type="button" data-k="fic">Ficha</button>' : ''}<button class="btn" type="button" data-k="lista">Mover / rotina</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
   d.querySelector('[data-x]').onclick = fechaMarc;
   d.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; fechaMarc();
