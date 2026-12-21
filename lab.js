@@ -48,7 +48,7 @@
     carta.querySelector('p').textContent = String(txt).slice(0, 1200);
     /* fica até a pessoa fechar; se o navegador tinha travado o som, o toque em Fechar toca de novo */
     const travado = som && SV.sons && (!SV.sons.ac || SV.sons.ac.state !== 'running');
-    carta.querySelector('button').addEventListener('click', () => { carta.remove(); carta = null; if (travado) { SV.sons.ctx(); SV.sons.toca(som, false, 1); } });
+    carta.querySelector('button').addEventListener('click', () => { carta.remove(); carta = null; if (travado) { SV.sons.ctx(); SV.sons.tocaPrivSom ? SV.sons.tocaPrivSom(som) : SV.sons.toca(som, false, 1); } });
     document.body.append(carta);
   }
 

@@ -325,26 +325,42 @@
     /* volta para o ambiente do lugar: tira a música e reaplica os sons automáticos da cena */
     ambiente() { if (!SV.isGM) return; SV.db.update('sons/estado', { musica: { silencio: true, t: Date.now(), n: SV.uid() }, quieto: null }).then(() => { this.ultAuto = ''; this.autoAplica(); }); },
     /* ---------- som privado ---------- */
+    /* um som privado por vez: o novo entra só depois de o anterior sair (não se misturam) */
+    tocaPrivSom(id) {
+      this.pararPrivLocal();
+      if (!id) return;
+      this.ctx(); const h = this.toca(id, false, 1); this.privH = h;
+      h.then(x => { if (this.privH !== h && x) x.fim(); });
+    },
+    pararPrivLocal() { const h = this.privH; this.privH = null; if (h) h.then(x => x && x.fim()); },
     tocaPriv() {
       const p = this.priv; if (!p || !p.n || p.n === this.ultimoPriv) return;
       this.ultimoPriv = p.n;
+      /* o mestre mandou parar o som privado */
+      if (p.parar) { this.pararPrivLocal(); return; }
       /* texto: vale pelo número da mensagem (n), não pelo relógio; aparece uma vez por aparelho, mesmo se a aba estava em segundo plano */
       if (p.txt && SV.lab) {
         let visto = ''; try { visto = localStorage.getItem('sv-priv-n') || ''; } catch (e) {}
         if (visto === p.n) return;
         try { localStorage.setItem('sv-priv-n', p.n); } catch (e) {}
-        if (p.id) { this.ctx(); this.toca(p.id, false, 1); }
+        if (p.id) this.tocaPrivSom(p.id);
         SV.lab.mostraTexto(p.txt, p.id);
         return;
       }
       /* só som: perde o sentido depois de um tempo; a janela é larga para tolerar relógios um pouco diferentes */
-      if (Math.abs(Date.now() - (p.t || 0)) < 60000) { this.ctx(); this.toca(p.id, false, 1); SV.toast('Você ouve algo…'); }
+      if (p.id && Math.abs(Date.now() - (p.t || 0)) < 60000) { this.tocaPrivSom(p.id); SV.toast('Você ouve algo…'); }
     },
     /* o mestre toca para uma ou mais pessoas; ele também ouve, para acompanhar a cena */
     privado(uids, id) {
       if (!SV.isGM || !id) return;
       for (const u of [].concat(uids)) SV.db.set('sons_priv/' + u, { id, t: Date.now(), n: SV.uid() });
-      this.ctx(); this.toca(id, false, 1);
+      this.tocaPrivSom(id);
+    },
+    /* para o som privado de quem estiver na lista (e o que o mestre está ouvindo junto) */
+    pararPrivado(uids) {
+      if (!SV.isGM) return;
+      for (const u of [].concat(uids || [])) SV.db.set('sons_priv/' + u, { parar: true, t: Date.now(), n: SV.uid() });
+      this.pararPrivLocal();
     },
     /* ---------- sons automáticos por cena ----------
        Regra: { nome, mapa, periodo, clima, agua, sons: { id: 1 } }. Campo vazio = qualquer.
@@ -373,7 +389,13 @@
     /* comandos do mestre */
     efeito(id) { if (SV.isGM) SV.db.set('sons/estado/efeito', { id, t: Date.now(), n: SV.uid() }); },
     loop(id, on) { if (!SV.isGM) return; on ? SV.db.update('sons/estado', { ['loops/' + id]: 1, quieto: null }) : SV.db.update('sons/estado', { ['loops/' + id]: null, ['auto/' + id]: null }); },
-    pararTudo() { if (SV.isGM) SV.db.update('sons/estado', { loops: null, auto: null }); },
+    /* para tudo o que está tocando: ambientes, música, efeito e os sons privados de todos */
+    pararTudo(uids) {
+      if (!SV.isGM) return;
+      SV.db.update('sons/estado', { loops: null, auto: null, efeito: null, musica: { corte: true, t: Date.now(), n: SV.uid() } });
+      for (const h of this.efeitos || []) h.then(x => x && x.fim()); this.efeitos = [];
+      this.pararPrivado(uids || []);
+    },
     pararEfeito() { if (!SV.isGM) return; SV.db.set('sons/estado/efeito', null); for (const h of this.efeitos || []) h.then(x => x && x.fim()); this.efeitos = []; },
     async subir(file, tipo, nome) {
       if (!SV.isGM || !file) return null;

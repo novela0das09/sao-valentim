@@ -926,7 +926,7 @@
         ${S.quieto() ? `<p class="vazio">Música e ambientes estão desligados para todos, e as regras automáticas esperam. Efeitos e sons privados continuam funcionando.</p><div class="acoes"><button class="btn" type="button" data-acao="voltar-som">Voltar o som do lugar</button></div>`
           : `<p class="vazio">Música e ambientes somem em uns 2 segundos para todos e ficam assim até você mandar voltar. Tocar uma música ou ligar um ambiente também desfaz.</p><div class="acoes"><button class="btn red" type="button" data-acao="silencio">Silêncio</button></div>`}</div>
         <div class="cartao"><h2>Ambientes <small>toque para ligar ou desligar</small></h2><div class="pads">${amb.map(x => pad(x, 'loop')).join('')}</div>
-        <div class="acoes"><button class="btn sm" type="button" data-acao="parar">Parar todos</button></div></div>
+        <div class="acoes"><button class="btn sm" type="button" data-acao="parar-amb">Desligar ambientes</button><button class="btn sm red" type="button" data-acao="parar" title="Para ambientes, música, efeito e os sons privados de todo mundo">Parar todos os sons</button></div></div>
         <div class="cartao"><h2>Efeitos <small>tocam uma vez para todos</small></h2><div class="pads">${efe.map(x => pad(x, 'efeito')).join('')}</div>
           <div class="acoes"><button class="btn sm" type="button" data-acao="parar-efeito">Parar efeito</button></div></div>
         ${cartaoPrivado()}${cartaoAuto()}` :
@@ -952,7 +952,8 @@
     return `<div class="cartao"><h2>Som só para alguém <small>os outros não ouvem</small></h2>
       ${jog.length ? `<form class="compor" data-form="som-priv" style="flex-wrap:wrap"><div style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 14px">${jog.map(([u, x]) => `<label class="chave" style="margin:0"><input type="checkbox" name="u" value="${esc(u)}"><span>${esc(x.nome || 'Sem nome')}</span></label>`).join('')}</div>
         <select class="campo" name="som" aria-label="Som" style="flex:1 1 180px">${sons.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select><button class="btn red" type="submit">Tocar só para quem marquei</button></form>
-        <p class="vazio">Você também ouve, para acompanhar a cena.</p>` : '<p class="vazio">Nenhum jogador entrou na mesa ainda.</p>'}</div>`;
+        <div class="acoes"><button class="btn sm" type="button" data-acao="parar-priv" title="Para o som de quem está marcado (ou de todos, se ninguém estiver marcado)">Parar o som privado</button></div>
+        <p class="vazio">Você também ouve, para acompanhar a cena. Mandar outro som troca o anterior: eles não se misturam.</p>` : '<p class="vazio">Nenhum jogador entrou na mesa ainda.</p>'}</div>`;
   }
   /* sons automáticos: o mestre liga ambientes conforme o mapa, o período, o clima e a água */
   const OPC = { mapa: [['', 'qualquer mapa'], ['cidade', 'Cidade'], ['remanso', 'Remanso'], ['mata', 'Mata'], ['estrada', 'Estrada'], ['sonho', 'O Sonho'], ['c-cemiterio', 'Cemitério'], ['c-igreja', 'Igreja Matriz de Remanso'], ['c-praca', 'Praça'], ['c-altar', 'Altar de Remanso'], ['c-prefeitura', 'Prefeitura e Cartório'], ['c-radio', 'Rádio Vale Alto'], ['c-armazem', 'Armazém Pozzobon'], ['c-iracema', 'Casa da Iracema'], ['c-nonna', 'Casa da Nonna Gema'], ['c-salao', 'Salão Paroquial (Filodrammatica)'], ['c-paroquial', 'Casa Paroquial'], ['c-delegacia', 'Delegacia e Brigada Militar'], ['c-posto', 'Posto de Saúde'], ['c-escola', 'Escola'], ['c-pousada', 'Pousada da Lúcia'], ['c-macedo', 'Casa dos Macedo'], ['c-dalmolin', 'Casa dos Dal Molin'], ['c-tonico', 'Casa do Seu Tonico'], ['c-construtora', 'Construtora'], ['c-serraria', 'Serraria'], ['c-cooperativa', 'Cooperativa'], ['c-canteiro', 'Canteiro da UHE']],
@@ -977,7 +978,10 @@
       const del = e.target.closest('[data-apaga-som]');
       if (del) { e.stopPropagation(); SV.sons.apagar(del.dataset.apagaSom); return; }
       const b = e.target.closest('button'); if (!b || !SV.isGM) return;
-      if (b.dataset.acao === 'parar') SV.sons.pararTudo();
+      const jogUids = () => Object.keys(D.users).filter(u => !ehGM(u) && u !== SV.me.uid);
+      if (b.dataset.acao === 'parar') { SV.sons.pararTudo(jogUids()); SV.toast('Todos os sons parados.'); }
+      if (b.dataset.acao === 'parar-amb') SV.db.update('sons/estado', { loops: null, auto: null });
+      if (b.dataset.acao === 'parar-priv') { const f = b.closest('.cartao').querySelector('form[data-form="som-priv"]'); const us = f ? [...f.querySelectorAll('input[name=u]:checked')].map(x => x.value) : []; SV.sons.pararPrivado(us.length ? us : jogUids()); SV.toast('Som privado parado' + (us.length ? ' para ' + us.map(u => nomeDe(u).split(' ')[0]).join(', ') : ' para todos') + '.'); }
       if (b.dataset.acao === 'silencio') { SV.sons.ctx(); SV.sons.silencio(); }
       if (b.dataset.acao === 'voltar-som') SV.sons.voltarSom();
       if (b.dataset.acao === 'parar-efeito') SV.sons.pararEfeito();
