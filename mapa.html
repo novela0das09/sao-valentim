@@ -5707,7 +5707,11 @@ function iniciaPonte() {
   $('#b-add').onclick = () => {
     const [x, z] = pontoNovo();
     if (gm) { const n = porId.size + 1; PM.novaPeca(null, { nome: 'Figura ' + n, tipo: 'npc', x, z, cena: cenaAqui() === 'vale' ? '' : cenaAqui() }, true); }
-    else { const id = PM.novaPeca('pj_' + PM.me(), { nome: (window.parent.SV.meuNome?.() || 'Eu'), tipo: 'pj', dono: PM.me(), x, z, cena: cenaAqui() === 'vale' ? '' : cenaAqui() }, true); focoPend = id; }
+    else {
+      /* se o mestre já pôs a peça da ficha deste jogador, o "+" leva até ela em vez de criar uma figura genérica sem arte */
+      const minha = Object.entries(PM.pecas() || {}).find(([k, p]) => k.startsWith('f_') && p && p.dono === PM.me() && p.tipo === 'pj');
+      if (minha) { const s = porId.get(minha[0]); if (s) olharPeca(s); else focoPend = minha[0]; return; }
+      const id = PM.novaPeca('pj_' + PM.me(), { nome: (window.parent.SV.meuNome?.() || 'Eu'), tipo: 'pj', dono: PM.me(), x, z, cena: cenaAqui() === 'vale' ? '' : cenaAqui() }, true); focoPend = id; }
   };
   if (gm) document.querySelector('.hud.top').addEventListener('click', e => { if (e.target.closest('#b-sombra, #b-pers, #b-pistas, #b-fundo, #b-espiar') || (e.target.closest('#b-hora') && EL())) return; setTimeout(() => PM.setCena(estadoCena()), 0); });
   if (gm) {
