@@ -3739,7 +3739,7 @@ async function liberaPortas(c, andares, caixa) {
             best = dd; feito = new THREE.Vector3(x - cx0, 0, z - cz0); giro = gr; } } }
       const grupo = [it, ...(it.em || [])], quem = nome(it.o) + '@' + zs.map(z => z.tipo).join('+') + '(' + (it.r ? it.r[4] : 'extra') + ' ' + b.min.x.toFixed(1) + ',' + b.min.z.toFixed(1) + ' y' + (b.min.y - A.y).toFixed(1) + ')';
       if (feito) { log.movidos.push(quem + (giro ? ' girado' : '')); if (!soVer) { const cx0 = (b.min.x + b.max.x) / 2, cz0 = (b.min.z + b.max.z) / 2;
-          for (const g2 of grupo) { if (giro) { const px = g2.o.position.x - cx0, pz = g2.o.position.z - cz0; g2.o.position.x = cx0 - pz; g2.o.position.z = cz0 + px; g2.o.rotation.y += Math.PI / 2; }
+          for (const g2 of grupo) { if (giro) { const px = g2.o.position.x - cx0, pz = g2.o.position.z - cz0; g2.o.position.x = cx0 + pz; g2.o.position.z = cz0 - px; g2.o.rotation.y += Math.PI / 2; }
             g2.o.position.add(feito); g2.o.updateMatrixWorld(true); g2.b.setFromObject(g2.o); } } }
       else { log.tirados.push(quem); if (!soVer) for (const g2 of grupo) { A.gg.remove(g2.o); fora.add(g2); } }
     }
