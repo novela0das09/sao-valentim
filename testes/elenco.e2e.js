@@ -80,6 +80,16 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   await gm.evaluate(() => SV.elenco.mover('fbgfoe9t', { lugar: '_tonico', cena: 'c-tonico', sala: 'sala', oculto: false })); await sleep(900);
   ({ P, G } = await E());
   ok('Teste 4 (casa com mapa): Tonico em casa: nasce a cópia na Casa do Tonico e o vale fica com o marcador', !!P.c_fbgfoe9t_tonico && G.f_fbgfoe9t && G.f_fbgfoe9t.dentro === 'c-tonico');
+  // ---------- Mostrar a marca do mestre: o NPC dentro de casa aparece no ponto da marca (antes continuava invisível)
+  await gm.evaluate(() => SV.M.setVisivel('f_fbgfoe9t', true)); await sleep(900);
+  ({ P, G } = await E());
+  ok('Mostrar (marca ⌂): Tonico dentro de casa aparece aqui fora, no ponto da marca, e a cópia da casa some', P.f_fbgfoe9t && !P.f_fbgfoe9t.dentro && !G.f_fbgfoe9t && !P.c_fbgfoe9t_tonico, JSON.stringify(P.f_fbgfoe9t || G.f_fbgfoe9t || {}).slice(0, 120));
+  await gm.evaluate(() => SV.elenco.mover('fbgfoe9t', { lugar: '_fora', cena: null, sala: null, presenca: 'ausente' })); await sleep(900);
+  ({ P, G } = await E());
+  const xa = G.f_fbgfoe9t && G.f_fbgfoe9t.x, za = G.f_fbgfoe9t && G.f_fbgfoe9t.z;
+  await gm.evaluate(([x, z]) => SV.elenco.mostrarAqui('f_fbgfoe9t', x, z), [xa, za]); await sleep(900);
+  ({ P, G } = await E());
+  ok('Mostrar aqui (marca ✈): quem estava fora da cidade aparece onde a marca está', P.f_fbgfoe9t && !G.f_fbgfoe9t && Math.hypot(P.f_fbgfoe9t.x - xa, P.f_fbgfoe9t.z - za) < 0.05);
   await gm.evaluate(() => SV.elenco.mover('fbgfoe9t', { lugar: 'bar', cena: null, sala: null })); await sleep(900);
   ({ P, G } = await E());
   ok('Teste 4 (casa → estabelecimento): Tonico vai ao bar: a cópia da casa some dos jogadores e ele aparece no bar', !P.c_fbgfoe9t_tonico && !!G.c_fbgfoe9t_tonico && P.f_fbgfoe9t && Math.hypot(P.f_fbgfoe9t.x - 27, P.f_fbgfoe9t.z + 79) < 4);

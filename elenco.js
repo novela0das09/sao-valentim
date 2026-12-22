@@ -184,6 +184,13 @@
     return aplica({ [id]: loc }, 'manual');
   }
   function setOculto(id, oculto) { const a = E.local[id]; if (!a) return; return aplica({ [id]: Object.assign({}, a, { oculto: !!oculto }) }, oculto ? 'ocultou' : 'revelou'); }
+  /* mostrar aqui: a peça do mestre (dentro de um prédio, fora da cidade ou sem ponto no mapa) vira peça pública no ponto onde está, até o fim do período */
+  function mostrarAqui(pid, x, z) {
+    const id = entidadeDaPeca(pid), a = E.local[id]; if (!a) return;
+    const n = Object.assign({}, a, { oculto: false, presenca: 'presente', excecao: { ate: 'periodo', chave: E.estado.giro } });
+    if (!/^c_/.test(pid)) { n.cena = a.cena === 'estrada' ? 'estrada' : null; n.sala = null; n.x = r2(x); n.z = r2(z); if (n.lugar === '_fora') n.lugar = ''; delete n.cx; delete n.cz; delete n.cy; }
+    return aplica({ [id]: n }, 'revelou aqui');
+  }
   function setPresenca(id, p) { const a = E.local[id] || {}; return aplica({ [id]: Object.assign({}, a, { presenca: p }, { excecao: a.excecao || { ate: 'periodo', chave: E.estado.giro } }) }, 'presença'); }
   /* o mestre arrastou a peça: guarda o ponto exato até o NPC mudar de lugar */
   function ajustar(pid, x, z, y) {
@@ -395,6 +402,6 @@
   /* histórico só é lido quando a lista abre (pode crescer) */
   function lerHistorico() { if (!SV.isGM || E._hist) return; E._hist = true; SV.db.on('mestre/elenco/hist', v => { E.hist = obj(v); avisaMuda(); }); }
 
-  SV.elenco = { liga, esconderTodos, vista: () => { lerHistorico(); return vista(); }, clique, muda, ativo, gere, entidadeDaPeca, info, mover, setOculto, setPresenca, setPeriodo, proximoPeriodo, aplicarEtapa, reprojetar, verificar, importar, registrarPontos, ajustar, voltarRotina, projetar, textoLocal,
+  SV.elenco = { liga, esconderTodos, vista: () => { lerHistorico(); return vista(); }, clique, muda, ativo, gere, entidadeDaPeca, info, mover, setOculto, mostrarAqui, setPresenca, setPeriodo, proximoPeriodo, aplicarEtapa, reprojetar, verificar, importar, registrarPontos, ajustar, voltarRotina, projetar, textoLocal,
     periodo: () => E.estado.periodo, estado: () => Object.assign({}, E.estado), local: id => E.local[id] || null, pontos: () => E.pontos, NOME_P, REMANSO, _E: E };
 })();

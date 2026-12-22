@@ -5225,7 +5225,8 @@ function sincPecas(ps) {
     s.mat.opacity = p.visivel === false ? 0.5 : 1;
     /* marcador do mestre: o NPC está dentro de um prédio, fora da cidade ou numa casa sem ponto no mapa */
     const mk = p.dentro ? '⌂ ' : p.ausente ? '✈ ' : p.semPonto ? '? ' : '';
-    if (mk) { s.mat.opacity = 0.42; s.g.scale.setScalar(0.6); if (s.nome !== mk + nome) renomear(s, mk + nome); } else if (s.g.scale.x !== 1) s.g.scale.setScalar(1);
+    if (mk) { s.mat.opacity = 0.42; if (s.nome !== mk + nome) renomear(s, mk + nome); } // do mesmo tamanho dos outros: só fica translúcido e com o sinal no nome
+    if (s.g.scale.x !== 1) s.g.scale.setScalar(1);
     if (focoPend === id) { focoPend = null; setTimeout(() => olharPeca(s), 50); }
   }
   for (const [id, s] of [...porId]) if (!vistos.has(id)) { if (s.g.parent) s.g.parent.remove(s.g); const i = standees.indexOf(s); if (i >= 0) standees.splice(i, 1); if (arrasto === s) arrasto = null; porId.delete(id); }
@@ -5795,15 +5796,19 @@ function cartaoSoPers(st, xn) {
 function cartaoNPC(st) {
   const S = window.parent.SV, E = EL(), xn = dadosNPC(st), id = E && E.entidadeDaPeca(st.id), x = id && E.info(id); if (!x) { if (xn) cartaoSoPers(st, xn); return; }
   const l = x.loc || {}, vis = !l.oculto && l.presenca !== 'ausente', interior = /^c-/.test(l.cena || '') && !E.REMANSO.has(l.cena);
-  const d = abreCartao(`<div class="mk-t"><b>${esc(x.nome)}</b><span class="mk-dt">${vis ? 'jogadores veem' : 'oculto'}</span></div>
+  /* a peça clicada é a marca do mestre (o NPC está dentro de um prédio, fora da cidade ou sem ponto): "Mostrar" sozinho não a faria aparecer aqui */
+  const pd = st.dados || {}, marca = pd.dentro ? 'dentro do prédio' : pd.ausente ? 'fora da cidade' : pd.semPonto ? 'sem lugar no mapa' : '';
+  const tag = marca ? (pd.dentro && vis ? 'jogadores veem lá dentro' : 'só você vê · ' + marca) : vis ? 'jogadores veem' : 'oculto';
+  const botVis = marca ? `<button class="btn" type="button" data-k="aqui">Mostrar aqui</button>${pd.dentro ? `<button class="btn" type="button" data-k="vis">${vis ? 'Ocultar lá dentro' : 'Mostrar lá dentro'}</button>` : ''}` : `<button class="btn" type="button" data-k="vis">${vis ? 'Ocultar' : 'Mostrar'}</button>`;
+  const d = abreCartao(`<div class="mk-t"><b>${esc(x.nome)}</b><span class="mk-dt">${esc(tag)}</span></div>
     <div class="mk-l">📍 ${esc(x.texto)}${x.prov ? ' · <i>provisório</i>' : ''}</div>
     ${x.excecao ? `<div class="mk-d">${esc(x.excecao)}</div>` : ''}${x.previsto && x.diverge ? `<div class="mk-d">⟳ Pela rotina (${esc(E.NOME_P[E.periodo()])}): ${esc(x.previsto)}</div>` : ''}
     ${persHTML(xn)}
     ${x.social ? `<div class="mk-d"><b>DTs sociais:</b> Diplomacia ${esc(x.social.dipl || '—')} · Enganação ${esc(x.social.eng || '—')} · Intimidação ${esc(x.social.intim || '—')}${x.social.postura ? `<br>${esc(x.social.postura)}` : ''}</div>` : ''}
-    <div class="lin"><button class="btn" type="button" data-k="vis">${vis ? 'Ocultar' : 'Mostrar'}</button>${interior ? '<button class="btn" type="button" data-k="esp">Espiar dentro</button>' : ''}${x.excecao ? '<button class="btn" type="button" data-k="rot">Voltar à rotina</button>' : ''}${x.ficha ? '<button class="btn" type="button" data-k="fic">Ficha</button>' : ''}<button class="btn" type="button" data-k="lista">Mover / rotina</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
+    <div class="lin">${botVis}${interior ? '<button class="btn" type="button" data-k="esp">Espiar dentro</button>' : ''}${x.excecao ? '<button class="btn" type="button" data-k="rot">Voltar à rotina</button>' : ''}${x.ficha ? '<button class="btn" type="button" data-k="fic">Ficha</button>' : ''}<button class="btn" type="button" data-k="lista">Mover / rotina</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
   d.querySelector('[data-x]').onclick = fechaMarc;
   d.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; fechaMarc();
-    if (k === 'vis') E.setOculto(id, vis); else if (k === 'esp') espiar(true, l.cena); else if (k === 'rot') E.voltarRotina(id); else if (k === 'fic') S.F.abrir(id);
+    if (k === 'vis') E.setOculto(id, vis); else if (k === 'aqui') E.mostrarAqui(st.id, st.g.position.x, st.g.position.z); else if (k === 'esp') espiar(true, l.cena); else if (k === 'rot') E.voltarRotina(id); else if (k === 'fic') S.F.abrir(id);
     else if (k === 'lista') { S._.irAba('central'); S.central && S.central.ver && S.central.ver('elenco'); } });
 }
 
