@@ -3728,18 +3728,25 @@ async function liberaPortas(c, andares, caixa) {
         feito = v; break;
       }
       let giro = 0;
-      if (!feito && !naParede && sx * sz > 0.08) { // não deu para deslizar: o lugar livre mais perto no mesmo cômodo, de pé ou girado
-        const cx0 = (b.min.x + b.max.x) / 2, cz0 = (b.min.z + b.max.z) / 2, rr = it.r || caixa; let best = 1e9;
-        for (const gr of [0, 1]) { const hx = (gr ? sz : sx) / 2, hz = (gr ? sx : sz) / 2;
-          for (let x = rr[0] + 0.12 + hx; x <= rr[2] - 0.12 - hx + 1e-6; x += 0.1) for (let z = rr[1] + 0.12 + hz; z <= rr[3] - 0.12 - hz + 1e-6; z += 0.1) {
-            const dd = Math.hypot(x - cx0, z - cz0) + gr * 0.4; if (dd >= best) continue;
-            const nb = new THREE.Box3(new THREE.Vector3(x - hx, b.min.y, z - hz), new THREE.Vector3(x + hx, b.max.y, z + hz));
-            if (A.zonas.some(zz => cruza(nb, zz))) continue;
-            if (its.some(o2 => o2 !== it && !fora.has(o2) && !plano(o2) && !(it.em || []).includes(o2) && cruza3(nb, o2.b))) continue;
-            best = dd; feito = new THREE.Vector3(x - cx0, 0, z - cz0); giro = gr; } } }
+      if (!feito && !naParede && sx * sz > 0.08) { // não deu para deslizar: outro lugar no mesmo cômodo
+        const cx0 = (b.min.x + b.max.x) / 2, cz0 = (b.min.z + b.max.z) / 2, rr = it.r || caixa, ANG = { n: 0, s: Math.PI, o: Math.PI / 2, l: -Math.PI / 2 };
+        const enc = { n: b.min.z - rr[1], s: rr[3] - b.max.z, o: b.min.x - rr[0], l: rr[2] - b.max.x }, lado0 = Object.keys(enc).filter(k => enc[k] < 0.45).sort((p, q) => enc[p] - enc[q])[0];
+        let best = 1e9; const testa = (x, z, hx, hz, gr, extra) => { const dd = Math.hypot(x - cx0, z - cz0) + extra; if (dd >= best) return;
+          const nb = new THREE.Box3(new THREE.Vector3(x - hx, b.min.y, z - hz), new THREE.Vector3(x + hx, b.max.y, z + hz));
+          if (nb.min.x < rr[0] + 0.05 || nb.max.x > rr[2] - 0.05 || nb.min.z < rr[1] + 0.05 || nb.max.z > rr[3] - 0.05) return;
+          if (A.zonas.some(zz => cruza(nb, zz))) return;
+          if (its.some(o2 => o2 !== it && !fora.has(o2) && !plano(o2) && !(it.em || []).includes(o2) && cruza3(nb, o2.b))) return;
+          best = dd; feito = new THREE.Vector3(x - cx0, 0, z - cz0); giro = gr; };
+        if (lado0) { // encostado numa parede (armário, cama, estante): vai para outra parede livre, de costas para ela
+          const gap = Math.max(0.03, enc[lado0]);
+          for (const ld of ['n', 's', 'o', 'l']) { let gr = ANG[ld] - ANG[lado0]; gr = Math.atan2(Math.sin(gr), Math.cos(gr)); const troca = Math.abs(Math.abs(gr) - Math.PI / 2) < 0.1, hx = (troca ? sz : sx) / 2, hz = (troca ? sx : sz) / 2, ex = ld === lado0 ? 0 : 0.6;
+            if (ld === 'n' || ld === 's') { const z = ld === 'n' ? rr[1] + gap + hz : rr[3] - gap - hz; for (let x = rr[0] + 0.1 + hx; x <= rr[2] - 0.1 - hx + 1e-6; x += 0.1) testa(x, z, hx, hz, gr, ex); }
+            else { const x = ld === 'o' ? rr[0] + gap + hx : rr[2] - gap - hx; for (let z = rr[1] + 0.1 + hz; z <= rr[3] - 0.1 - hz + 1e-6; z += 0.1) testa(x, z, hx, hz, gr, ex); } } }
+        else for (const gr of [0, Math.PI / 2]) { const hx = (gr ? sz : sx) / 2, hz = (gr ? sx : sz) / 2; // solto no meio: o lugar livre mais perto, de pé ou girado
+          for (let x = rr[0] + 0.12 + hx; x <= rr[2] - 0.12 - hx + 1e-6; x += 0.1) for (let z = rr[1] + 0.12 + hz; z <= rr[3] - 0.12 - hz + 1e-6; z += 0.1) testa(x, z, hx, hz, gr, gr ? 0.4 : 0); } }
       const grupo = [it, ...(it.em || [])], quem = nome(it.o) + '@' + zs.map(z => z.tipo).join('+') + '(' + (it.r ? it.r[4] : 'extra') + ' ' + b.min.x.toFixed(1) + ',' + b.min.z.toFixed(1) + ' y' + (b.min.y - A.y).toFixed(1) + ')';
       if (feito) { log.movidos.push(quem + (giro ? ' girado' : '')); if (!soVer) { const cx0 = (b.min.x + b.max.x) / 2, cz0 = (b.min.z + b.max.z) / 2;
-          for (const g2 of grupo) { if (giro) { const px = g2.o.position.x - cx0, pz = g2.o.position.z - cz0; g2.o.position.x = cx0 + pz; g2.o.position.z = cz0 - px; g2.o.rotation.y += Math.PI / 2; }
+          for (const g2 of grupo) { if (giro) { const px = g2.o.position.x - cx0, pz = g2.o.position.z - cz0, cs = Math.cos(giro), sn = Math.sin(giro); g2.o.position.x = cx0 + px * cs + pz * sn; g2.o.position.z = cz0 - px * sn + pz * cs; g2.o.rotation.y += giro; }
             g2.o.position.add(feito); g2.o.updateMatrixWorld(true); g2.b.setFromObject(g2.o); } } }
       else { log.tirados.push(quem); if (!soVer) for (const g2 of grupo) { A.gg.remove(g2.o); fora.add(g2); } }
     }
