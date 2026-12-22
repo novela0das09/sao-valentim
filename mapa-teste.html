@@ -3738,7 +3738,7 @@ async function liberaPortas(c, andares, caixa) {
           if (its.some(o2 => o2 !== it && !fora.has(o2) && !plano(o2) && !(it.em || []).includes(o2) && cruza3(nb, o2.b))) return;
           best = dd; feito = new THREE.Vector3(x - cx0, 0, z - cz0); giro = gr; };
         if (lado0) { // encostado numa parede (armário, cama, estante): vai para outra parede livre, de costas para ela
-          const gap = Math.max(0.03, enc[lado0]);
+          const gap = Math.max(0.06, enc[lado0]);
           for (const ld of ['n', 's', 'o', 'l']) { let gr = ANG[ld] - ANG[lado0]; gr = Math.atan2(Math.sin(gr), Math.cos(gr)); const troca = Math.abs(Math.abs(gr) - Math.PI / 2) < 0.1, hx = (troca ? sz : sx) / 2, hz = (troca ? sx : sz) / 2, ex = ld === lado0 ? 0 : 0.6;
             if (ld === 'n' || ld === 's') { const z = ld === 'n' ? rr[1] + gap + hz : rr[3] - gap - hz; for (let x = rr[0] + 0.1 + hx; x <= rr[2] - 0.1 - hx + 1e-6; x += 0.1) testa(x, z, hx, hz, gr, ex); }
             else { const x = ld === 'o' ? rr[0] + gap + hx : rr[2] - gap - hx; for (let z = rr[1] + 0.1 + hz; z <= rr[3] - 0.1 - hz + 1e-6; z += 0.1) testa(x, z, hx, hz, gr, ex); } } }
