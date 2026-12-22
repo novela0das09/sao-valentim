@@ -59,6 +59,7 @@
     sub('local', v => { E.local = v; });
     sub('arquivo', v => { E.arquivo = v; });
     sub('social', v => { E.social = v; });
+    sub('copiasVis', v => { E.copiasVis = v; }); // cópias que o mestre mostrou por conta própria (valem até ele ocultar)
     SV.db.on('mestre/elenco/aba', v => { E.aba = obj(v); });
     sub('estado', v => { E.estado = Object.assign({ periodo: 'tarde', giro: 0, sessao: 1, etapa: '', auto: true, ativo: false }, v); });
   }
@@ -126,7 +127,7 @@
       const ac = ctx.pecas[cid] || ctx.pecasGM[cid] || {};
       const c = Object.assign({}, ac, ctx.base(id) || {});
       delete c.dentro; delete c.ausente; delete c.semPonto;
-      const pub = cid === alvo && publico;
+      const pub = (cid === alvo && publico) || !!(ctx.copiasVis || {})[cid]; // a cópia que o mestre mostrou aparece mesmo com ele em outro lugar
       if (cid === alvo) {
         const rc = (ctx.rotinaCen[cid] || {})[ctx.periodo] || ((ctx.periodo === 'manha' || ctx.periodo === 'tarde') && (ctx.rotinaCen[cid] || {}).dia) || null;
         const sala = (COMODOS[loc.cena] || {})[loc.sala] || (COMODOS[loc.cena] || {})._;
@@ -151,7 +152,7 @@
 
   function contexto() {
     const d = D();
-    return { pecas: d.pecas || {}, pecasGM: d.pecasGM || {}, base: id => (SV.M.pecaBase ? SV.M.pecaBase(id) : null), pontos: E.pontos, rotinaCen: E.rotinaCen || {}, periodo: E.estado.periodo };
+    return { pecas: d.pecas || {}, pecasGM: d.pecasGM || {}, base: id => (SV.M.pecaBase ? SV.M.pecaBase(id) : null), pontos: E.pontos, rotinaCen: E.rotinaCen || {}, periodo: E.estado.periodo, copiasVis: E.copiasVis || {} };
   }
 
   /* ---------------------------------------------------------- escrita (sempre um update só) */
@@ -190,6 +191,20 @@
     const n = Object.assign({}, a, { oculto: false, presenca: 'presente', excecao: { ate: 'periodo', chave: E.estado.giro } });
     if (!/^c_/.test(pid)) { n.cena = a.cena === 'estrada' ? 'estrada' : null; n.sala = null; n.x = r2(x); n.z = r2(z); if (n.lugar === '_fora') n.lugar = ''; delete n.cx; delete n.cz; delete n.cy; }
     return aplica({ [id]: n }, 'revelou aqui');
+  }
+  /* mostrar ou ocultar a peça clicada, seja ela qual for: o corpo no vale, a marca do mestre ou qualquer cópia nos prédios */
+  function mostrarPeca(pid, on, x, z) {
+    const id = entidadeDaPeca(pid), a = E.local[id]; if (!a) return;
+    if (/^c_/.test(pid)) {
+      const interior = /^c-/.test(String(a.cena || '')) && !REMANSO.has(a.cena) && a.presenca !== 'ausente', alvo = interior ? 'c_' + id + '_' + a.cena.slice(2) : '';
+      E.copiasVis = Object.assign({}, E.copiasVis || {}); if (on && pid !== alvo) E.copiasVis[pid] = true; else delete E.copiasVis[pid];
+      const ex = { ['mestre/elenco/copiasVis/' + pid]: on && pid !== alvo ? true : null };
+      if (pid === alvo) return aplica({ [id]: Object.assign({}, a, { oculto: !on }) }, on ? 'revelou' : 'ocultou', ex);
+      return aplica({ [id]: a }, on ? 'mostrou a cópia' : 'ocultou a cópia', ex);
+    }
+    const pm = (D().pecasGM || {})[pid];
+    if (on && pm && (pm.dentro || pm.ausente || pm.semPonto)) return mostrarAqui(pid, x != null ? x : +pm.x || 0, z != null ? z : +pm.z || 0);
+    return setOculto(id, !on);
   }
   function setPresenca(id, p) { const a = E.local[id] || {}; return aplica({ [id]: Object.assign({}, a, { presenca: p }, { excecao: a.excecao || { ate: 'periodo', chave: E.estado.giro } }) }, 'presença'); }
   /* o mestre arrastou a peça: guarda o ponto exato até o NPC mudar de lugar */
@@ -402,6 +417,6 @@
   /* histórico só é lido quando a lista abre (pode crescer) */
   function lerHistorico() { if (!SV.isGM || E._hist) return; E._hist = true; SV.db.on('mestre/elenco/hist', v => { E.hist = obj(v); avisaMuda(); }); }
 
-  SV.elenco = { liga, esconderTodos, vista: () => { lerHistorico(); return vista(); }, clique, muda, ativo, gere, entidadeDaPeca, info, mover, setOculto, mostrarAqui, setPresenca, setPeriodo, proximoPeriodo, aplicarEtapa, reprojetar, verificar, importar, registrarPontos, ajustar, voltarRotina, projetar, textoLocal,
+  SV.elenco = { liga, esconderTodos, vista: () => { lerHistorico(); return vista(); }, clique, muda, ativo, gere, entidadeDaPeca, info, mover, setOculto, mostrarAqui, mostrarPeca, setPresenca, setPeriodo, proximoPeriodo, aplicarEtapa, reprojetar, verificar, importar, registrarPontos, ajustar, voltarRotina, projetar, textoLocal,
     periodo: () => E.estado.periodo, estado: () => Object.assign({}, E.estado), local: id => E.local[id] || null, pontos: () => E.pontos, NOME_P, REMANSO, _E: E };
 })();

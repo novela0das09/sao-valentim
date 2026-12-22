@@ -663,9 +663,7 @@
       if (!SV.isGM) return;
       /* NPC do elenco: mostrar ou esconder passa pelo local lógico (as outras representações acompanham) */
       if (SV.elenco && SV.elenco.gere(SV.elenco.entidadeDaPeca(id))) {
-        const pm = D.pecasGM[id]; // marca do mestre (dentro de um prédio, fora da cidade, sem ponto): mostrar = aparecer onde a marca está
-        if (on && pm && (pm.dentro || pm.ausente || pm.semPonto) && pm.x != null) { await SV.elenco.mostrarAqui(id, +pm.x, +pm.z); return; }
-        await SV.elenco.setOculto(SV.elenco.entidadeDaPeca(id), !on); return; }
+        await SV.elenco.mostrarPeca(id, on); return; } // cópia, marca do mestre ou corpo no vale: cada peça se mostra por conta própria
       const de = on ? 'pecas_gm/' : 'pecas/', para = on ? 'pecas/' : 'pecas_gm/';
       const p = (on ? D.pecasGM : D.pecas)[id];
       if (!p) return;
@@ -706,7 +704,7 @@
       p.inert = k !== a;
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
-    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=79' + location.search.replace('?', '&'); }
+    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=80' + location.search.replace('?', '&'); }
     if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=43' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();

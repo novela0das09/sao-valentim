@@ -77,6 +77,18 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   ({ P, G } = await E());
   ok('Teste 2 (sincronização): Lúcia na praça: a peça do vale vira o corpo público no ponto da praça', P.f_fe9xsbrn && Math.hypot(P.f_fe9xsbrn.x + 12, P.f_fe9xsbrn.z + 70) < 4 && !G.f_fe9xsbrn);
   ok('Teste 4 (movimentação): a cópia da pousada deixa de indicar presença (só o mestre a vê)', !P.c_fe9xsbrn_pousada && !!G.c_fe9xsbrn_pousada);
+  // ---------- cópia mostrada por conta própria: Lúcia na praça e, mesmo assim, a cópia da pousada aparece
+  await gm.evaluate(() => SV.elenco.mostrarPeca('c_fe9xsbrn_pousada', true)); await sleep(900);
+  ({ P, G } = await E());
+  ok('Mostrar esta cópia: a cópia da pousada aparece com a Lúcia na praça (as duas públicas)', !!P.c_fe9xsbrn_pousada && !G.c_fe9xsbrn_pousada && !!P.f_fe9xsbrn);
+  await gm.evaluate(() => SV.elenco.mover('fe9xsbrn', { lugar: 'bar', cena: null, sala: null })); await sleep(900);
+  ({ P, G } = await E());
+  ok('A cópia mostrada continua visível quando ela muda de lugar', !!P.c_fe9xsbrn_pousada);
+  await gm.evaluate(() => SV.elenco.mostrarPeca('c_fe9xsbrn_pousada', false)); await sleep(900);
+  ({ P, G } = await E());
+  ok('Ocultar esta cópia: volta a ser só do mestre', !P.c_fe9xsbrn_pousada && !!G.c_fe9xsbrn_pousada);
+  await gm.evaluate(() => SV.elenco.mover('fe9xsbrn', { lugar: 'praca', cena: null, sala: null })); await sleep(900);
+  ({ P, G } = await E());
   await gm.evaluate(() => SV.elenco.mover('fbgfoe9t', { lugar: '_tonico', cena: 'c-tonico', sala: 'sala', oculto: false })); await sleep(900);
   ({ P, G } = await E());
   ok('Teste 4 (casa com mapa): Tonico em casa: nasce a cópia na Casa do Tonico e o vale fica com o marcador', !!P.c_fbgfoe9t_tonico && G.f_fbgfoe9t && G.f_fbgfoe9t.dentro === 'c-tonico');
