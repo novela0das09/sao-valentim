@@ -2815,7 +2815,7 @@ function montaEstrada() {
   for (const z of [ESTR.z0, ESTR.z1]) caixaE(teto, L, 0.34, 0.07, xc, ESTR.teto - 0.17, z, tinta);
   for (const z of [ESTR.z0 + 0.25, ESTR.z1 - 0.25]) caixaE(teto, L - 2, 0.05, 0.45, xc - 0.6, ESTR.teto - 0.42, z, new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 0.8 }), false);
   for (let x = ESTR.x0 + 1; x < ESTR.x1 - 1; x += 2.2) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.03, 0.12), new THREE.MeshStandardMaterial({ color: 0x333, emissive: 0xffe3b0, emissiveIntensity: 0.3 })); l.position.set(x, ESTR.teto - 0.02, zb); teto.add(l); }
-  for (const x of [-3, 2]) { const l = new THREE.PointLight(0xffd9a0, 0, 6, 1.8); l.position.set(x, ESTR.teto - 0.3, zb); bus.add(l); E_.luzInt.push(l); }
+  for (const x of [-4.2, -0.6, 3]) { const l = new THREE.PointLight(0xffd9a0, 0, 7.5, 1.6); l.position.set(x, ESTR.teto - 0.3, zb); bus.add(l); E_.luzInt.push(l); }
 
   /* luzes e céu */
   estrHemi = new THREE.HemisphereLight(0xc9d2d0, 0x3b3a2c, 1.3); estrCena.add(estrHemi);
@@ -2845,10 +2845,10 @@ function aplicaLuzEstr() {
   estrCena.fog = noite ? fogEstrNoite : nevoaOn ? fogEstrDia : fogEstrLeve;
   estrCena.background = new THREE.Color(noite ? 0x07090b : 0x949c9e); aplicaLuzEstr.ceu ||= ceuNublado(estrCena);
   if (HZ.estr) HZ.estr.material.map = noite ? HZ.estr.userData.n : HZ.estr.userData.d;
-  estrHemi.color.set(noite ? 0x6f8592 : 0xd3dad6); estrHemi.groundColor.set(noite ? 0x111210 : 0x3d3b2e); estrHemi.intensity = noite ? 0.5 : 1.12;
+  estrHemi.color.set(noite ? 0x6f8592 : 0xd3dad6); estrHemi.groundColor.set(noite ? 0x111210 : 0x3d3b2e); estrHemi.intensity = noite ? 0.72 : 1.25;
   estrSol.color.set(noite ? 0x9fb0bc : 0xdfe2e1); estrSol.intensity = noite ? 0.34 : 0.68;
   for (const f of E_.faroisL) f.intensity = noite ? 14 : 0;
-  for (const l of E_.luzInt) l.intensity = noite ? 1.6 : 0.3;
+  for (const l of E_.luzInt) l.intensity = noite ? 3.2 : 1.1;
   if (E_.carro) E_.carro.userData.farol.intensity = noite ? 10 : 0;
   if (E_.janela) E_.janela.material.emissiveIntensity = noite ? 1.2 : 0;
   if (E_.painel) E_.painel.material.emissiveIntensity = noite ? 0.6 : 0.05;
@@ -3031,15 +3031,17 @@ async function montaInstCen(id) {
   }
   COL.lista.delete(c.cena);
 }
+/* cenários e ônibus: a exposição do vale (0,76 de dia) deixava casas e ônibus escuros demais; aqui ela sobe só enquanto se desenha o cenário */
+function renderClaro(cena, k) { const e0 = renderer.toneMappingExposure; renderer.toneMappingExposure = e0 * k; try { renderer.render(cena, camera); } finally { renderer.toneMappingExposure = e0; } }
 function aplicaLuzCen(c) {
   c.luzAt = noite + '|' + nevoaOn;
   if (c.raio) { // neblina total em volta: perto se vê, longe some na névoa
     const cor = c.nevoaVerde ? (noite ? 0x0e1612 : 0x26352e) : corNevoa(); c.fogR ||= new THREE.Fog(cor, 1, 2); c.fogR.color.set(cor); const k = c.interno ? 1.6 : 1; c.fogR.near = c.raio * (nevoaOn ? 0.7 : 0.9) * k; c.fogR.far = c.raio * (nevoaOn ? 1.8 : 2.2) * k;
     c.cena.fog = c.fogR; c.cena.background = new THREE.Color(cor); if (!c.interno) c.ceuM ||= ceuNublado(c.cena); for (const p of c.paredesNevoa || []) p.material.color.set(cor);
   } else { c.cena.fog = noite ? c.fogN : nevoaOn ? c.fogD : c.fogL; c.cena.background = new THREE.Color(noite ? 0x07090b : (c.ceu ?? 0x949c9e)); c.ceuM ||= ceuNublado(c.cena); }
-  if (c.interno) { c.hemi.intensity = noite ? 0.5 : 0.72; c.sol.intensity = noite ? 0.1 : 0.48; }
-  else { c.hemi.color.set(noite ? 0x62737c : 0xc8cecf); c.hemi.groundColor.set(noite ? 0x101211 : 0x3a3a33); c.hemi.intensity = noite ? 0.62 : 1.3; c.sol.color.set(noite ? 0x9fb0bc : 0xdfe2e1); c.sol.intensity = noite ? 0.38 : 0.8; }
-  for (const x of c.luzes || []) x.l.intensity = (noite ? 1 : 0.35) * x.i;
+  if (c.interno) { c.hemi.intensity = noite ? 0.7 : 0.95; c.sol.intensity = noite ? 0.16 : 0.55; }
+  else { c.hemi.color.set(noite ? 0x6e808a : 0xc8cecf); c.hemi.groundColor.set(noite ? 0x26241f : 0x4a4840); c.hemi.intensity = noite ? 0.95 : 1.55; c.sol.color.set(noite ? 0x9fb0bc : 0xdfe2e1); c.sol.intensity = noite ? 0.42 : 0.85; }
+  for (const x of c.luzes || []) x.l.intensity = (noite ? 1.7 : 0.9) * x.i;
   c.luz?.(c);
 }
 function quadroCen(t, dt) {
@@ -4865,12 +4867,12 @@ function frame() {
   agua.material.normalMap.offset.set(t * 0.004, t * 0.003); sky.material.uniforms.uT.value = t;
   if (modoCen) {
     quadroCen(t, dt);
-    try { renderer.render(CEN[modoCen].cena, camera); } catch (e) { if (!frame.avisou) { frame.avisou = true; console.error(e); } }
+    try { renderClaro(CEN[modoCen].cena, CEN[modoCen].interno ? 1.15 : noite ? 1.3 : 1.45); } catch (e) { if (!frame.avisou) { frame.avisou = true; console.error(e); } }
     return;
   }
   if (modoEstr) {
     quadroEstrada(t, dt);
-    try { renderer.render(estrCena, camera); } catch (e) { if (!frame.avisou) { frame.avisou = true; console.error(e); } }
+    try { renderClaro(estrCena, noite ? 1.2 : 1.35); } catch (e) { if (!frame.avisou) { frame.avisou = true; console.error(e); } }
     return;
   }
   if (modoMata) {
@@ -5567,7 +5569,7 @@ function iniciaMarcadores(gm) {
       MARC.modo = null; MARC.alvoMover = null; avisoMarc(null); return;
     }
     const h = marcadorClicado(e);
-    if (!h) { if (gm && EL()) { const st = pegar(e); if (st && st.dados && st.dados.tipo !== 'pj') { cartaoNPC(st); return; } } if (gm && cenaAqui() === 'vale') { const pt = pontoClicado(e), pr = pt && portaPerto(pt.x, pt.z); if (pr) cartaoPorta(pr); } return; }
+    if (!h) { if (gm) { const st = pegar(e); if (st && st.dados && st.dados.tipo !== 'pj') { cartaoNPC(st); return; } } if (gm && cenaAqui() === 'vale') { const pt = pontoClicado(e), pr = pt && portaPerto(pt.x, pt.z); if (pr) cartaoPorta(pr); } return; }
     if (h.tipo === 'pista' && gm) dlgPista(h.id);
     else if (h.tipo === 'objeto' && gm) dlgObjetoGM(h.id);
   });
@@ -5683,13 +5685,22 @@ function sairParaRua() {
   if (!PM.espiar && PM.isGM && PM.isGM()) PM.setCena(estadoCena());
   pintaFaixa();
 }
+/* personalidade e como interpretar (mesmo texto da dica do mouse); inimigo fora do elenco ganha um cartão só com isso */
+const persHTML = xn => xn ? `${xn.prof ? `<div class="mk-d"><b>Quem é:</b> ${esc(xn.prof)}</div>` : ''}${xn.pers ? `<div class="mk-d"><b>Personalidade:</b> ${esc(xn.pers)}</div>` : ''}${xn.interp ? `<div class="mk-d mk-i">🎭 ${esc(xn.interp)}</div>` : ''}${xn.vazio ? '<div class="mk-l">Sem personalidade cadastrada: preencha na ficha.</div>' : ''}` : '';
+function cartaoSoPers(st, xn) {
+  const S = window.parent.SV, fid = st.dados && st.dados.ficha;
+  const d = abreCartao(`<div class="mk-t"><b>${esc(xn.nome)}</b><span class="mk-dt">${esc(xn.tag)}</span></div>${persHTML(xn)}
+    <div class="lin">${fid ? '<button class="btn" type="button" data-k="fic">Ficha</button>' : ''}<span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
+  d.querySelector('[data-x]').onclick = fechaMarc;
+  d.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; fechaMarc(); if (k === 'fic' && fid) S.F.abrir(fid); });
+}
 function cartaoNPC(st) {
-  const S = window.parent.SV, E = S.elenco, id = E.entidadeDaPeca(st.id), x = E.info(id); if (!x) return;
+  const S = window.parent.SV, E = EL(), xn = dadosNPC(st), id = E && E.entidadeDaPeca(st.id), x = id && E.info(id); if (!x) { if (xn) cartaoSoPers(st, xn); return; }
   const l = x.loc || {}, vis = !l.oculto && l.presenca !== 'ausente', interior = /^c-/.test(l.cena || '') && !E.REMANSO.has(l.cena);
   const d = abreCartao(`<div class="mk-t"><b>${esc(x.nome)}</b><span class="mk-dt">${vis ? 'jogadores veem' : 'oculto'}</span></div>
     <div class="mk-l">📍 ${esc(x.texto)}${x.prov ? ' · <i>provisório</i>' : ''}</div>
     ${x.excecao ? `<div class="mk-d">${esc(x.excecao)}</div>` : ''}${x.previsto && x.diverge ? `<div class="mk-d">⟳ Pela rotina (${esc(E.NOME_P[E.periodo()])}): ${esc(x.previsto)}</div>` : ''}
-    <div class="mk-d"><b>Aparece em:</b> ${x.reps.map(r => esc(r.onde) + (r.publica ? '' : ' (só você)')).join(' · ')}</div>
+    ${persHTML(xn)}
     ${x.social ? `<div class="mk-d"><b>DTs sociais:</b> Diplomacia ${esc(x.social.dipl || '—')} · Enganação ${esc(x.social.eng || '—')} · Intimidação ${esc(x.social.intim || '—')}${x.social.postura ? `<br>${esc(x.social.postura)}` : ''}</div>` : ''}
     <div class="lin"><button class="btn" type="button" data-k="vis">${vis ? 'Ocultar' : 'Mostrar'}</button>${interior ? '<button class="btn" type="button" data-k="esp">Espiar dentro</button>' : ''}${x.excecao ? '<button class="btn" type="button" data-k="rot">Voltar à rotina</button>' : ''}${x.ficha ? '<button class="btn" type="button" data-k="fic">Ficha</button>' : ''}<button class="btn" type="button" data-k="lista">Mover / rotina</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
   d.querySelector('[data-x]').onclick = fechaMarc;
