@@ -3727,9 +3727,9 @@ async function liberaPortas(c, andares, caixa) {
         if (its.some(o2 => o2 !== it && !fora.has(o2) && !plano(o2) && !(it.em || []).includes(o2) && !antes.includes(o2) && cruza3(nb, o2.b))) continue;
         feito = v; break;
       }
-      const grupo = [it, ...(it.em || [])];
-      if (feito) { log.movidos.push(nome(it.o)); if (!soVer) for (const g2 of grupo) { g2.o.position.add(feito); g2.b.translate(feito); } }
-      else { log.tirados.push(nome(it.o)); if (!soVer) for (const g2 of grupo) { A.gg.remove(g2.o); fora.add(g2); } }
+      const grupo = [it, ...(it.em || [])], quem = nome(it.o) + '@' + zs.map(z => z.tipo).join('+') + '(' + (it.r ? it.r[4] : 'extra') + ' ' + b.min.x.toFixed(1) + ',' + b.min.z.toFixed(1) + ' y' + (b.min.y - A.y).toFixed(1) + ')';
+      if (feito) { log.movidos.push(quem); if (!soVer) for (const g2 of grupo) { g2.o.position.add(feito); g2.b.translate(feito); } }
+      else { log.tirados.push(quem); if (!soVer) for (const g2 of grupo) { A.gg.remove(g2.o); fora.add(g2); } }
     }
   }
   if (!soVer && (log.movidos.length || log.tirados.length)) COL.lista.delete(c.cena);
@@ -3742,7 +3742,7 @@ function predio(c, o) {
   AND.forEach((A, ia) => {
     const gg = new THREE.Group(); g.add(gg); const porao = A.y < -0.5, H = A.h ?? (porao ? 2.7 : 3.2);
     /* passagens deste andar (portas e escadas): nada da mobília pode ficar nelas; conferido em liberaPortas quando os modelos carregam */
-    const zonas = [], objs = [], zona = (ax, az, bx, bz, eixo) => zonas.push({ x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz), eixo });
+    const zonas = [], objs = [], zona = (ax, az, bx, bz, eixo, tipo = 'rua') => zonas.push({ x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz), eixo, tipo });
     c.andares.push({ y: A.y, h: H, g: gg, nome: A.nome });
     const furo = escadas.find(e => Math.abs(e.y1 - A.y) < 0.01); // a escada que chega neste andar abre um buraco no piso dele
     const portasF = A.portas || (A.y === 0 ? [{ lado: 's', pos: W / 2, l: 1.4, h: 2.5 }] : []);
@@ -3750,8 +3750,8 @@ function predio(c, o) {
       if (p.lado === 'n') zona(X0 + p.pos - l, Z0, X0 + p.pos + l, Z0 + pr, 'x'); else if (p.lado === 's') zona(X0 + p.pos - l, Z0 + D - pr, X0 + p.pos + l, Z0 + D, 'x');
       else if (p.lado === 'o') zona(X0, Z0 + D - p.pos - l, X0 + pr, Z0 + D - p.pos + l, 'z'); else zona(X0 + W - pr, Z0 + D - p.pos - l, X0 + W, Z0 + D - p.pos + l, 'z'); }
     for (const e of escadas) { const zb = e.z1, zt = e.z0, sg = Math.sign(e.z1 - e.z0) || 1, ex0 = e.x0 - 0.15, ex1 = e.x1 + 0.15;
-      if (Math.abs(e.y0 - A.y) < 0.05) { zona(ex0, Math.min(zb, zt) - 0.15, ex1, Math.max(zb, zt) + 0.15, 'x'); zona(ex0, zb, ex1, zb + sg * 1.2, 'x'); }
-      if (Math.abs(e.y1 - A.y) < 0.05) { zona(ex0, Math.min(zb, zt) - 0.15, ex1, Math.max(zb, zt) + 0.15, 'x'); zona(ex0, zt, ex1, zt - sg * 0.9, 'x'); } }
+      if (Math.abs(e.y0 - A.y) < 0.05) { zona(ex0, Math.min(zb, zt) - 0.15, ex1, Math.max(zb, zt) + 0.15, 'x', 'escada'); zona(ex0, zb, ex1, zb + sg * 1.2, 'x', 'escada'); }
+      if (Math.abs(e.y1 - A.y) < 0.05) { zona(ex0, Math.min(zb, zt) - 0.15, ex1, Math.max(zb, zt) + 0.15, 'x', 'escada'); zona(ex0, zt, ex1, zt - sg * 0.9, 'x', 'escada'); } }
     const jan = porao ? [] : (A.janelas || ['n', 's', 'o', 'l'].flatMap(l => { const comp = l === 'n' || l === 's' ? W : D, k = Math.floor(comp / 3.2); return Array.from({ length: k }, (_, i) => ({ lado: l, pos: (i + 0.5) * comp / k, l: 1.1 })).filter(j => !portasF.some(p => p.lado === j.lado && Math.abs(p.pos - j.pos) < 1.4)); }));
     CX.sala(c, gg, X0, Z0, W, D, { y: A.y, h: H, piso: porao ? pisoPorao : (A.piso || piso), parede: porao ? parPorao : parFora, portas: portasF, janelas: jan, teto: false, buraco: furo ? [furo.x0, furo.z0, furo.x1, furo.z1] : null });
     if (porao) { // porão: vigas de madeira no teto, esteios, pedras saltadas da parede e teias nos cantos
@@ -3806,7 +3806,7 @@ function predio(c, o) {
           return k; };
         let melhor = L / 2, cm = custo(L / 2); if (cm > 0.03) for (let s = 0.62; s <= L - 0.62 + 1e-6; s += 0.1) { const k = custo(s); if (k < cm - 1e-6) { cm = k; melhor = s; } }
         CX.divisoria(gg, w.ax, w.az, w.bx, w.bz, { y: A.y, h: H, mat: w.m, porta: melhor / L });
-        const [x0, z0, x1, z1] = zr(melhor), PZ = 1.0; if (vert) zona(x0 - (PZ - PP), z0, x1 + (PZ - PP), z1, 'z'); else zona(x0, z0 - (PZ - PP), x1, z1 + (PZ - PP), 'x'); } }
+        const [x0, z0, x1, z1] = zr(melhor), PZ = 1.0; if (vert) zona(x0 - (PZ - PP), z0, x1 + (PZ - PP), z1, 'z', 'porta'); else zona(x0, z0 - (PZ - PP), x1, z1 + (PZ - PP), 'x', 'porta'); } }
     { const n1 = gg.children.length; A.extra?.(gg, A.y, H); for (let k = n1; k < gg.children.length; k++) objs.push({ o: gg.children[k], r: null }); }
     livres.push({ y: A.y, gg, zonas, objs });
     if (ia === AND.length - 1) { // o forro do último andar e o telhado
