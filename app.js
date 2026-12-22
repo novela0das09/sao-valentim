@@ -83,7 +83,7 @@
     db.on('users', v => { D.users = v || {}; D.usersOk = true; avisa('users'); render.mesa(); render.voz(); });
     db.update('online/' + me, { t: Date.now() }).catch(() => {});
     db.onDisconnectRemove('online/' + me);
-    db.on('online', v => { D.online = v || {}; render.mesa(); });
+    db.on('online', v => { D.online = v || {}; render.mesa(); const el = document.getElementById('sons-ouvem'); if (el) el.innerHTML = htmlOuvem(); });
     db.on('mesa/mestres', v => { SV.mestres = v || {}; });
     const fichas = v => {
       const novo = {};
@@ -937,7 +937,7 @@
         <div class="acoes"><button class="btn sm" type="button" data-acao="parar-amb">Desligar ambientes</button><button class="btn sm red" type="button" data-acao="parar" title="Para ambientes, música, efeito e os sons privados de todo mundo">Parar todos os sons</button></div></div>
         <div class="cartao"><h2>Efeitos <small>tocam uma vez para todos</small></h2><div class="pads">${efe.map(x => pad(x, 'efeito')).join('')}</div>
           <div class="acoes"><button class="btn sm" type="button" data-acao="parar-efeito">Parar efeito</button></div></div>
-        ${cartaoPrivado()}${cartaoAuto()}` :
+        ${cartaoPrivado()}${cartaoAuto()}<div class="cartao"><h2>Como cada um está ouvindo <small>atualiza sozinho</small></h2><div id="sons-ouvem">${htmlOuvem()}</div></div>` :
         `<div class="cartao"><h2>Tocando agora</h2>${tocando.length ? `<div class="lista">${tocando.map(n => `<div class="rol"><b>${esc(n)}</b></div>`).join('')}</div>` : '<p class="vazio">Silêncio no vale.</p>'}</div>`}
       </div><div class="col">
       ${gm ? `<div class="cartao"><h2>Volume da mesa <small>vale para todos</small></h2>
@@ -1013,6 +1013,14 @@
     });
   }
 
+  /* o som no aparelho de cada jogador online (cada um relata em online/<uid>/som): para achar quem não está ouvindo e por quê */
+  function htmlOuvem() {
+    const l = Object.entries(D.online || {}).filter(([u]) => u !== SV.me.uid && !ehGM(u));
+    if (!l.length) return '<p class="vazio">Nenhum jogador online.</p>';
+    return l.map(([u, o]) => { const s = (o && o.som) || null, nome = esc((D.users[u] || {}).nome || 'Alguém');
+      const prob = !s ? 'versão antiga do site: precisa atualizar a página (F5)' : s.ac !== 'running' ? 'som travado pelo navegador: precisa clicar em qualquer lugar da página' : s.mudo ? 'silenciou os sons no próprio aparelho (aba Sons → desmarcar "Silenciar")' : s.meu < 0.15 ? '"Meu volume" quase zerado no aparelho' : s.mus === 'falhou' ? 'a música não carregou no aparelho; tenta de novo sozinho a cada 20 s' : s.mus === 'carregando' ? 'baixando a música…' : '';
+      return `<div class="rol"><b>${nome}</b> <small style="color:${prob && !/baixando/.test(prob) ? 'var(--red,#c44)' : 'inherit'}">${prob || 'ouvindo normalmente' + (s.meu !== 1 ? ' · meu volume ' + Math.round(s.meu * 100) + '%' : '')}</small></div>`; }).join('');
+  }
   /* ---------- call ---------- */
   render.voz = () => {
     const V = SV.voz, b = $('#b-voz');

@@ -171,13 +171,21 @@
     ac: null, master: null, vol: 0.8, mudo: !!SV.ls.get('somMudo', false), bloqueado: false, meu: clamp(+SV.ls.get('meuVol', 1) || 0, 0, 1.5), // meu: volume só deste aparelho, por cima do volume da mesa
     musVol: 0.7, musG: null, musH: null, musN: '',
     lib: {}, estado: {}, tocando: new Map(), buffers: new Map(), ultimoEfeito: SV.ls.get('somUltimo', ''), listeners: new Set(),
-    avisa() { for (const f of this.listeners) try { f(); } catch {} },
+    avisa() { for (const f of this.listeners) try { f(); } catch {} this.relata(); },
+    /* como este aparelho está ouvindo (o mestre vê na aba Sons): som liberado, silenciado, volume próprio, música carregada */
+    relata() {
+      if (!SV.me || !SV.me.uid || SV.isGM) return; clearTimeout(this.tRel);
+      this.tRel = setTimeout(() => { const m = this.musicaAtual();
+        const som = { ac: this.ac ? this.ac.state : 'sem', mudo: !!this.mudo, meu: this.meu, mus: !m ? '' : m.id.startsWith('y:') ? (this.ytPronto ? 'ok' : 'carregando') : (this.musEst || 'carregando'), v: 15, t: Date.now() };
+        SV.db.update('online/' + SV.me.uid, { som }).catch(() => {}); }, 1500);
+    },
     onChange(f) { this.listeners.add(f); return () => this.listeners.delete(f); },
     ctx() {
       if (!this.ac) {
         const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
         this.ac = new A(); this.master = this.ac.createGain(); this.master.connect(this.ac.destination);
         this.musG = this.ac.createGain(); this.musG.connect(this.master); this.aplicaVol();
+        this.ac.onstatechange = () => { this.bloqueado = this.ac.state !== 'running'; if (!this.bloqueado) this.aplica(); this.avisa(); }; // liberou ou travou de novo (celular, troca de aba)
       }
       if (this.ac.state === 'suspended') this.ac.resume().then(() => { this.bloqueado = false; this.avisa(); }).catch(() => {});
       this.bloqueado = this.ac.state !== 'running';
@@ -203,7 +211,8 @@
       /* sons automáticos: as regras ficam na mesa; só o mestre aplica (evita ordens repetidas) */
       SV.db.on('sons/auto', v => { this.auto = v || {}; this.avisa(); this.autoAplica(); });
       SV.db.on('mesa/cena3d', v => { this.cena = v || null; this.autoAplica(); this.avisa(); });
-      const destrava = () => { this.ctx(); this.aplica(); };
+      const destrava = () => { this.ctx(); this.aplica(); this.relata(); };
+      setInterval(() => this.relata(), 20000);
       addEventListener('pointerdown', destrava, { passive: true }); addEventListener('keydown', destrava);
     },
     todos() { return [...SV.SONS_PRONTOS, ...Object.values(this.lib || {}).filter(x => x && x.id).sort((a, b) => (a.criado || 0) - (b.criado || 0))]; },
@@ -212,17 +221,16 @@
       if (this.buffers.has(id)) return this.buffers.get(id);
       const p = (async () => {
         const k = id.slice(2), it = (this.lib || {})[k] || {}, partes = Math.max(1, +it.partes || 1);
-        let dados = await cache.ler(id, it.criado);
-        if (!dados) {
+        let dados = await cache.ler(id, it.criado), doCache = !!dados;
+        const baixa = async () => {
           /* músicas grandes vêm em partes: sons_arq/k, sons_arq/k_p1, sons_arq/k_p2… */
           const ps = await Promise.all(Array.from({ length: partes }, (_, i) => SV.db.get('sons_arq/' + k + (i ? '_p' + i : ''))));
           if (ps.some(x => !x)) throw new Error('sem arquivo');
-          dados = ps.join('');
-          cache.gravar(id, it.criado, dados);
-        }
-        const bin = atob(String(dados).split(',').pop()), a = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
-        return await this.ac.decodeAudioData(a.buffer);
+          const d = ps.join(''); cache.gravar(id, it.criado, d); return d; };
+        const decodifica = async d => { const bin = atob(String(d).split(',').pop()), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return await this.ac.decodeAudioData(a.buffer); };
+        if (!dados) dados = await baixa();
+        try { return await decodifica(dados); }
+        catch (e) { if (!doCache) throw e; cache.apagar(id); return await decodifica(await baixa()); } // cópia guardada no aparelho estragada: baixa de novo
       })();
       this.buffers.set(id, p);
       p.catch(() => this.buffers.delete(id));
@@ -269,7 +277,7 @@
        sons/estado/musica = { id, loop, n, t } tocando; { corte: true } corta seco; { silencio: true } some devagar */
     aplicaMusica() {
       const m = (this.estado && this.estado.musica) || null, n = m ? m.n || '' : '', quer = !!(m && m.id && !m.corte && !m.silencio);
-      if (n === this.musN && (quer === !!this.musH || this.musFalhou === n)) return;
+      if (n === this.musN && (quer === !!this.musH || (this.musFalhou === n && Date.now() - (this.musFalhouT || 0) < 20000))) return; // falhou: tenta de novo depois de 20 s
       this.musN = n;
       const velho = this.musH; this.musH = null;
       /* música pelo player oficial do YouTube (id 'y:<vídeo>'): um player só, pequeno e visível no canto */
@@ -278,8 +286,8 @@
       if (velho) velho.then(x => { if (!x) return; const rapido = m && m.corte; x.g.gain.setTargetAtTime(0.0001, this.ac.currentTime, rapido ? 0.03 : m && m.silencio && m.quieto ? 0.45 : 1.2); setTimeout(() => { try { x.parar(); } catch {} x.g.disconnect(); }, rapido ? 300 : 5000); });
       if (m && m.id && !m.corte && !m.silencio) {
         const h = this.toca(m.id, m.loop !== false, 1, this.musG);
-        this.musH = h;
-        h.then(x => { if (!x && this.musH === h) { this.musH = null; this.musFalhou = n; this.avisa(); } });
+        this.musH = h; this.musEst = 'carregando'; this.musFalhou = '';
+        h.then(x => { if (this.musH !== h) return; if (!x) { this.musH = null; this.musFalhou = n; this.musFalhouT = Date.now(); this.musEst = 'falhou'; setTimeout(() => this.aplica(), 20500); } else this.musEst = 'ok'; this.avisa(); });
       }
       this.avisa();
     },
