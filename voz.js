@@ -31,7 +31,10 @@
         if (this.joined && !this.peers[this.me]?.s) this.relink();
         this.sync(); this.avisa();
       });
-      addEventListener('pagehide', () => { if (this.joined) SV.db.remove('call/peers/' + this.me).catch(() => {}); });
+      /* trocar de aba ou de app não derruba a call: só sai de verdade quando a página fecha (no celular, a página pode ir para o cache e voltar) */
+      addEventListener('pagehide', e => { if (this.joined && !e.persisted) SV.db.remove('call/peers/' + this.me).catch(() => {}); });
+      const volta = () => { if (!this.joined || document.hidden) return; if (!this.peers[this.me]?.s) this.relink(); this.audioOn(); this.cura(true); };
+      document.addEventListener('visibilitychange', volta); addEventListener('pageshow', volta); addEventListener('online', volta);
     },
     avisa() { for (const f of this.listeners) try { f(); } catch {} },
     onChange(f) { this.listeners.add(f); return () => this.listeners.delete(f); },
@@ -84,6 +87,8 @@
       if (!this.joining) { this.joined = true; this.leave(); return; }
       this.joined = true; this.joining = false;
       clearInterval(this.meterT); this.meterT = setInterval(() => this.meter(), 140);
+      clearInterval(this.curaT); this.curaT = setInterval(() => this.cura(), 4000);
+      try { if ('mediaSession' in navigator && window.MediaMetadata) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Call · São Valentim do Vale', artist: 'Ordem Paranormal' }); navigator.mediaSession.playbackState = 'playing'; } } catch {}
       this.sync(); this.avisa();
       SV.toast(m.err || (this.C().prox ? 'Você entrou na call. Quem está perto da sua peça no mapa soa mais alto.' : 'Você entrou na call.'), m.err ? 'err' : '');
     },
@@ -96,7 +101,8 @@
       if (this.inboxOff) { this.inboxOff(); this.inboxOff = null; }
       SV.db.remove('call/peers/' + this.me).catch(() => {});
       SV.db.remove('call/sig/' + this.me).catch(() => {});
-      this.stopLocal(); clearInterval(this.meterT); this.fala.clear(); this.avisa();
+      this.stopLocal(); clearInterval(this.meterT); clearInterval(this.curaT); this.fala.clear(); this.avisa();
+      try { if ('mediaSession' in navigator) { navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.metadata = null; } } catch {}
     },
     stopLocal() { this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; this.track = null; try { this.ac?.close(); } catch {} this.ac = null; this.lan = null; },
     toggleMute() {
@@ -119,22 +125,40 @@
       this.mix();
     },
     conn(u, rs) {
-      const pc = new RTCPeerConnection({ iceServers: ICE });
-      const c = { uid: u, rs, pc, q: [], sender: null, gain: null, pan: null, an: null, audio: null, g: 0, st: 'new', tries: 0 };
+      /* servidor TURN (repassa o áudio quando a ligação direta não fecha: internet de celular, roteador fechado), configurado pelo mestre */
+      const extra = Array.isArray(this.cfg.ice) ? this.cfg.ice.filter(s => s && s.urls) : [];
+      const pc = new RTCPeerConnection({ iceServers: ICE.concat(extra) });
+      const c = { uid: u, rs, pc, q: [], sender: null, gain: null, pan: null, an: null, audio: null, g: 0, st: 'new', tries: 0, t0: Date.now(), caiu: 0 };
       if (this.track) c.sender = pc.addTrack(this.track, this.stream);
       else if (this.me < u) pc.addTransceiver('audio', { direction: 'recvonly' });
       pc.onicecandidate = e => { if (e.candidate) this.send(u, rs, { ty: 'ice', c: JSON.stringify(e.candidate.toJSON ? e.candidate.toJSON() : e.candidate) }); };
       pc.ontrack = e => this.attach(c, (e.streams && e.streams[0]) || new MediaStream([e.track]));
       pc.onconnectionstatechange = () => {
         c.st = pc.connectionState;
-        if (c.st === 'connected') { this.mix(); this.audioOn(); }
+        if (c.st === 'connected') { c.tries = 0; c.caiu = 0; this.mix(); this.audioOn(); }
+        else if (c.st === 'disconnected' || c.st === 'failed') { if (!c.caiu) c.caiu = Date.now(); }
         this.avisa();
-        if (c.st === 'failed' && this.me < u && this.conns.get(u) === c) setTimeout(() => {
-          if (this.conns.get(u) === c && this.peers[u]?.s === rs) { const t = c.tries + 1; this.drop(u); if (t <= 3) this.call(u, rs, t); }
-        }, 1500);
+        if (c.st === 'failed') setTimeout(() => this.cura(), 1500);
       };
       this.conns.set(u, c);
       return c;
+    },
+    /* religa quem não está conectado: a conexão que caiu (rede, aba em segundo plano) ou que nunca fechou.
+       Quem oferece (o de uid menor) refaz a ligação; o outro pede que ele refaça. Sem limite de tentativas, com intervalo crescente. */
+    cura(ja) {
+      if (!this.joined) return;
+      if (this.ac && this.ac.state === 'suspended') this.ac.resume().catch(() => {});
+      const agora = Date.now();
+      for (const [u, p] of Object.entries(this.peers)) {
+        if (u === this.me || !p || !p.s) continue;
+        const c = this.conns.get(u);
+        if (c && c.st === 'connected') continue;
+        const espera = Math.min(30000, 4000 * Math.pow(1.5, c ? c.tries : 0));
+        const travado = !c || c.st === 'failed' || c.st === 'closed' || (c.caiu && agora - c.caiu > 5000) || (c.st !== 'connected' && agora - c.t0 > 15000);
+        if (!travado || (!ja && c && agora - (c.ult || c.t0) < espera)) continue;
+        if (this.me < u) { const t = c ? c.tries + 1 : 0; if (c) this.drop(u); this.call(u, p.s, t); this.conns.get(u).ult = agora; }
+        else if (c) { c.ult = agora; c.tries++; this.send(u, p.s, { ty: 'pede' }); }
+      }
     },
     async call(u, rs, tries = 0) {
       const c = this.conn(u, rs); c.tries = tries;
@@ -175,6 +199,8 @@
       } else if (m.ty === 'answer') {
         if (!c || c.rs !== m.s || c.pc.signalingState !== 'have-local-offer') return;
         await c.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); this.flushIce(c);
+      } else if (m.ty === 'pede') { // o outro lado perdeu a conexão e pede que eu refaça
+        if (this.me < u && (!c || c.st !== 'connected')) { const t = c ? c.tries + 1 : 0; if (c) this.drop(u); this.call(u, m.s, t); }
       } else if (m.ty === 'ice') {
         if (!c || c.rs !== m.s) return;
         let cand; try { cand = JSON.parse(m.c); } catch { return; }
@@ -220,6 +246,7 @@
       }
       this.avisa();
     },
+    estado(u) { const c = this.conns.get(u); return !c ? 'conectando' : c.st === 'connected' ? 'ok' : c.st === 'failed' || (c.caiu && Date.now() - c.caiu > 5000) ? 'caiu' : 'conectando'; },
     setVol(u, v) { this.vol[u] = clamp(v, 0, 2); SV.ls.set('vozVol', this.vol); this.mix(); },
     nivel(an) { if (!an) return 0; const a = new Uint8Array(an.fftSize); an.getByteTimeDomainData(a); let s = 0; for (const x of a) { const d = (x - 128) / 128; s += d * d; } return Math.sqrt(s / a.length); },
     meter() {

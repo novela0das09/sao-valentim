@@ -818,7 +818,10 @@
       callHTML = `<div class="cartao"><h2>Call de voz <small>regras da mesa</small></h2>
         <label class="chave"><input type="checkbox" data-cfg="aberta" ${c.aberta ? 'checked' : ''}><span>Call aberta<small>Fechada, só o mestre entra.</small></span></label>
         <label class="chave"><input type="checkbox" data-cfg="prox" ${c.prox ? 'checked' : ''}><span>Voz por proximidade<small>Quem está longe da sua peça no mapa fica baixo ou some. O mestre sempre ouve e é ouvido.</small></span></label>
-        <div class="faixa"><span>Alcance</span><input type="range" min="3" max="80" step="1" value="${c.raio}" data-cfg="raio" aria-label="Alcance da voz"><b>${c.raio} m</b></div></div>`;
+        <div class="faixa"><span>Alcance</span><input type="range" min="3" max="80" step="1" value="${c.raio}" data-cfg="raio" aria-label="Alcance da voz"><b>${c.raio} m</b></div>
+        <label class="campo-rot" style="display:block;margin-top:10px">Servidor TURN <small>(para quem não consegue ouvir ou ser ouvido: internet de celular, roteador fechado). Cole aqui a lista "ICE Servers" do painel da Metered.</small>
+          <textarea class="campo" data-ice rows="3" placeholder='[{"urls":"turn:...","username":"...","credential":"..."}]' style="width:100%;font-family:monospace;font-size:12px">${esc(Array.isArray((SV.voz.cfg || {}).ice) ? JSON.stringify(SV.voz.cfg.ice) : '')}</textarea></label>
+        <p class="vazio" style="margin:4px 0 0">${Array.isArray((SV.voz.cfg || {}).ice) && SV.voz.cfg.ice.length ? '✓ TURN configurado (' + SV.voz.cfg.ice.length + ' servidor' + (SV.voz.cfg.ice.length > 1 ? 'es' : '') + '). Quem já está na call precisa sair e entrar de novo.' : 'Sem TURN: só funciona quando a ligação direta entre os dois fecha.'}</p></div>`;
     }
     let privHTML = '', cheiaHTML = '';
     if (gm) {
@@ -907,6 +910,10 @@
       if (d.desbane) SV.db.remove('mesa/banidos/' + d.desbane);
     });
     box.addEventListener('change', e => {
+      if (e.target.dataset.ice != null) { // lista de servidores TURN (JSON do painel da Metered); vazio tira
+        const s = e.target.value.trim(); let v = null;
+        if (s) { try { v = JSON.parse(s); if (!Array.isArray(v)) v = v && v.iceServers; if (!Array.isArray(v) || !v.every(x => x && x.urls)) throw 0; } catch { SV.toast('Isso não é uma lista de servidores válida. Cole o array "ICE Servers" do painel da Metered.', 'err'); return; } }
+        SV.voz.setCfg({ ice: v }); SV.toast(v ? 'TURN salvo. Quem estiver na call precisa sair e entrar de novo.' : 'TURN removido.'); return; }
       const k = e.target.dataset.cfg; if (!k) return;
       SV.voz.setCfg({ [k]: e.target.type === 'checkbox' ? e.target.checked : +e.target.value });
     });
@@ -1019,7 +1026,8 @@
     const linhas = peers.filter(([u]) => u !== V.me).map(([u, p]) => {
       const l = V.link(V.me, u), pct = Math.round((l.g || 0) * 100);
       const vol = V.vol[u] ?? 1;
-      return `<div class="par">${avatar(u, p.n).replace('class="av"', 'class="av' + (V.fala.has(u) ? ' fala' : '') + '"')}<div class="nm"><b>${esc(p.n || nomeDe(u))}</b><small>${p.mu ? 'mudo' : ''}${c.prox && !V.isGM(u) && !SV.isGM ? (p.mu ? ' · ' : '') + (l.g ? pct + '% de perto' : esc(l.why || 'longe')) : ''}</small></div>
+      const est = V.joined ? V.estado(u) : 'ok', estT = est === 'caiu' ? 'sem conexão, religando…' : est === 'conectando' ? 'conectando…' : '';
+      return `<div class="par">${avatar(u, p.n).replace('class="av"', 'class="av' + (V.fala.has(u) ? ' fala' : '') + '"')}<div class="nm"><b>${esc(p.n || nomeDe(u))}</b><small>${estT ? `<span style="color:var(--red,#c44)">${estT}</span>${p.mu ? ' · ' : ''}` : ''}${p.mu ? 'mudo' : ''}${c.prox && !V.isGM(u) && !SV.isGM ? (p.mu ? ' · ' : '') + (l.g ? pct + '% de perto' : esc(l.why || 'longe')) : ''}</small></div>
         ${c.prox && !SV.isGM && !V.isGM(u) ? `<div class="dist" aria-hidden="true"><i style="width:${pct}%"></i></div>` : ''}
         <input type="range" min="0" max="2" step="0.05" value="${vol}" data-pvol="${esc(u)}" aria-label="Volume de ${esc(p.n || 'alguém')}"></div>`;
     }).join('');
