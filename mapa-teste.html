@@ -3842,7 +3842,7 @@ function predio(c, o) {
     }
   });
   c.pegada = [X0, Z0, X0 + W, Z0 + D]; c.escadasP = escadas;
-  liberaPortas(c, livres, c.pegada).catch(e => console.warn('[portas]', e));
+  c._livres = livres; liberaPortas(c, livres, c.pegada).catch(e => console.warn('[portas]', e));
   { // soco (barra mais escura embaixo, com vão nas portas) e cunhais nos quatro cantos: tira o ar de caixa
     const T0 = AND.find(A => A.y === 0) || AND[0], topo = AND[AND.length - 1].y + (AND[AND.length - 1].h ?? 3.2), mS = o.matSoco || CX.matTex(o.soco || 'pedra', W / 3, 0.25, o.socoCor ?? 0xb8b2a8), mC = o.matCunhal || mS;
     const pts = T0.portas || [{ lado: 's', pos: W / 2, l: 1.4 }];
@@ -5014,7 +5014,7 @@ function loop() { if (!(PM && PM.pausado())) { frame(); soltaCamera(); } request
    Os sólidos usam uma árvore de colisão (three-mesh-bvh), então dá para testar as construções inteiras, inclusive as fundidas. */
 const COL = { ray: new THREE.Raycaster(), lista: new Map(), dir: new THREE.Vector3(), lado: new THREE.Vector3(), cima: new THREE.Vector3(), orig: new THREE.Vector3(),
   desejada: new THREE.Vector3(), tem: false, distMostrada: null, raio: 0.35, ligada: true, caixa: new THREE.Box3(), tam: new THREE.Vector3() };
-if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), chao: (x, z) => chaoAqui(x, z), THREE, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
+if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
 const cenaAtiva = () => (modoCen ? CEN[modoCen].cena : modoEstr ? estrCena : modoMata ? mataCena : modoRem ? remCena : modoSonho ? sonho : scene);
 function chaoAqui(x, z, yh) {
   if (modoCen) return CEN[modoCen].alt(x, z, yh ?? camera.position.y - 1.0);
