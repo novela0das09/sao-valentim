@@ -716,9 +716,9 @@ main { position: relative; min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .pad.on::after { animation: none; } }
 
 /* música pelo player oficial do YouTube: pequeno e visível no canto enquanto toca */
-#sv-yt { position: fixed; z-index: 35; right: 10px; bottom: 10px; width: 200px; height: 200px; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: #000; pointer-events: none; }
-#sv-yt:not(.on) { left: -10000px; right: auto; }
-.tr-ytimp { position: fixed; z-index: 34; right: 10px; bottom: 10px; width: 200px; height: 200px; }
+/* o player do YouTube toca escondido, fora da tela (só a música, sem o quadradinho no canto) */
+#sv-yt { position: fixed; z-index: -1; left: -10000px; top: 0; width: 200px; height: 200px; overflow: hidden; pointer-events: none; opacity: 0; }
+.tr-ytimp { position: fixed; z-index: -1; left: -10000px; top: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; } /* leitor da playlist: também fora da tela */
 .tr-anexa.pq { width: 24px; height: 24px; font-size: 14px; }
 </style>
 </head>
