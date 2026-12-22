@@ -3712,8 +3712,10 @@ async function liberaPortas(c, andares, caixa) {
       if (it.base || plano(it) || it.b.min.y > A.y + 2.1) continue;
       const zs = A.zonas.filter(z => cruza(it.b, z)); if (!zs.length) continue;
       const b = it.b, sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, naParede = b.min.y > A.y + 0.4;
-      const eixos = naParede && sz < 0.16 ? ['x'] : naParede && sx < 0.16 ? ['z'] : zs[0].eixo === 'z' ? ['z', 'x'] : ['x', 'z'];
-      const r = it.r || caixa, lim = { x0: Math.min(r[0], b.min.x) - 0.01, z0: Math.min(r[1], b.min.z) - 0.01, x1: Math.max(r[2], b.max.x) + 0.01, z1: Math.max(r[3], b.max.z) + 0.01 };
+      const r = it.r || caixa, enc = { n: b.min.z - r[1], s: r[3] - b.max.z, o: b.min.x - r[0], l: r[2] - b.max.x }, lado0 = Object.keys(enc).filter(k => enc[k] < 0.45).sort((p, q) => enc[p] - enc[q])[0];
+      /* quadro na parede e móvel encostado só deslizam ao longo da parede deles; o que está solto pode ir para qualquer lado */
+      const eixos = naParede && sz < 0.16 ? ['x'] : naParede && sx < 0.16 ? ['z'] : lado0 ? [lado0 === 'n' || lado0 === 's' ? 'x' : 'z'] : zs[0].eixo === 'z' ? ['z', 'x'] : ['x', 'z'];
+      const lim = { x0: Math.min(r[0], b.min.x) - 0.01, z0: Math.min(r[1], b.min.z) - 0.01, x1: Math.max(r[2], b.max.x) + 0.01, z1: Math.max(r[3], b.max.z) + 0.01 };
       const antes = its.filter(o2 => o2 !== it && !fora.has(o2) && !plano(o2) && cruza3(b, o2.b));
       const cands = [];
       eixos.forEach((ex, pe) => { const mn = ex === 'x' ? 'x0' : 'z0', mx = ex === 'x' ? 'x1' : 'z1', bmin = ex === 'x' ? b.min.x : b.min.z, bmax = ex === 'x' ? b.max.x : b.max.z;
@@ -3729,8 +3731,7 @@ async function liberaPortas(c, andares, caixa) {
       }
       let giro = 0;
       if (!feito && !naParede && sx * sz > 0.08) { // não deu para deslizar: outro lugar no mesmo cômodo
-        const cx0 = (b.min.x + b.max.x) / 2, cz0 = (b.min.z + b.max.z) / 2, rr = it.r || caixa, ANG = { n: 0, s: Math.PI, o: Math.PI / 2, l: -Math.PI / 2 };
-        const enc = { n: b.min.z - rr[1], s: rr[3] - b.max.z, o: b.min.x - rr[0], l: rr[2] - b.max.x }, lado0 = Object.keys(enc).filter(k => enc[k] < 0.45).sort((p, q) => enc[p] - enc[q])[0];
+        const cx0 = (b.min.x + b.max.x) / 2, cz0 = (b.min.z + b.max.z) / 2, rr = r, ANG = { n: 0, s: Math.PI, o: Math.PI / 2, l: -Math.PI / 2 };
         let best = 1e9; const testa = (x, z, hx, hz, gr, extra) => { const dd = Math.hypot(x - cx0, z - cz0) + extra; if (dd >= best) return;
           const nb = new THREE.Box3(new THREE.Vector3(x - hx, b.min.y, z - hz), new THREE.Vector3(x + hx, b.max.y, z + hz));
           if (nb.min.x < rr[0] + 0.05 || nb.max.x > rr[2] - 0.05 || nb.min.z < rr[1] + 0.05 || nb.max.z > rr[3] - 0.05) return;
