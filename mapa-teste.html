@@ -3683,6 +3683,15 @@ CX.mobiliar = (g, r, y, tipo) => {
 /* portas e escadas livres: a mobília é distribuída sem saber onde ficam as portas (que ficam no meio de cada parede compartilhada).
    Depois que os modelos carregam, o que ocupa uma passagem desliza ao longo da parede até sair dela; se não houver lugar no cômodo, sai.
    O que está em cima do móvel (papéis, abajur, TV) vai junto. Paredes e divisórias nunca se mexem. */
+/* tamanho de cada modelo do kit (medido nos modelos): a caixa do móvel antes de o modelo carregar */
+const PEGADA_MOD = {'cross':[-0.8,0.8,0,2.52,-0.3,0.3],'candle-multiple':[-0.31,0.31,0,0.48,-0.32,0.32],'coffin-old':[-0.69,0.69,0,0.48,-1.01,1.01],'gravestone-cross':[-0.54,0.54,0,2.2,-0.4,0.4],'construction-cone':[-0.26,0.26,0,0.66,-0.26,0.26],'cardboardBoxClosed':[-0.22,0.22,0,0.59,-0.22,0.22],'chair':[-0.21,0.21,0,0.99,-0.21,0.21],'lampRoundTable':[-0.16,0.16,0,0.66,-0.18,0.18],'trashcan':[-0.22,0.22,0,0.9,-0.25,0.25],'pottedPlant':[-0.22,0.22,0,1.37,-0.25,0.25],'urn-round':[-0.32,0.32,0,0.92,-0.32,0.32],'coatRackStanding':[-0.29,0.29,0,1.62,-0.29,0.29],'loungeSofa':[-1.03,1.03,0,0.97,-0.43,0.43],'rugRectangle':[-1.65,1.65,0,0.02,-0.97,0.97],'kitchenCabinet':[-0.45,0.45,0,0.95,-0.47,0.47],'kitchenFridge':[-0.45,0.45,0,1.93,-0.31,0.31],'kitchenStove':[-0.45,0.45,0,0.95,-0.47,0.47],'televisionVintage':[-0.43,0.43,0,0.57,-0.28,0.28],'radio':[-0.33,0.33,0,0.48,-0.1,0.1],'bedDouble':[-1,1,0,0.79,-1.18,1.18],'sideTable':[-0.56,0.56,0,0.81,-0.23,0.23],'bookcaseClosed':[-0.42,0.42,0,1.78,-0.26,0.26],'tableCoffee':[-0.69,0.69,0,0.48,-0.42,0.42],'lampRoundFloor':[-0.16,0.16,0,1.81,-0.18,0.18],'cabinetTelevision':[-0.84,0.84,0,0.65,-0.26,0.26],'pallet':[-1.65,1.65,0,0.5,-1.65,1.65]};
+function caixaSinc(o) {
+  o.updateWorldMatrix(true, true); const b = new THREE.Box3(), tb = new THREE.Box3(), v = new THREE.Vector3();
+  o.traverse(n => {
+    if (n.userData.carga && n.name && !n.children.length) { const f = PEGADA_MOD[n.name] || [-0.3, 0.3, 0, 1, -0.3, 0.3]; for (const x of [f[0], f[1]]) for (const y of [f[2], f[3]]) for (const z of [f[4], f[5]]) b.expandByPoint(v.set(x, y, z).applyMatrix4(n.matrixWorld)); }
+    else if (n.isMesh && n.geometry) { if (!n.geometry.boundingBox) n.geometry.computeBoundingBox(); b.union(tb.copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld)); } });
+  return b;
+}
 async function liberaPortas(c, andares, caixa) {
   const pend = []; for (const A of andares) for (const it of A.objs) it.o.traverse(m => { if (m.userData.carga) pend.push(m.userData.carga); });
   await Promise.allSettled(pend);
@@ -3767,13 +3776,13 @@ function predio(c, o) {
       if (!o.semFaixa) { const mF = o.matFaixa || CX.matTex('concreto', 4, 1, 0xcfc8b8); for (const [w2, d2, x2, z2] of [[W + 0.24, 0.12, 0, Z0 - 0.06], [W + 0.24, 0.12, 0, Z0 + D + 0.06], [0.12, D + 0.24, X0 - 0.06, 0], [0.12, D + 0.24, X0 + W + 0.06, 0]]) CX.caixa(gg, w2, 0.2, d2, x2, A.y + H - 0.2, z2, mF, 0, false); }
     }
     /* paredes entre cômodos vizinhos, com porta no meio da parede compartilhada (a não ser que diga "sem porta") */
-    const R = A.comodos, feitas = new Set();
+    const R = A.comodos, feitas = new Set(), comPorta = [];
     /* a parede entre dois cômodos: 'aberto' não tem parede; 'fechado' não tem porta; 'privado' só tem porta para o corredor; 'vidro' tem mureta e vidro */
     const parede2 = (a, b, ax, az, bx, bz) => { const f = k => a[5] === k || b[5] === k, corr = a[4] === 'corredor' || b[4] === 'corredor', m = porao ? parPorao : parDentro;
       if (f('aberto')) return;
       if (f('vidro') && !corr) { CX.divisoria(gg, ax, az, bx, bz, { y: A.y, h: 0.95, mat: m }); CX.divisoria(gg, ax, az, bx, bz, { y: A.y + 2.25, h: H - 2.25, mat: m }); vidroP(gg, ax, az, bx, bz, A.y, 1.3, 0.95); return; }
-      const temPorta = !(f('fechado') || (f('privado') && !corr)); CX.divisoria(gg, ax, az, bx, bz, { y: A.y, h: H, mat: m, porta: temPorta ? 0.5 : null });
-      if (temPorta) { const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (Math.abs(ax - bx) < 0.01) zona(mx - 1.0, mz - 0.62, mx + 1.0, mz + 0.62, 'z'); else zona(mx - 0.62, mz - 1.0, mx + 0.62, mz + 1.0, 'x'); } };
+      if (f('fechado') || (f('privado') && !corr)) { CX.divisoria(gg, ax, az, bx, bz, { y: A.y, h: H, mat: m }); return; }
+      comPorta.push({ ax, az, bx, bz, m }); }; // a parede com porta espera a mobília: a porta vai para o trecho livre da parede
 
     R.forEach((a, i) => R.forEach((b, j) => {
       if (j <= i) return; const k = i + '|' + j; if (feitas.has(k)) return;
@@ -3786,6 +3795,18 @@ function predio(c, o) {
     for (const r of R) { const n0 = gg.children.length; CX.mobiliar(gg, r, A.y, r[4]); for (let k = n0; k < gg.children.length; k++) objs.push({ o: gg.children[k], r }); const area = (r[2] - r[0]) * (r[3] - r[1]);
       if (area > 10 && nl < 5) { nl++; const l = new THREE.PointLight(porao ? 0xffc880 : 0xffd9a0, 0, Math.max(6, Math.sqrt(area) * 2.2), 1.6); l.position.set((r[0] + r[2]) / 2, A.y + H - 0.35, (r[1] + r[3]) / 2); gg.add(l); (c.luzes ||= []).push({ l, i: porao ? 1.1 : 1.3 });
         const lp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffd9a0, emissiveIntensity: 0.6 })); lp.position.copy(l.position); gg.add(lp); } }
+    /* as portas entre cômodos: no trecho da parede compartilhada que a mobília deixou livre (o meio, se estiver livre) */
+    { const caixas = objs.map(it => caixaSinc(it.o)).filter(b => b && !b.isEmpty() && b.min.y < A.y + 2.1 && !(b.max.y - b.min.y < 0.08 && b.min.y < A.y + 0.1));
+      const bloq = zonas.map(z => new THREE.Box3(new THREE.Vector3(z.x0, A.y, z.z0), new THREE.Vector3(z.x1, A.y + 2, z.z1)));
+      for (const w of comPorta) { const vert = Math.abs(w.ax - w.bx) < 0.01, L = Math.hypot(w.bx - w.ax, w.bz - w.az), ux = (w.bx - w.ax) / L, uz = (w.bz - w.az) / L, PL = 0.62, PP = 0.85;
+        const zr = s => { const mx = w.ax + ux * s, mz = w.az + uz * s; return vert ? [mx - PP, mz - PL, mx + PP, mz + PL] : [mx - PL, mz - PP, mx + PL, mz + PP]; };
+        const custo = s => { const [x0, z0, x1, z1] = zr(s); let k = Math.abs(s - L / 2) * 0.02;
+          for (const b of caixas) { const ox = Math.min(x1, b.max.x) - Math.max(x0, b.min.x), oz = Math.min(z1, b.max.z) - Math.max(z0, b.min.z); if (ox > 0.01 && oz > 0.01) k += vert ? oz * (ox + 0.1) : ox * (oz + 0.1); }
+          for (const b of bloq) { const ox = Math.min(x1, b.max.x) - Math.max(x0, b.min.x), oz = Math.min(z1, b.max.z) - Math.max(z0, b.min.z); if (ox > 0.01 && oz > 0.01) k += 5 * ox * oz; }
+          return k; };
+        let melhor = L / 2, cm = custo(L / 2); if (cm > 0.03) for (let s = 0.62; s <= L - 0.62 + 1e-6; s += 0.1) { const k = custo(s); if (k < cm - 1e-6) { cm = k; melhor = s; } }
+        CX.divisoria(gg, w.ax, w.az, w.bx, w.bz, { y: A.y, h: H, mat: w.m, porta: melhor / L });
+        const [x0, z0, x1, z1] = zr(melhor), PZ = 1.0; if (vert) zona(x0 - (PZ - PP), z0, x1 + (PZ - PP), z1, 'z'); else zona(x0, z0 - (PZ - PP), x1, z1 + (PZ - PP), 'x'); } }
     { const n1 = gg.children.length; A.extra?.(gg, A.y, H); for (let k = n1; k < gg.children.length; k++) objs.push({ o: gg.children[k], r: null }); }
     livres.push({ y: A.y, gg, zonas, objs });
     if (ia === AND.length - 1) { // o forro do último andar e o telhado
