@@ -3727,8 +3727,20 @@ async function liberaPortas(c, andares, caixa) {
         if (its.some(o2 => o2 !== it && !fora.has(o2) && !plano(o2) && !(it.em || []).includes(o2) && !antes.includes(o2) && cruza3(nb, o2.b))) continue;
         feito = v; break;
       }
+      let giro = 0;
+      if (!feito && !naParede && sx * sz > 0.08) { // não deu para deslizar: o lugar livre mais perto no mesmo cômodo, de pé ou girado
+        const cx0 = (b.min.x + b.max.x) / 2, cz0 = (b.min.z + b.max.z) / 2, rr = it.r || caixa; let best = 1e9;
+        for (const gr of [0, 1]) { const hx = (gr ? sz : sx) / 2, hz = (gr ? sx : sz) / 2;
+          for (let x = rr[0] + 0.12 + hx; x <= rr[2] - 0.12 - hx + 1e-6; x += 0.1) for (let z = rr[1] + 0.12 + hz; z <= rr[3] - 0.12 - hz + 1e-6; z += 0.1) {
+            const dd = Math.hypot(x - cx0, z - cz0) + gr * 0.4; if (dd >= best) continue;
+            const nb = new THREE.Box3(new THREE.Vector3(x - hx, b.min.y, z - hz), new THREE.Vector3(x + hx, b.max.y, z + hz));
+            if (A.zonas.some(zz => cruza(nb, zz))) continue;
+            if (its.some(o2 => o2 !== it && !fora.has(o2) && !plano(o2) && !(it.em || []).includes(o2) && cruza3(nb, o2.b))) continue;
+            best = dd; feito = new THREE.Vector3(x - cx0, 0, z - cz0); giro = gr; } } }
       const grupo = [it, ...(it.em || [])], quem = nome(it.o) + '@' + zs.map(z => z.tipo).join('+') + '(' + (it.r ? it.r[4] : 'extra') + ' ' + b.min.x.toFixed(1) + ',' + b.min.z.toFixed(1) + ' y' + (b.min.y - A.y).toFixed(1) + ')';
-      if (feito) { log.movidos.push(quem); if (!soVer) for (const g2 of grupo) { g2.o.position.add(feito); g2.b.translate(feito); } }
+      if (feito) { log.movidos.push(quem + (giro ? ' girado' : '')); if (!soVer) { const cx0 = (b.min.x + b.max.x) / 2, cz0 = (b.min.z + b.max.z) / 2;
+          for (const g2 of grupo) { if (giro) { const px = g2.o.position.x - cx0, pz = g2.o.position.z - cz0; g2.o.position.x = cx0 - pz; g2.o.position.z = cz0 + px; g2.o.rotation.y += Math.PI / 2; }
+            g2.o.position.add(feito); g2.o.updateMatrixWorld(true); g2.b.setFromObject(g2.o); } } }
       else { log.tirados.push(quem); if (!soVer) for (const g2 of grupo) { A.gg.remove(g2.o); fora.add(g2); } }
     }
   }
@@ -3795,6 +3807,7 @@ function predio(c, o) {
     for (const r of R) { const n0 = gg.children.length; CX.mobiliar(gg, r, A.y, r[4]); for (let k = n0; k < gg.children.length; k++) objs.push({ o: gg.children[k], r }); const area = (r[2] - r[0]) * (r[3] - r[1]);
       if (area > 10 && nl < 5) { nl++; const l = new THREE.PointLight(porao ? 0xffc880 : 0xffd9a0, 0, Math.max(6, Math.sqrt(area) * 2.2), 1.6); l.position.set((r[0] + r[2]) / 2, A.y + H - 0.35, (r[1] + r[3]) / 2); gg.add(l); (c.luzes ||= []).push({ l, i: porao ? 1.1 : 1.3 });
         const lp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffd9a0, emissiveIntensity: 0.6 })); lp.position.copy(l.position); gg.add(lp); } }
+    { const n1 = gg.children.length; A.extra?.(gg, A.y, H); for (let k = n1; k < gg.children.length; k++) objs.push({ o: gg.children[k], r: null }); }
     /* as portas entre cômodos: no trecho da parede compartilhada que a mobília deixou livre (o meio, se estiver livre) */
     { const caixas = objs.map(it => caixaSinc(it.o)).filter(b => b && !b.isEmpty() && b.min.y < A.y + 2.1 && !(b.max.y - b.min.y < 0.08 && b.min.y < A.y + 0.1));
       const bloq = zonas.map(z => new THREE.Box3(new THREE.Vector3(z.x0, A.y, z.z0), new THREE.Vector3(z.x1, A.y + 2, z.z1)));
@@ -3807,7 +3820,6 @@ function predio(c, o) {
         let melhor = L / 2, cm = custo(L / 2); if (cm > 0.03) for (let s = 0.62; s <= L - 0.62 + 1e-6; s += 0.1) { const k = custo(s); if (k < cm - 1e-6) { cm = k; melhor = s; } }
         CX.divisoria(gg, w.ax, w.az, w.bx, w.bz, { y: A.y, h: H, mat: w.m, porta: melhor / L });
         const [x0, z0, x1, z1] = zr(melhor), PZ = 1.0; if (vert) zona(x0 - (PZ - PP), z0, x1 + (PZ - PP), z1, 'z', 'porta'); else zona(x0, z0 - (PZ - PP), x1, z1 + (PZ - PP), 'x', 'porta'); } }
-    { const n1 = gg.children.length; A.extra?.(gg, A.y, H); for (let k = n1; k < gg.children.length; k++) objs.push({ o: gg.children[k], r: null }); }
     livres.push({ y: A.y, gg, zonas, objs });
     if (ia === AND.length - 1) { // o forro do último andar e o telhado
       const th = o.telhadoH ?? Math.min(3, Math.min(W, D) * 0.28);
