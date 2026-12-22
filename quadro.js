@@ -105,9 +105,11 @@
     else if (a === 'q-cdel') { const c = b.dataset.cid; if (Q.conf !== 'c:' + c) { Q.conf = 'c:' + c; setTimeout(() => { if (Q.conf === 'c:' + c) { Q.conf = ''; Q.desenha(); } }, 5000); } else { Q.conf = ''; const m = { ['conc/' + c]: null }; for (const pid of Object.keys(Q.d.p)) if (obj(obj(Q.d.p[pid]).conc)[c]) m['p/' + pid + '/conc/' + c] = null; SV.db.update('mestre/quadro', m); } }
     else if (a === 'q-cnova') { const el = document.getElementById('q-nova-c'), n = el && el.value.trim(); if (!n) { SV.toast('Escreva o nome da conclusão.'); return true; } SV.db.set('mestre/quadro/conc/' + SV.db.key(), { nome: n.slice(0, 120), o: Date.now() }); }
     else if (a === 'q-importa') {
-      const f = (document.getElementById('q-imp') || {}).files; if (!f || !f[0]) { SV.toast('Escolha o arquivo .json primeiro.'); return true; }
-      if (Q.conf !== 'imp') { Q.conf = 'imp'; setTimeout(() => { if (Q.conf === 'imp') { Q.conf = ''; Q.desenha(); } }, 6000); Q.desenha(); return true; }
-      Q.conf = ''; const arq = f[0];
+      /* o painel se redesenha ao pedir confirmação e o campo de arquivo volta vazio: guarda o arquivo escolhido até confirmar */
+      const el = document.getElementById('q-imp'), esc0 = el && el.files && el.files[0] ? el.files[0] : Q.arq;
+      if (!esc0) { SV.toast('Escolha o arquivo .json primeiro.'); return true; }
+      if (Q.conf !== 'imp') { Q.arq = esc0; Q.conf = 'imp'; setTimeout(() => { if (Q.conf === 'imp') { Q.conf = ''; Q.arq = null; Q.desenha(); } }, 6000); Q.desenha(); return true; }
+      Q.conf = ''; Q.arq = null; const arq = esc0;
       arq.text().then(t => importa(JSON.parse(t))).then(n => SV.toast(n)).catch(e => SV.toast('Não deu para importar: ' + (e.message || e), 'err'));
       return true;
     }
