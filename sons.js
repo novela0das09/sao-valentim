@@ -168,7 +168,7 @@
   };
   const S = (SV.sons = {
     /* volume dos sons e da música: o mestre decide e vale para todos (sons/vol). Silenciar é de cada aparelho. */
-    ac: null, master: null, vol: 0.8, mudo: !!SV.ls.get('somMudo', false), bloqueado: false,
+    ac: null, master: null, vol: 0.8, mudo: !!SV.ls.get('somMudo', false), bloqueado: false, meu: clamp(+SV.ls.get('meuVol', 1) || 0, 0, 1.5), // meu: volume só deste aparelho, por cima do volume da mesa
     musVol: 0.7, musG: null, musH: null, musN: '',
     lib: {}, estado: {}, tocando: new Map(), buffers: new Map(), ultimoEfeito: SV.ls.get('somUltimo', ''), listeners: new Set(),
     avisa() { for (const f of this.listeners) try { f(); } catch {} },
@@ -183,11 +183,12 @@
       this.bloqueado = this.ac.state !== 'running';
       return this.ac;
     },
-    aplicaVol() { if (this.master) { this.master.gain.setTargetAtTime(this.mudo ? 0 : this.vol, this.ac.currentTime, 0.1); this.musG.gain.setTargetAtTime(this.musVol, this.ac.currentTime, 0.1); } this.ytVol(); },
+    aplicaVol() { if (this.master) { this.master.gain.setTargetAtTime(this.mudo ? 0 : this.vol * this.meu, this.ac.currentTime, 0.1); this.musG.gain.setTargetAtTime(this.musVol, this.ac.currentTime, 0.1); } this.ytVol(); },
     /* só o mestre muda o volume; vai para o banco e todo mundo aplica o mesmo */
     gravaVol() { clearTimeout(this.tVol); this.tVol = setTimeout(() => { this.tVol = null; SV.db.set('sons/vol', { sons: this.vol, musica: this.musVol, t: Date.now() }).catch(() => SV.toast('Não deu para gravar o volume.', 'err')); }, 250); },
     setMusVol(v) { if (!SV.isGM) return; this.musVol = clamp(v, 0, 1); this.aplicaVol(); this.gravaVol(); },
     setVol(v) { if (!SV.isGM) return; this.vol = clamp(v, 0, 1); this.aplicaVol(); this.gravaVol(); },
+    setMeu(v) { this.meu = clamp(+v || 0, 0, 1.5); SV.ls.set('meuVol', this.meu); this.aplicaVol(); },
     setMudo(m) { this.mudo = !!m; SV.ls.set('somMudo', this.mudo); this.aplicaVol(); this.avisa(); },
     init() {
       SV.db.on('sons/lib', v => { this.lib = v || {}; this.avisa(); this.aplica(); });
@@ -297,7 +298,7 @@
       if (!c) { c = document.createElement('div'); c.id = 'sv-yt'; c.innerHTML = '<div id="sv-yt-p"></div>'; document.body.appendChild(c); }
       c.classList.toggle('on', !!on); return c;
     },
-    ytVol() { if (this.ytP && this.ytPronto) try { this.ytP.setVolume(Math.round(100 * (this.mudo ? 0 : this.vol) * this.musVol)); } catch {} },
+    ytVol() { if (this.ytP && this.ytPronto) try { this.ytP.setVolume(Math.min(100, Math.round(100 * (this.mudo ? 0 : this.vol * this.meu) * this.musVol))); } catch {} },
     ytToca(m) {
       const vid = m.id.slice(2), n = m.n, pos = Math.max(0, (Date.now() - (+m.t || Date.now())) / 1000);
       this.ytN = n; this.ytAtivo = true; this.ytLoop = m.loop !== false; this.ytCaixa(true);

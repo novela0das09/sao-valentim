@@ -943,9 +943,10 @@
       ${gm ? `<div class="cartao"><h2>Volume da mesa <small>vale para todos</small></h2>
         <div class="faixa"><span>Sons</span><input type="range" min="0" max="1" step="0.05" value="${S.vol}" data-vol aria-label="Volume dos ambientes e efeitos para todos"><b>${Math.round(S.vol * 100)}%</b></div>
         <div class="faixa"><span>Música</span><input type="range" min="0" max="1" step="0.05" value="${S.musVol}" data-musvol aria-label="Volume da música para todos"><b>${Math.round(S.musVol * 100)}%</b></div>
-        <p class="vazio">O volume que você deixar aqui é o mesmo no aparelho de todo mundo. Os jogadores só podem silenciar.</p></div>` : ''}
+        <p class="vazio">O volume que você deixar aqui é o mesmo no aparelho de todo mundo. Para abaixar só para você, use "Meu volume" abaixo.</p></div>` : ''}
       <div class="cartao"><h2>No seu aparelho</h2>
         ${gm ? '' : `<p class="vazio">O mestre define o volume da mesa: sons ${Math.round(S.vol * 100)}%, música ${Math.round(S.musVol * 100)}%.</p>`}
+        <div class="faixa"><span>Meu volume</span><input type="range" min="0" max="1.5" step="0.05" value="${S.meu ?? 1}" data-meuvol aria-label="Volume dos sons só no seu aparelho"><b>${Math.round((S.meu ?? 1) * 100)}%</b></div>
         <label class="chave"><input type="checkbox" data-mudo ${S.mudo ? 'checked' : ''}><span>Silenciar os sons da mesa<small>Só no seu aparelho. A call continua normal.</small></span></label>
         ${S.ac && S.ac.state === 'running' ? '' : '<p class="vazio">O navegador só libera o som depois do primeiro toque na página. Toque em qualquer lugar.</p>'}</div>
       ${gm ? `<div class="cartao"><h2>Seus arquivos <small>até 3 MB cada</small></h2>
@@ -997,7 +998,7 @@
       const id = b.dataset.som;
       if (id) { SV.sons.ctx(); if (b.dataset.modo === 'loop') SV.sons.loop(id, !(SV.sons.estado.loops || {})[id]); else SV.sons.efeito(id); }
     });
-    box.addEventListener('input', e => { if (e.target.dataset.vol != null) { SV.sons.setVol(+e.target.value); e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + '%'; } if (e.target.dataset.musvol != null) { SV.sons.setMusVol(+e.target.value); e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + '%'; } });
+    box.addEventListener('input', e => { if (e.target.dataset.meuvol != null) { SV.sons.setMeu(+e.target.value); e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + '%'; } if (e.target.dataset.vol != null) { SV.sons.setVol(+e.target.value); e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + '%'; } if (e.target.dataset.musvol != null) { SV.sons.setMusVol(+e.target.value); e.target.nextElementSibling.textContent = Math.round(+e.target.value * 100) + '%'; } });
     box.addEventListener('change', e => { if (e.target.dataset.mudo != null) SV.sons.setMudo(e.target.checked); if (e.target.dataset.autoOn != null) SV.sons.setAuto(e.target.checked); });
     box.addEventListener('submit', async e => {
       e.preventDefault();
@@ -1026,10 +1027,10 @@
     const linhas = peers.filter(([u]) => u !== V.me).map(([u, p]) => {
       const l = V.link(V.me, u), pct = Math.round((l.g || 0) * 100);
       const vol = V.vol[u] ?? 1;
-      const est = V.joined ? V.estado(u) : 'ok', estT = est === 'caiu' ? 'sem conexão, religando…' : est === 'conectando' ? 'conectando…' : '';
+      const est = V.joined ? V.estado(u) : (V.fantasma(p) ? 'fantasma' : 'ok'), estT = est === 'fantasma' ? 'saiu sem avisar' : est === 'caiu' ? 'sem conexão, religando…' : est === 'conectando' ? 'conectando…' : '';
       return `<div class="par">${avatar(u, p.n).replace('class="av"', 'class="av' + (V.fala.has(u) ? ' fala' : '') + '"')}<div class="nm"><b>${esc(p.n || nomeDe(u))}</b><small>${estT ? `<span style="color:var(--red,#c44)">${estT}</span>${p.mu ? ' · ' : ''}` : ''}${p.mu ? 'mudo' : ''}${c.prox && !V.isGM(u) && !SV.isGM ? (p.mu ? ' · ' : '') + (l.g ? pct + '% de perto' : esc(l.why || 'longe')) : ''}</small></div>
         ${c.prox && !SV.isGM && !V.isGM(u) ? `<div class="dist" aria-hidden="true"><i style="width:${pct}%"></i></div>` : ''}
-        <input type="range" min="0" max="2" step="0.05" value="${vol}" data-pvol="${esc(u)}" aria-label="Volume de ${esc(p.n || 'alguém')}"></div>`;
+        <input type="range" min="0" max="2" step="0.05" value="${vol}" data-pvol="${esc(u)}" aria-label="Volume de ${esc(p.n || 'alguém')}">${SV.isGM ? `<button class="x" type="button" data-tira-voz="${esc(u)}" title="Tirar da call (quem já saiu e ficou na lista)" aria-label="Tirar ${esc(p.n || 'alguém')} da call">×</button>` : ''}</div>`;
     }).join('');
     const minha = M.minhaPeca();
     box.innerHTML = `<h3>${I.fone} Call <button class="x" type="button" data-fecha aria-label="Fechar">×</button></h3>
@@ -1043,6 +1044,7 @@
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.fecha != null) { box.hidden = true; return; }
+      if (b.dataset.tiraVoz) { SV.voz.tira(b.dataset.tiraVoz); return; }
       if (b.dataset.entra != null) SV.voz.join();
       if (b.dataset.sai != null) SV.voz.leave();
       if (b.dataset.mudo != null) SV.voz.toggleMute();

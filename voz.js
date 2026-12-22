@@ -85,14 +85,16 @@
         this.avisa(); return;
       }
       if (!this.joining) { this.joined = true; this.leave(); return; }
-      this.joined = true; this.joining = false;
+      this.joined = true; this.joining = false; this.desde = Date.now();
       clearInterval(this.meterT); this.meterT = setInterval(() => this.meter(), 140);
       clearInterval(this.curaT); this.curaT = setInterval(() => this.cura(), 4000);
       try { if ('mediaSession' in navigator && window.MediaMetadata) { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Call · São Valentim do Vale', artist: 'Ordem Paranormal' }); navigator.mediaSession.playbackState = 'playing'; } } catch {}
       this.sync(); this.avisa();
       SV.toast(m.err || (this.C().prox ? 'Você entrou na call. Quem está perto da sua peça no mapa soa mais alto.' : 'Você entrou na call.'), m.err ? 'err' : '');
     },
-    eu() { return { n: SV.isGM ? 'Mestre' : (SV.meuNome?.() || SV.me.nome.split(' ')[0]), f: SV.me.foto || '', s: this.sid, mu: this.muted || this.semMic, t: Date.now() }; },
+    eu() { return { n: SV.isGM ? 'Mestre' : (SV.meuNome?.() || SV.me.nome.split(' ')[0]), f: SV.me.foto || '', s: this.sid, mu: this.muted || this.semMic, t: Date.now(), hb: 1 }; }, // hb: esta versão renova o t a cada 20 s (sinal de vida)
+    fantasma(p) { return !!(p && p.hb && Date.now() - (+p.t || 0) > 75000); }, // saiu sem avisar (aba fechada à força, queda): ninguém tenta ligar para ele
+    tira(u) { if (SV.isGM && u !== this.me) SV.db.remove('call/peers/' + u).catch(() => {}); },
     relink() { if (!this.joined) return; SV.db.set('call/peers/' + this.me, this.eu()).catch(() => {}); },
     leave() {
       if (!this.joined && !this.joining) return;
@@ -115,7 +117,7 @@
       if (!this.joined) return;
       const vivos = new Set();
       for (const [u, p] of Object.entries(this.peers)) {
-        if (u === this.me || !p || !p.s) continue;
+        if (u === this.me || !p || !p.s || this.fantasma(p)) continue;
         vivos.add(u);
         const c = this.conns.get(u);
         if (c && c.rs !== p.s) this.drop(u);
@@ -149,15 +151,17 @@
       if (!this.joined) return;
       if (this.ac && this.ac.state === 'suspended') this.ac.resume().catch(() => {});
       const agora = Date.now();
+      if (agora - (this.ultHb || 0) > 20000) { this.ultHb = agora; this.relink(); } // sinal de vida (e cutuca quem precisa refazer a ligação)
+      this.pedidos = this.pedidos || {};
       for (const [u, p] of Object.entries(this.peers)) {
-        if (u === this.me || !p || !p.s) continue;
+        if (u === this.me || !p || !p.s || this.fantasma(p)) continue;
         const c = this.conns.get(u);
         if (c && c.st === 'connected') continue;
         const espera = Math.min(30000, 4000 * Math.pow(1.5, c ? c.tries : 0));
         const travado = !c || c.st === 'failed' || c.st === 'closed' || (c.caiu && agora - c.caiu > 5000) || (c.st !== 'connected' && agora - c.t0 > 15000);
         if (!travado || (!ja && c && agora - (c.ult || c.t0) < espera)) continue;
         if (this.me < u) { const t = c ? c.tries + 1 : 0; if (c) this.drop(u); this.call(u, p.s, t); this.conns.get(u).ult = agora; }
-        else if (c) { c.ult = agora; c.tries++; this.send(u, p.s, { ty: 'pede' }); }
+        else if (agora - (this.pedidos[u] || 0) > Math.max(8000, espera)) { this.pedidos[u] = agora; if (c) c.tries++; this.send(u, p.s, { ty: 'pede' }); } // sem conexão nenhuma também pede
       }
     },
     async call(u, rs, tries = 0) {
@@ -246,7 +250,8 @@
       }
       this.avisa();
     },
-    estado(u) { const c = this.conns.get(u); return !c ? 'conectando' : c.st === 'connected' ? 'ok' : c.st === 'failed' || (c.caiu && Date.now() - c.caiu > 5000) ? 'caiu' : 'conectando'; },
+    estado(u) { const p = this.peers[u]; if (this.fantasma(p)) return 'fantasma'; const c = this.conns.get(u), agora = Date.now(), desde = Math.max(this.desde || 0, c ? c.t0 : 0);
+      return c && c.st === 'connected' ? 'ok' : (c && (c.st === 'failed' || (c.caiu && agora - c.caiu > 5000))) || agora - desde > 20000 ? 'caiu' : 'conectando'; },
     setVol(u, v) { this.vol[u] = clamp(v, 0, 2); SV.ls.set('vozVol', this.vol); this.mix(); },
     nivel(an) { if (!an) return 0; const a = new Uint8Array(an.fftSize); an.getByteTimeDomainData(a); let s = 0; for (const x of a) { const d = (x - 128) / 128; s += d * d; } return Math.sqrt(s / a.length); },
     meter() {

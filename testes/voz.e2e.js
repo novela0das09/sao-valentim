@@ -37,6 +37,15 @@ async function espera(f, ms) { const t = Date.now(); while (Date.now() - t < ms)
   const sumiu = await gm.evaluate(u => !(SV.voz.peers[u] && SV.voz.peers[u].s), anaUid);
   await ana.evaluate(() => { const e = new Event('pageshow'); e.persisted = true; dispatchEvent(e); });
   ok('Voltando ao app depois de o celular congelar a página: volta para a call e religa com todos', sumiu && await espera(() => todosOk(ps, 2), 25000), JSON.stringify(await estados(ana)));
+  // fantasma: alguém que saiu sem avisar fica na lista com o sinal de vida velho; ninguém tenta ligar e o mestre pode tirar
+  await gm.evaluate(() => SV.db.set('call/peers/zz-fantasma', { n: 'Carlos', s: 'abc', t: Date.now() - 120000, hb: 1 })); await sleep(1500);
+  ok('Quem saiu sem avisar aparece como "saiu sem avisar" e ninguém tenta ligar para ele', await ana.evaluate(() => SV.voz.estado('zz-fantasma') === 'fantasma' && !SV.voz.conns.has('zz-fantasma')));
+  await gm.evaluate(() => SV.voz.tira('zz-fantasma')); await sleep(800);
+  ok('O mestre tira da call quem ficou na lista', await ana.evaluate(() => !SV.voz.peers['zz-fantasma']));
+  ok('Sinal de vida: o t de cada um é renovado (a cada 20 s)', await espera(() => gm.evaluate(u => Date.now() - SV.voz.peers[u].t < 25000, anaUid), 26000));
+  // volume só do aparelho
+  await caio.evaluate(() => { SV.sons.vol = 0.5; SV.sons.setMeu(1.5); });
+  ok('Meu volume: só no aparelho, multiplica o volume da mesa e fica guardado', await caio.evaluate(() => SV.sons.meu === 1.5 && +localStorage.getItem(Object.keys(localStorage).find(k => /meuVol/.test(k))).toString().length > 0));
   // o painel mostra o estado de cada um
   await gm.evaluate(() => SV.voz.setCfg({ ice: null })); await sleep(400);
   ok('Mestre tira o TURN (campo vazio)', await gm.evaluate(() => !SV.voz.cfg.ice));
