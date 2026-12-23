@@ -1417,10 +1417,22 @@ const RITUAIS = {
   'convocacao-instantanea': { nome: 'Convocação Instantânea', base: 'Convocação Instantânea (OP1)', c: 3, el: 'energia', exec: 'Cerimônia (prolongado, meta 20)', alc: 'Qualquer distância', dur: 'Instantânea', comp: 'O objeto marcado antes com o seu símbolo', txt: 'Um objeto que você marcou antes com o seu símbolo aparece na sua mão, esteja onde estiver: no canteiro, numa gaveta trancada, no fundo do vale. Cada falha na cerimônia é dano de PD (RB), e o que vem pode vir molhado, e acompanhado.', ok: 'o objeto marcado aparece na sua mão' },
   apagao: { nome: 'Apagão', base: 'Sopro do Caos (OP1), refeito para a campanha', c: 3, el: 'energia', exec: 'Cerimônia (prolongado, meta 20)', alc: 'Um quarteirão', dur: 'Uma noite', comp: 'Um fusível queimado', txt: 'Tudo o que é elétrico num quarteirão morre por uma noite: luz, holofotes e alarmes do canteiro, câmeras, rádios e celulares. Inclusive os seus. O rádio das 3h17 também não toca nesse quarteirão. Cada falha na cerimônia é dano de PD (RB).', ok: 'o quarteirão fica sem nada elétrico até amanhecer' },
 };
-/* rituais só do mestre (o Lacre) não ficam no código público: vêm do cofre do mestre (mestre/textos/ritual_lacre) */
+/* rituais da história não ficam no código público: vêm do cofre do mestre (mestre/textos/ritual_<id>).
+   O Lacre é só do mestre; os costumes de Remanso (so: 'campanha') o mestre libera na ficha de quem compreendeu a fonte em jogo. */
 function ritualDoMestre() {
-  try { const P = typeof PONTE !== 'undefined' && PONTE; const t = P && P.isGM() && P.segredos && P.segredos().ritual_lacre; if (t) { RITUAIS.lacre = Object.assign(JSON.parse(t), { so: 'mestre' }); return true; } } catch (e) {}
-  return false;
+  let achou = false;
+  try { const P = typeof PONTE !== 'undefined' && PONTE, seg = P && P.isGM() && P.segredos && P.segredos();
+    for (const [k, t] of Object.entries(seg || {})) { if (!/^ritual_/.test(k) || !t) continue;
+      try { const d = JSON.parse(t), id = k.slice(7); RITUAIS[id] = Object.assign(d, { so: d.so === 'campanha' ? 'campanha' : 'mestre' }); achou = true; } catch (e) {} } } catch (e) {}
+  return achou;
+}
+/* o ritual liberado viaja na ficha (f.ritLib): o jogador, que não lê o cofre, passa a ter a definição dele */
+function juntaRitLib() { for (const f of (S.fichas || [])) for (const [id, d] of Object.entries(f.ritLib || {})) if (d && d.nome && (!RITUAIS[id] || RITUAIS[id].so === 'campanha')) RITUAIS[id] = Object.assign({}, d, { so: 'campanha' }); }
+function liberarFonte(f, id) {
+  const R = RITUAIS[id]; if (!R || R.so !== 'campanha' || !ehMestre()) return;
+  f.ritLib ||= {}; const d = Object.assign({}, R); delete d.so; f.ritLib[id] = d;
+  S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'ritual', o: 'Compreendeu a fonte de ' + R.nome, tot: '✶', v: '', det: 'Liberado pelo mestre: agora pode aprender (custo normal).' });
+  salvar(); renderTudo(); toast(f.nome + ' compreendeu a fonte de ' + R.nome + '. Já pode aprender.');
 }
 Object.assign(HAB, PODERES);
 for (const [k, [tr, ti, req]] of Object.entries(TRILHA_ANTIGAS)) if (HAB[k]) Object.assign(HAB[k], { trilha: tr, tier: ti }, req ? { req } : {});
@@ -1563,7 +1575,7 @@ function conjurar(f, id) {
   abrirRolagem(f, { per: 'ocultismo', atr: 'mente', dt: C.dt, ritual: id });
 }
 function blocoRituais(f) {
-  f.rit ||= [];
+  f.rit ||= []; juntaRitLib();
   const fx = faixaNex(f.nex), lim = limiteRit(f);
   if (!f.nex && !f.rit.length && !UIS.edit) return null;
   const card = id => {
@@ -1578,13 +1590,17 @@ function blocoRituais(f) {
           falta.length ? h('span', { style: { fontSize: '12.5px', color: 'var(--red)' } }, 'Falta ' + falta.join(', ')) : null)));
   };
   const aprender = UIS.edit ? (() => {
-    const opcoes = Object.entries(RITUAIS).filter(([k, R]) => !f.rit.includes(k) && R.so !== 'mestre');
+    const opcoes = Object.entries(RITUAIS).filter(([k, R]) => !f.rit.includes(k) && (R.so === 'campanha' ? !!(f.ritLib || {})[k] : R.so !== 'mestre'));
+    const fontes = ehMestre() ? Object.entries(RITUAIS).filter(([k, R]) => R.so === 'campanha' && !(f.ritLib || {})[k]) : [];
     const rels = (f.rel || []).filter(r => r.pts > 0);
     return h('div', { class: 'add-hab', style: { flexWrap: 'wrap' } },
       h('select', { id: 'f-addrit', 'aria-label': 'Ritual para aprender' }, h('option', { value: '' }, 'Aprender ritual…'),
         [1, 2, 3].map(c => h('optgroup', { label: c + 'º círculo (NEX ' + CIRCULO[c].nex + '%+, ' + (PER_N.ocultismo || 'Ocultismo') + ' ' + CIRCULO[c].per + ')' }, opcoes.filter(([, R]) => R.c === c).map(([k, R]) => { const fl = faltaRit(f, k); return h('option', { value: k, disabled: fl.length || null }, R.nome + (fl.length ? ' — falta ' + fl.join(', ') : '')); })))),
       h('select', { id: 'f-ritpreco', 'aria-label': 'Lembrança que paga o ritual' }, rels.length ? rels.map(r => h('option', { value: r.id }, 'Pagar com a lembrança de ' + (r.nome || 'alguém'))) : h('option', { value: '' }, 'Sem relações: paga com −2 PD máximos')),
-      h('button', { class: 'btn sm', type: 'button', onclick: () => { const v = $('#f-addrit').value; if (v) aprenderRitual(f, v, $('#f-ritpreco').value); } }, 'Aprender'));
+      h('button', { class: 'btn sm', type: 'button', onclick: () => { const v = $('#f-addrit').value; if (v) aprenderRitual(f, v, $('#f-ritpreco').value); } }, 'Aprender'),
+      fontes.length ? h('div', { style: { flexBasis: '100%', display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' } },
+        h('select', { id: 'f-libfonte', 'aria-label': 'Ritual da história cuja fonte este personagem compreendeu' }, h('option', { value: '' }, 'Só o mestre: liberar ritual da história…'), fontes.map(([k, R]) => h('option', { value: k }, R.nome + ' · ' + R.c + 'º círculo'))),
+        h('button', { class: 'btn sm', type: 'button', title: 'Use quando o personagem juntou as fontes em jogo e entendeu o procedimento', onclick: () => { const v = $('#f-libfonte').value; if (v) liberarFonte(f, v); } }, 'Liberar fonte')) : null);
   })() : null;
   return h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Rituais'),
     h('div', { class: 'card' }, h('div', { class: 'card-b' },
@@ -4065,6 +4081,7 @@ window.rodarTestes = rodarTestes;
 
 /* ===================== desenho geral ===================== */
 function renderTudo() {
+  try { juntaRitLib(); } catch (e) {}
   const a = document.activeElement, id = a?.id, pos = a && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
   renderModos(); renderCena(); renderLista(); renderFicha(); renderDados();
   if (UIS.modo === 'jogar') renderGuia();
