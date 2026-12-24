@@ -1059,7 +1059,7 @@ const CAMPOS_REG = [
   ['impetoMax', 'Espaços da barra de ímpeto', 'num'],
   ['relD', 'Dado de cada grau de relação (1, 2, 3)', 'dados3'],
   ['relMot', 'Motivar: PD que a pessoa recupera (graus 2 e 3)', 'dados3'],
-  ['relLimite', 'Uso das relações', 'sel:pontos=pontos que se gastam (3 por cena para mandar)|missao=cada relação uma vez por missão|cena=cada relação uma vez por cena'],
+  ['relLimite', 'Uso das relações', 'sel:pontos=pontos que se gastam (3 por cena, para uma pessoa só)|missao=cada relação uma vez por missão|cena=cada relação uma vez por cena'],
   ['pavor', 'Dado de pavor', 'sel:beta=1 PD desce um passo, 5 PD vira bônus|alpha=2 PD para não rolar, 5 PD vira bônus|nenhum=não existe'],
   ['sobrecarga', 'Sobrecarga mental no fim da rodada', 'bool'],
   ['lesao', 'Zerar PV', 'sel:beta=teste de lesão (Físico + Vigor) e tabela d20|alpha=teste de Vigor; falhou, morre'],
@@ -1123,11 +1123,14 @@ function formulaPVPD(f) {
   const pn = a.nivel || C.pvNivel || 0, dn = b.nivel || C.pdNivel || 0;
   return { pv: Math.max(1, a.base + a.fis * faces(f.atr.fisico) + pn * n + (ag ? a.agente : 0)), pd: Math.max(1, b.base + b.mente * faces(f.atr.mente) + b.emocao * faces(f.atr.emocao) + dn * n + (ag ? b.agente : 0)) };
 }
-/* relações (padrão): a cada cena o personagem tem 3 pontos para MANDAR a quem quiser, e cada ponto mandado entra na relação.
-   Usar a relação GASTA de 1 a 3 pontos dela: 1 ponto dá d6, 2 dão d8, 3 dão d12. Não há limite de pessoas. */
+/* relações (padrão): a cada cena o personagem tem 3 pontos para MANDAR, todos para UMA pessoa só (a primeira que recebe
+   na cena fixa o destino até a cena acabar); cada ponto mandado entra na relação.
+   Usar a relação GASTA de 1 a 3 pontos dela: 1 ponto dá d6, 2 dão d8, 3 dão d12. Não há limite de relações na ficha. */
 const REL_CENA = 3;
 const relPontos = () => !RG.relLimite || RG.relLimite === 'pontos';
 const relCenaLivre = f => Math.max(0, REL_CENA - (Array.isArray(f.relCena) ? f.relCena.length : 0));
+/* para quem já foram os pontos desta cena (só pode ser uma pessoa) */
+const relCenaAlvo = f => (Array.isArray(f.relCena) && f.relCena[0]) || null;
 const relUsada = (f, id) => { if (relPontos()) { const r = (f.rel || []).find(x => x.id === id); return !r || (+r.pts || 0) <= 0; } return !!(RG.relLimite === 'cena' ? f.usos : f.relUsos)['rel:' + id]; };
 const marcarRel = (f, id) => {
   if (!relPontos()) { (RG.relLimite === 'cena' ? f.usos : f.relUsos)['rel:' + id] = 1; return; }
@@ -1136,6 +1139,7 @@ const marcarRel = (f, id) => {
 function relMandar(f, r) {
   if (!Array.isArray(f.relCena)) f.relCena = [];
   if (f.relCena.length >= REL_CENA) return 'cena';
+  if (f.relCena.length && f.relCena.some(u => u.rel !== r.id)) return 'outra';
   if ((+r.pts || 0) >= 3 - (r.perd || 0)) return 'cheia';
   r.pts = (+r.pts || 0) + 1; f.relCenaId ||= 'c' + Math.random().toString(36).slice(2, 8);
   f.relCena.push({ t: Date.now(), rel: r.id, nome: r.nome || 'alguém' });
@@ -3385,7 +3389,7 @@ function blocoRelacoes(f) {
 
   const faixas = porPontos ? h('div', { class: 'rel-cena', id: 'rel-cena' },
     h('div', { class: 'rel-cena-t' }, h('b', null, 'Pontos para mandar nesta cena: ' + cenaLivre + ' de ' + REL_CENA),
-      h('small', null, f.relCena.length ? 'Mandados para ' + f.relCena.map(u => String(u.nome).split(' ')[0]).join(', ') : 'Cada ponto mandado sobe 1 na relação com a pessoa')),
+      h('small', null, f.relCena.length ? 'Nesta cena, só para ' + String(f.relCena[0].nome).split(' ')[0] + ' (' + f.relCena.length + (f.relCena.length === 1 ? ' ponto' : ' pontos') + ')' : 'Os pontos da cena vão todos para uma pessoa só. Cada ponto sobe 1 na relação com ela')),
     h('button', { class: 'btn sm ghost', type: 'button', id: 'rel-nova-cena', title: 'Começo de cena: os 3 pontos para mandar voltam. Encerrar a cena também faz isso.', onclick: () => { f.relCena = []; f.relCenaId = ''; salvar(); renderFicha(); toast('Cena nova: ' + REL_CENA + ' pontos para ' + (f.nome || 'o personagem') + ' mandar.'); } }, 'Nova cena')) : null;
   const peds = f.rel.filter(r => r.pedido).length;
   const editando = r => UIS.edit || UIS.relEd === r.id || !String(r.nome || '').trim();
@@ -3451,7 +3455,7 @@ function blocoRelacoes(f) {
       evolucao(r), pedido(r), formPedido(r), formEvo(r),
       r.log.length ? h('small', { style: { color: 'var(--muted)' } }, 'Última invocação: "' + r.log[0].txt + '"') : null,
       h('div', { class: 'relv-acoes' },
-        porPontos && String(r.nome || '').trim() ? h('button', { class: 'btn sm', type: 'button', id: 'rel-usar-' + i, disabled: cenaLivre <= 0 || r.pts >= max || null, title: cenaLivre <= 0 ? 'Os 3 pontos desta cena já foram mandados.' : r.pts >= max ? 'A relação já está no máximo.' : 'Manda 1 dos pontos desta cena para ' + (r.nome || 'a pessoa') + ': a relação sobe 1 ponto.', onclick: () => { const x = relMandar(f, r); if (x === 'ok') { salvar(); renderFicha(); toast('+1 ponto na relação com ' + (r.nome || 'a pessoa') + '. Restam ' + relCenaLivre(f) + ' para mandar nesta cena.'); } else toast(x === 'cena' ? 'Os 3 pontos desta cena já foram mandados.' : 'A relação já está no máximo.'); } }, 'Mandar 1 ponto') : null,
+        porPontos && String(r.nome || '').trim() ? h('button', { class: 'btn sm', type: 'button', id: 'rel-usar-' + i, disabled: cenaLivre <= 0 || r.pts >= max || (relCenaAlvo(f) && relCenaAlvo(f).rel !== r.id) || null, title: cenaLivre <= 0 ? 'Os 3 pontos desta cena já foram mandados.' : relCenaAlvo(f) && relCenaAlvo(f).rel !== r.id ? 'Nesta cena os pontos já estão indo para ' + String(relCenaAlvo(f).nome).split(' ')[0] + ': é uma pessoa por cena.' : r.pts >= max ? 'A relação já está no máximo.' : 'Manda 1 dos pontos desta cena para ' + (r.nome || 'a pessoa') + ': a relação sobe 1 ponto. Os outros pontos da cena só poderão ir para ela.', onclick: () => { const x = relMandar(f, r); if (x === 'ok') { salvar(); renderFicha(); toast('+1 ponto na relação com ' + (r.nome || 'a pessoa') + '. ' + (relCenaLivre(f) ? 'Restam ' + relCenaLivre(f) + ' nesta cena, só para ela.' : 'Os 3 pontos da cena foram mandados.')); } else toast(x === 'cena' ? 'Os 3 pontos desta cena já foram mandados.' : x === 'outra' ? 'Nesta cena os pontos já foram para ' + String(relCenaAlvo(f).nome).split(' ')[0] + '. É uma pessoa por cena.' : 'A relação já está no máximo.'); } }, 'Mandar 1 ponto') : null,
         porPontos && r.pts ? h('span', { class: 'rel-gastar', role: 'group', 'aria-label': 'Gastar pontos da relação' }, h('small', null, 'Gastar'), [1, 2, 3].map(n => h('button', { class: 'mini', type: 'button', id: 'rel-gasta-' + i + '-' + n, disabled: n > r.pts || null, title: 'Gasta ' + n + (n === 1 ? ' ponto' : ' pontos') + ' da relação: ' + REL_D[n] + ' num teste ligado à pessoa' + (n === 3 ? ', ou a ação extra da Devoção para salvá-la' : ''), onclick: () => { relGastar(f, r, n, 'usou na cena'); salvar(); renderFicha(); toast((r.nome || 'A relação') + ': gastou ' + n + (n === 1 ? ' ponto' : ' pontos') + ' (' + REL_D[n] + '). Restam ' + r.pts + '.'); } }, String(n)))) : null,
         REL_MOT[r.pts] ? h('button', { class: 'btn sm', type: 'button', disabled: relUsada(f, r.id) || null, title: (porPontos ? 'Gasta os ' + r.pts + ' pontos da relação' : 'Gasta a invocação desta missão') + ' e uma ação: a pessoa recupera ' + REL_MOT[r.pts] + ' PD', onclick: () => { const v = rolarExpr(REL_MOT[r.pts]), alvo = r.fid ? S.fichas.find(x => x.id === r.fid) : S.fichas.find(x => x.id !== f.id && x.nome.trim().toLowerCase() === (r.nome || '').trim().toLowerCase()); if (relPontos()) relGastar(f, r, r.pts, 'Motivou: +' + v + ' PD'); else { marcarRel(f, r.id); r.log.unshift({ t: Date.now(), txt: 'Motivou: +' + v + ' PD' }); } if (alvo) alvo.pd.v = Math.min(alvo.pd.m, alvo.pd.v + v); salvar(); renderTudo(); toast((alvo ? alvo.nome : r.nome || 'A pessoa') + ' recupera ' + v + ' PD (' + REL_MOT[r.pts] + ').'); } }, 'Motivar') : null,
         gm ? h('button', { class: 'btn sm', type: 'button', id: 'rel-evo-' + i, title: 'Depois de um acontecimento marcante. Registra o motivo na evolução.', onclick: () => { UIS.relEvo = UIS.relEvo === r.id ? null : r.id; UIS.relConf = null; renderFicha(); setTimeout(() => $('#rel-evo-txt')?.focus(), 20); } }, 'Evoluir')
@@ -3470,7 +3474,7 @@ function blocoRelacoes(f) {
       h('div', { class: 'item' }, h('span', { class: 'row' }, h('button', { class: 'btn sm ghost', type: 'button', id: 'rel-mais', onclick: () => { const r = rl('', 0, { quem: 'outro' }); f.rel.push(r); UIS.relEd = r.id; salvar(); renderFicha(); setTimeout(() => $('#f-relq-' + (f.rel.length - 1))?.focus(), 20); } }, '+ Vínculo'),
         porPontos ? null : h('button', { class: 'btn sm ghost', type: 'button', title: 'Começo de missão (ou de ato): as relações podem ser invocadas de novo', onclick: () => { f.relUsos = {}; salvar(); renderFicha(); toast('Relações de ' + f.nome + ' prontas para invocar de novo.'); } }, 'Nova missão')))),
     h('p', { class: 'legenda' }, 'Relação é vínculo, não carinho: pode virar negativa (±, no modo editar) e continua valendo em testes contra a pessoa. Só quem sente usa o dado. Perder alguém querido custa o dado da relação em PD (✝).'),
-    h('p', { class: 'legenda' }, 'Graus: 1 Afinidade (+d6), 2 Vínculo (+d8), 3 Devoção (+d12) num teste ligado à pessoa. ' + (porPontos ? 'Não há limite de pessoas: tenha vínculo com quem quiser. A cada cena você tem 3 pontos para mandar a quem quiser (os 3 para uma pessoa ou um para cada), e cada ponto mandado sobe a relação, até 3. A relação só gasta quando você decide usar: 1 ponto dá d6, 2 dão d8, 3 dão d12, e esses pontos saem da relação.' : 'Cada relação se invoca uma vez por missão (na campanha, uma vez por ato).') + ' Vínculo e Devoção também podem motivar a pessoa (2d4 ou 2d6 PD), e a Devoção dá uma ação extra para salvá-la se estiver em perigo. Para invocar, descreva o que sente por ela.'),
+    h('p', { class: 'legenda' }, 'Graus: 1 Afinidade (+d6), 2 Vínculo (+d8), 3 Devoção (+d12) num teste ligado à pessoa. ' + (porPontos ? 'Tenha vínculo com quem quiser. A cada cena você tem 3 pontos para mandar, todos para uma pessoa só (escolheu a pessoa, os outros pontos da cena só vão para ela), e cada ponto mandado sobe a relação, até 3. A relação só gasta quando você decide usar: 1 ponto dá d6, 2 dão d8, 3 dão d12, e esses pontos saem da relação.' : 'Cada relação se invoca uma vez por missão (na campanha, uma vez por ato).') + ' Vínculo e Devoção também podem motivar a pessoa (2d4 ou 2d6 PD), e a Devoção dá uma ação extra para salvá-la se estiver em perigo. Para invocar, descreva o que sente por ela.'),
     h('p', { class: 'legenda' }, gm ? 'Evoluir: registre o motivo. Uma evolução por relação por sessão; a segunda pede confirmação. Como a pessoa vê o personagem é só narrativo e não dá bônus.'
       : 'Você distribui ' + (f.relBase ?? 3) + ' pontos livres como quiser. Depois disso, a relação cresce quando o mestre reconhece algo marcante entre vocês: use Pedir evolução e conte o que aconteceu. Conversa comum não conta.'));
 }
@@ -3651,7 +3655,7 @@ function GUIA(f) {
       Pp('Aprender com alguém também sobe perícia: depois de uma aula com o druida, a Bruxaria de um personagem passou de d4 para d6 de vez.'),
       row(bt('Começar um ritual (alvo 20)', () => { novoProl('Acender a fogueira sagrada', 20, 'ritual'); usarPreset(f, 'ritual'); }, 'red'))] },
     { t: 'Relações e fim de cena', c: [
-      Pp('Cada relação tem um grau: <strong>Afinidade</strong> (1), <strong>Vínculo</strong> (2) ou <strong>Devoção</strong> (3). Para <strong>invocar</strong>, você descreve o que sente pela pessoa e ganha +d6, +d8 ou +d12 num teste ligado a ela. A cada cena você tem <strong>3 pontos para mandar</strong> a quem quiser (os 3 para uma pessoa ou um para cada), e cada ponto mandado sobe a relação, até 3. A relação só gasta quando você decide usar: <strong>1 ponto dá d6, 2 dão d8, 3 dão d12</strong>, e esses pontos saem da relação. Não há limite de pessoas.'),
+      Pp('Cada relação tem um grau: <strong>Afinidade</strong> (1), <strong>Vínculo</strong> (2) ou <strong>Devoção</strong> (3). Para <strong>invocar</strong>, você descreve o que sente pela pessoa e ganha +d6, +d8 ou +d12 num teste ligado a ela. A cada cena você tem <strong>3 pontos para mandar, todos para uma pessoa só</strong> (a primeira que recebe na cena é a única até a cena acabar), e cada ponto mandado sobe a relação, até 3. A relação só gasta quando você decide usar: <strong>1 ponto dá d6, 2 dão d8, 3 dão d12</strong>, e esses pontos saem da relação. Não há limite de pessoas.'),
       Pp('Vínculo e Devoção também servem para <strong>motivar</strong> a pessoa (ela recupera 2d4 ou 2d6 PD), e a Devoção dá uma ação extra para salvar quem está em perigo. O preço: se algo acontecer com quem você ama, o trauma é maior.'),
       Pp('<strong>Ep. 2:</strong> relação mede vínculo, não carinho. Ela pode virar <strong>negativa</strong> e continua valendo em testes contra a pessoa. É de mão única: só quem sente usa o dado (pedir que a outra pessoa use a relação dela com você não vale). Com a relação, dá para <strong>acalmar</strong> alguém em pânico (Persuasão + o dado) e levá-lo junto por uma barreira de medo. Perder alguém querido custou o dado da relação em PD: Devoção, d12.'),
       Pp('<strong>Fim de cena:</strong> ímpetos e marcadores de análise zeram, reduções da cena somem e as habilidades de uma vez por cena voltam. O dado de pavor fica até cair 1.'),
@@ -4031,6 +4035,7 @@ function rodarTestes() {
   const fx = P({ nome: 'teste', atr: { fisico: 'd8', mente: 'd6', emocao: 'd6' }, per: per(), apt: apt(), pv: { v: 1, m: 1 }, pd: { v: 1, m: 1 }, hab: [], nivel: 1 });
   ok('Fórmula de PV/PD da versão aplica (14 / 12 com Físico d8, Mente d6, Emoção d6)', (() => { const x = formulaPVPD(fx); return x.pv === 14 && x.pd === 12; })());
   ok('Relações: manda até 3 pontos por cena e gasta de 1 a 3 da relação', (() => { const r = { id: 'rz', nome: 'Teste', pts: 0, log: [], evo: [] }; const g = { rel: [r], relCena: [] }; const a = relMandar(g, r) === 'ok' && relMandar(g, r) === 'ok' && relMandar(g, r) === 'ok' && r.pts === 3; const b = relMandar(g, r) === 'cena'; const c = relGastar(g, r, 2, 'x') === 2 && r.pts === 1; return a && b && c; })());
+  ok('Relações: na mesma cena os pontos só vão para uma pessoa', (() => { const r1 = { id: 'r1', nome: 'Ana', pts: 0, evo: [] }, r2 = { id: 'r2', nome: 'Caio', pts: 0, evo: [] }; const g = { rel: [r1, r2], relCena: [] }; const a = relMandar(g, r1) === 'ok' && relMandar(g, r2) === 'outra' && r2.pts === 0 && relMandar(g, r1) === 'ok'; g.relCena = []; const b = relMandar(g, r2) === 'ok'; return a && b; })());
   ok('Patamar sem regra definida (e sem as complementares) fica em iniciante', (() => { const a = S.regras.casa.ativo; S.regras.casa.ativo = false; const r = patamar(Object.assign({}, fx, { nivel: 9 })) === 0; S.regras.casa.ativo = a; return r; })());
   ok('Diferença da evolução registra atributo e perícia', (() => { const a = fotoFicha(fx); fx.atr.mente = 'd8'; fx.per.luta = 'd6'; const d = difFicha(a, fx); return d.some(x => x.startsWith('Mente')) && d.some(x => x.startsWith('Luta')); })());
   S.regras.versao = 'alpha'; aplicarVersao();
