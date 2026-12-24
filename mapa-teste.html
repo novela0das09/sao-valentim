@@ -1802,7 +1802,17 @@ function arrastaNoCen(hChao) {
   if (c.andares) { const e3 = escadaDe(c, px, pz, yF), fl = e3 ? (yF < (e3.y0 + e3.y1) / 2 ? e3.y0 : e3.y1) : andarDaPeca(c, yF); if (fl != null && fl !== (c.andarLocal ?? c.andarSel)) c.andarLocal = fl; }
   if (PM) PM.mover(s.id, px, pz, false, undefined, yF);
 }
-const soltar = () => { if (!arrasto) return; { const e = EL(), d = arrasto.dados || {}; if (e && PM && PM.isGM() && d.tipo !== 'pj' && arrasto.alvo && Math.hypot(arrasto.g.position.x - arrasto.alvo.x, arrasto.g.position.z - arrasto.alvo.z) > 0.15) e.ajustar(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, modoCen && arrasto.yAndar != null ? arrasto.yAndar : 0); } if (PM) PM.mover(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, true, arrasto.face, modoCen && arrasto.yAndar != null ? arrasto.yAndar : undefined); arrasto.yAndar = null; arrasto = null; controls.enabled = true; canvas.style.cursor = ''; guardar(); };
+/* figura solta do lado de fora de um prédio, perto de uma janela: encaixa bem na frente dela (senão fica atrás da parede, ao lado
+   da janela, e quem está dentro não vê ninguém) */
+function encaixaNaJanela(s) {
+  const c = modoCen && CEN[modoCen]; if (!c || !c.janelasExt || !c.pegada) return;
+  const p = s.g.position, pg = c.pegada; if (p.x > pg[0] && p.x < pg[2] && p.z > pg[1] && p.z < pg[3]) return; // dentro do prédio: nada a fazer
+  const yA = s.yAndar ?? (p.y - 0.13); let m = null, dm = 2.2;
+  for (const j of c.janelasExt) { if (Math.abs(j.y - yA) > 1.2 && j.y > 0.5) continue; const d = Math.hypot(j.x - p.x, j.z - p.z); if (d < dm) { dm = d; m = j; } }
+  if (!m || dm < 0.05) return;
+  p.x = m.x; p.z = m.z; if (s.alvo) { s.alvo.x = m.x; s.alvo.z = m.z; }
+}
+const soltar = () => { if (!arrasto) return; if (modoCen) try { encaixaNaJanela(arrasto); } catch (e) {} { const e = EL(), d = arrasto.dados || {}; if (e && PM && PM.isGM() && d.tipo !== 'pj' && arrasto.alvo && Math.hypot(arrasto.g.position.x - arrasto.alvo.x, arrasto.g.position.z - arrasto.alvo.z) > 0.15) e.ajustar(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, modoCen && arrasto.yAndar != null ? arrasto.yAndar : 0); } if (PM) PM.mover(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, true, arrasto.face, modoCen && arrasto.yAndar != null ? arrasto.yAndar : undefined); arrasto.yAndar = null; arrasto = null; controls.enabled = true; canvas.style.cursor = ''; guardar(); };
 canvas.addEventListener('pointerup', soltar); canvas.addEventListener('pointercancel', soltar);
 
 /* ---------- Remanso, 1979: a cidade debaixo da represa (mapa à parte) ---------- */
@@ -3838,7 +3848,8 @@ function predio(c, o) {
     if (!porao) { // fachada: peitoril em cada janela, venezianas nas casas, faixa no alto do andar
       const mP = o.matPeitoril || CX.matTex('concreto', 1, 1, 0xd8d2c4), mV = o.venezianas ? new THREE.MeshStandardMaterial({ color: o.venezianas, roughness: 0.8 }) : null;
       const naFace = (lado, pos, off) => lado === 'n' ? [X0 + pos, Z0 - off, 0] : lado === 's' ? [X0 + pos, Z0 + D + off, 0] : lado === 'o' ? [X0 - off, Z0 + D - pos, Math.PI / 2] : [X0 + W + off, Z0 + D - pos, Math.PI / 2];
-      for (const j of jan) { const l = j.l ?? 1.1, h0 = j.h0 ?? 0.95, hj = j.h ?? 1.2, [x, z, ry] = naFace(j.lado, j.pos, 0.1); CX.caixa(gg, l + 0.3, 0.07, 0.22, x, A.y + h0 - 0.07, z, mP, ry, false); CX.caixa(gg, l + 0.16, 0.08, 0.12, x, A.y + h0 + hj, z, mP, ry, false);
+      for (const j of jan) { { const [ex, ez] = naFace(j.lado, j.pos, 0.55); (c.janelasExt ||= []).push({ x: ex, z: ez, y: A.y }); } // lado de fora da janela: onde uma figura "espia" para dentro
+        const l = j.l ?? 1.1, h0 = j.h0 ?? 0.95, hj = j.h ?? 1.2, [x, z, ry] = naFace(j.lado, j.pos, 0.1); CX.caixa(gg, l + 0.3, 0.07, 0.22, x, A.y + h0 - 0.07, z, mP, ry, false); CX.caixa(gg, l + 0.16, 0.08, 0.12, x, A.y + h0 + hj, z, mP, ry, false);
         if (mV) for (const sg of [-1, 1]) { const [px, pz] = naFace(j.lado, j.pos + sg * (l * 0.75 + 0.04), 0.07); CX.caixa(gg, l / 2, hj + 0.06, 0.04, px, A.y + h0 - 0.03, pz, mV, ry, false); for (let k = 1; k < 6; k++) CX.caixa(gg, l / 2 - 0.06, 0.025, 0.02, px + (ry ? 0.02 * (j.lado === 'o' ? -1 : 1) : 0), A.y + h0 + k * hj / 6, pz + (ry ? 0 : 0.02 * (j.lado === 'n' ? -1 : 1)), mV, ry, false); } }
       if (!o.semFaixa) { const mF = o.matFaixa || CX.matTex('concreto', 4, 1, 0xcfc8b8); for (const [w2, d2, x2, z2] of [[W + 0.24, 0.12, 0, Z0 - 0.06], [W + 0.24, 0.12, 0, Z0 + D + 0.06], [0.12, D + 0.24, X0 - 0.06, 0], [0.12, D + 0.24, X0 + W + 0.06, 0]]) CX.caixa(gg, w2, 0.2, d2, x2, A.y + H - 0.2, z2, mF, 0, false); }
     }
@@ -5062,7 +5073,7 @@ function loop() { if (!(PM && PM.pausado())) { frame(); soltaCamera(); } request
    Os sólidos usam uma árvore de colisão (three-mesh-bvh), então dá para testar as construções inteiras, inclusive as fundidas. */
 const COL = { ray: new THREE.Raycaster(), lista: new Map(), dir: new THREE.Vector3(), lado: new THREE.Vector3(), cima: new THREE.Vector3(), orig: new THREE.Vector3(),
   desejada: new THREE.Vector3(), tem: false, distMostrada: null, raio: 0.35, ligada: true, caixa: new THREE.Box3(), tam: new THREE.Vector3() };
-if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { arrastaRaio(s, o, d) { ray.ray.origin.set(...o); ray.ray.direction.set(...d).normalize(); arrasto = s; arrastaNoCen(null); arrasto = null; return { x: s.g.position.x, y: s.g.position.y - 0.13, z: s.g.position.z, local: CEN[modoCen].andarLocal }; }, figura: (n, x, z, cn) => figura(n, '#c33', x, z, cn), camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
+if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { arrastaRaio(s, o, d) { ray.ray.origin.set(...o); ray.ray.direction.set(...d).normalize(); arrasto = s; arrastaNoCen(null); arrasto = null; return { x: s.g.position.x, y: s.g.position.y - 0.13, z: s.g.position.z, local: CEN[modoCen].andarLocal }; }, figura: (n, x, z, cn) => figura(n, '#c33', x, z, cn), encaixa: s => { encaixaNaJanela(s); return [+s.g.position.x.toFixed(2), +s.g.position.z.toFixed(2)]; }, camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
 const cenaAtiva = () => (modoCen ? CEN[modoCen].cena : modoEstr ? estrCena : modoMata ? mataCena : modoRem ? remCena : modoSonho ? sonho : scene);
 function chaoAqui(x, z, yh) {
   if (modoCen) return CEN[modoCen].alt(x, z, yh ?? camera.position.y - 1.0);
