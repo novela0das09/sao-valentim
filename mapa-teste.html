@@ -1802,17 +1802,17 @@ function arrastaNoCen(hChao) {
   if (c.andares) { const e3 = escadaDe(c, px, pz, yF), fl = e3 ? (yF < (e3.y0 + e3.y1) / 2 ? e3.y0 : e3.y1) : andarDaPeca(c, yF); if (fl != null && fl !== (c.andarLocal ?? c.andarSel)) c.andarLocal = fl; }
   if (PM) PM.mover(s.id, px, pz, false, undefined, yF);
 }
-/* figura solta do lado de fora de um prédio, perto de uma janela: encaixa bem na frente dela (senão fica atrás da parede, ao lado
-   da janela, e quem está dentro não vê ninguém) */
+/* o mestre solta um NPC ou inimigo do lado de fora de um prédio, perto de uma janela: a figura encaixa bem na frente dela (senão
+   fica atrás da parede, ao lado da janela, e quem está dentro não vê ninguém). Peça de jogador não encaixa (anda livre na rua). */
 function encaixaNaJanela(s) {
   const c = modoCen && CEN[modoCen]; if (!c || !c.janelasExt || !c.pegada) return;
   const p = s.g.position, pg = c.pegada; if (p.x > pg[0] && p.x < pg[2] && p.z > pg[1] && p.z < pg[3]) return; // dentro do prédio: nada a fazer
-  const yA = s.yAndar ?? (p.y - 0.13); let m = null, dm = 2.2;
+  const yA = s.yAndar ?? (p.y - 0.13); let m = null, dm = 3.0;
   for (const j of c.janelasExt) { if (Math.abs(j.y - yA) > 1.2 && j.y > 0.5) continue; const d = Math.hypot(j.x - p.x, j.z - p.z); if (d < dm) { dm = d; m = j; } }
   if (!m || dm < 0.05) return;
   p.x = m.x; p.z = m.z; if (s.alvo) { s.alvo.x = m.x; s.alvo.z = m.z; }
 }
-const soltar = () => { if (!arrasto) return; if (modoCen) try { encaixaNaJanela(arrasto); } catch (e) {} { const e = EL(), d = arrasto.dados || {}; if (e && PM && PM.isGM() && d.tipo !== 'pj' && arrasto.alvo && Math.hypot(arrasto.g.position.x - arrasto.alvo.x, arrasto.g.position.z - arrasto.alvo.z) > 0.15) e.ajustar(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, modoCen && arrasto.yAndar != null ? arrasto.yAndar : 0); } if (PM) PM.mover(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, true, arrasto.face, modoCen && arrasto.yAndar != null ? arrasto.yAndar : undefined); arrasto.yAndar = null; arrasto = null; controls.enabled = true; canvas.style.cursor = ''; guardar(); };
+const soltar = () => { if (!arrasto) return; if (modoCen && PM && PM.isGM() && (arrasto.dados || {}).tipo !== 'pj') try { encaixaNaJanela(arrasto); } catch (e) {} { const e = EL(), d = arrasto.dados || {}; if (e && PM && PM.isGM() && d.tipo !== 'pj' && arrasto.alvo && Math.hypot(arrasto.g.position.x - arrasto.alvo.x, arrasto.g.position.z - arrasto.alvo.z) > 0.15) e.ajustar(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, modoCen && arrasto.yAndar != null ? arrasto.yAndar : 0); } if (PM) PM.mover(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, true, arrasto.face, modoCen && arrasto.yAndar != null ? arrasto.yAndar : undefined); arrasto.yAndar = null; arrasto = null; controls.enabled = true; canvas.style.cursor = ''; guardar(); };
 canvas.addEventListener('pointerup', soltar); canvas.addEventListener('pointercancel', soltar);
 
 /* ---------- Remanso, 1979: a cidade debaixo da represa (mapa à parte) ---------- */
