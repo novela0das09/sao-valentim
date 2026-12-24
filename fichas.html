@@ -4571,7 +4571,7 @@ if (PONTE) {
             h('option', { value: '', selected: !f.dono || null }, '— ninguém ainda —'),
             PONTE.jogadores().map(j => h('option', { value: j.uid, selected: f.dono === j.uid || null }, j.nome)),
             f.dono && !PONTE.jogadores().some(j => j.uid === f.dono) ? h('option', { value: f.dono, selected: true }, PONTE.nomeDe(f.dono)) : null))
-        : h('label', { title: 'Mostra o nome, a foto e a peça no mapa para os jogadores. A ficha continua só sua.' }, h('input', { type: 'checkbox', checked: f.visivel || null, onchange: e => { f.visivel = e.target.checked; salvar(); renderTudo(); } }), 'Visível para os jogadores');
+        : h('label', { title: 'Mostra o nome, a foto e a peça no mapa para os jogadores. A ficha continua só sua.' }, h('input', { type: 'checkbox', id: 'ficha-visivel', checked: (PONTE.mapaDe && PONTE.mapaDe(f.id).tem ? PONTE.mapaDe(f.id).visivel : f.visivel) || null, onchange: e => { f.visivel = e.target.checked; f.pecaVisivel = e.target.checked; salvar(); ponteSalvar(true); renderTudo(); } }), 'Visível para os jogadores');
       barra = h('div', { class: 'ponte' }, h('label', null, 'Na mesa', papel), extra, h('span', { class: 'sp' }), mapa, apagarBt, cancelarBt);
     } else {
       barra = h('div', { class: 'ponte' }, h('span', { class: 'tag-papel' }, 'SUA FICHA'), h('span', null, 'Salva na mesa. O mestre vê as mudanças na hora.'), h('span', { class: 'sp' }), mapa, apagarBt, cancelarBt);

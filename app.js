@@ -104,8 +104,8 @@
     };
     if (SV.isGM) db.on('fichas', fichas); else db.query('fichas', 'dono', me, fichas);
     db.on('npcs', v => { D.npcs = v || {}; avisa('npcs'); render.mesa(); });
-    (db.onFilhos ? db.onFilhos.bind(db) : db.on)('pecas', v => { D.pecas = v || {}; avisa('pecas'); SV.M && SV.M.sincArte && SV.M.sincArte(); SV.voz.mix && SV.voz.mix(); render.voz(); });
-    if (SV.isGM) (db.onFilhos ? db.onFilhos.bind(db) : db.on)('pecas_gm', v => { D.pecasGM = v || {}; avisa('pecas'); SV.M && SV.M.sincArte && SV.M.sincArte(); });
+    (db.onFilhos ? db.onFilhos.bind(db) : db.on)('pecas', v => { D.pecas = v || {}; if (SV.isGM) tiraPJOcultas(); avisa('pecas'); SV.M && SV.M.sincArte && SV.M.sincArte(); SV.voz.mix && SV.voz.mix(); render.voz(); });
+    if (SV.isGM) (db.onFilhos ? db.onFilhos.bind(db) : db.on)('pecas_gm', v => { D.pecasGM = v || {}; tiraPJOcultas(); avisa('pecas'); SV.M && SV.M.sincArte && SV.M.sincArte(); });
     db.on('mesa/travas', v => { D.travas = v || {}; avisa('pecas'); });
     /* objetos coletáveis (marcador azul): o público só tem o que já pode ser achado; a ficha completa fica em mestre/objetos */
     /* objetos (azul) e pistas (amarelo): só o mestre recebe; o jogador não recebe posição nenhuma */
@@ -232,7 +232,9 @@
   }
   /* peça de NPC ou inimigo só aparece para os jogadores quando o mestre libera (pecaVisivel);
      fichas antigas, sem essa marca, seguem o "Visível" como antes */
-  const pecaPublica = f => f.papel === 'pj' || !!(f.pecaVisivel ?? f.visivel);
+  /* o mestre escondeu a peça de um jogador e ela reapareceu em público (o jogador pôs no mapa de novo): sai a cópia pública */
+  function tiraPJOcultas() { for (const id of Object.keys(D.pecas || {})) { const g = (D.pecasGM || {})[id]; if (g && g.ocultaGM && g.tipo === 'pj') { delete D.pecas[id]; SV.db.remove('pecas/' + id).catch(() => {}); } } }
+  const pecaPublica = f => f.papel === 'pj' ? !((D.pecasGM || {})['f_' + f.id] || {}).ocultaGM : !!(f.pecaVisivel ?? f.visivel);
   function atualizaPecaDaFicha(f) {
     const id = 'f_' + f.id, p = D.pecas[id] || D.pecasGM[id];
     if (!p) return;
@@ -240,6 +242,8 @@
     const pub = pecaPublica(f);
     /* NPC do elenco: quem decide se o jogador vê é o local lógico (mestre/elenco), não a ficha */
     const doElenco = SV.elenco && SV.elenco.gere(f.id);
+    /* peça de jogador que o mestre escondeu: se o jogador pôs de novo no mapa, a cópia pública sai (vale o que o mestre decidiu) */
+    if (SV.isGM && f.papel === 'pj' && !pub && D.pecas[id] && D.pecasGM[id]) { delete D.pecas[id]; SV.db.remove('pecas/' + id).catch(() => {}); avisa('pecas'); return; }
     if (SV.isGM && !doElenco && pub !== !!D.pecas[id]) { M.setVisivel(id, pub, true); return; }
     const muda = {};
     if (p.nome !== nome || p.cor !== cor) Object.assign(muda, { nome, cor });
@@ -713,8 +717,11 @@
       if (SV.elenco && SV.elenco.gere(SV.elenco.entidadeDaPeca(id))) {
         await SV.elenco.mostrarPeca(id, on); return; } // cópia, marca do mestre ou corpo no vale: cada peça se mostra por conta própria
       const de = on ? 'pecas_gm/' : 'pecas/', para = on ? 'pecas/' : 'pecas_gm/';
-      const p = (on ? D.pecasGM : D.pecas)[id];
-      if (!p) return;
+      const p0 = (on ? D.pecasGM : D.pecas)[id];
+      if (!p0) return;
+      /* peça de jogador: escondida pelo mestre leva a marca (ocultaGM), para a ficha do jogador não fazê-la voltar sozinha */
+      const p = p0.tipo === 'pj' ? Object.assign({}, p0, { ocultaGM: on ? null : true }) : p0;
+      if (p.tipo === 'pj' && on) { delete p.ocultaGM; await SV.db.remove(de + id); await SV.db.set(para + id, p); return; } // tira a marca antes de mostrar
       await SV.db.set(para + id, p); await SV.db.remove(de + id);
       /* o mestre mostrou ou escondeu no mapa: a ficha guarda a decisão, para a próxima gravação não desfazer */
       if (!deFicha && String(id).startsWith('f_')) { const x = D.fichas[id.slice(2)]; if (x && x.f && x.f.papel !== 'pj' && pecaPublica(x.f) !== !!on) grava(Object.assign({}, x.f, { pecaVisivel: !!on })); }
@@ -752,8 +759,8 @@
       p.inert = k !== a;
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
-    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=82' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=48' + location.search.replace('?', '&'); }
+    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=83' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=49' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
