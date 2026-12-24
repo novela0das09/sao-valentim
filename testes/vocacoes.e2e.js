@@ -1,4 +1,4 @@
-// Habilidades de vocação: Olho de Lente (Fotógrafo) refeita e ajustes de Benzimento, Fichário, Ronda, Noites em Claro e Recuperar Dados.
+// Habilidades de vocação: Olho de Lente (Fotógrafo) refeita (24/12: 2 PD, teste de medo se paranormal, câmera sem limite de fotos) e ajustes de Benzimento, Fichário, Ronda, Noites em Claro e Recuperar Dados.
 //   node testes/vocacoes.e2e.js   (site servido em :8765, modo local)
 const { chromium } = require('playwright');
 const U = 'http://localhost:8765/index.html?local';
@@ -14,9 +14,9 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'OK    ' : 'FALHOU', n, d
   const r = await F.evaluate(() => {
     const o = {};
     const x = HAB['olho-de-lente'], m = metaHab('olho-de-lente');
-    o.olhoGasto = !!(x.gasto && x.gasto.cena && x.gasto.pd === 0);
+    o.olhoGasto = !!(x.gasto && x.gasto.cena && x.gasto.pd === 2 && x.custo === '2 PD');
     o.olhoMeta = m.limite === '1 por cena' && m.momento === 'Ao fotografar ou filmar';
-    o.olhoTxt = /o que a imagem mostra que o olho não viu/.test(x.txt) && /sem teste/.test(x.txt) && /examinado de novo depois/.test(x.txt);
+    o.olhoTxt = /o que a imagem mostra que o olho não viu/.test(x.txt) && /quantas fotos você quiser/.test(x.txt) && /teste de medo/.test(x.txt) && !/sem teste/.test(x.txt) && /examinado de novo depois/.test(x.txt);
     o.fotLim = /câmera chama atenção/.test(VOC['Fotógrafo'].lim || '');
     o.benz = metaHab('benzimento').limite === '1 por cena' && /^Uma vez por cena/.test(HAB.benzimento.txt);
     o.fich = metaHab('fichario').limite === '1 por cena' && /^Uma vez por cena/.test(HAB.fichario.txt);
@@ -35,7 +35,7 @@ const R = []; const ok = (n, c, d = '') => R.push([c ? 'OK    ' : 'FALHOU', n, d
   ok('ficha da fotógrafa ganha botão de Olho de Lente', temBotao);
   await F.evaluate(() => usarGasto(S.fichas.find(x => x.id === 'ffoto1'), 'olho-de-lente')); await sleep(500);
   const depois = await F.evaluate(() => { const f = S.fichas.find(x => x.id === 'ffoto1'); return { usada: !!f.usos['olho-de-lente'], hist: (S.hist[0] || {}).det, pd: f.pd.v }; });
-  ok('usar marca a vez da cena e não gasta PD', depois.usada && depois.pd === 16, JSON.stringify(depois));
+  ok('usar marca a vez da cena e gasta 2 PD', depois.usada && depois.pd === 14, JSON.stringify(depois));
   ok('o uso vai para o histórico', /o que a imagem mostra/.test(depois.hist || ''), depois.hist);
   const segunda = await F.evaluate(() => { const f = S.fichas.find(x => x.id === 'ffoto1'); const antes = S.hist.length; usarGasto(f, 'olho-de-lente'); return S.hist.length === antes; });
   ok('na mesma cena não dá para usar de novo', segunda);
