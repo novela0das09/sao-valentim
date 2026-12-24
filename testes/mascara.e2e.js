@@ -62,6 +62,7 @@ async function espera(f, ms) { const t = Date.now(); while (Date.now() - t < ms)
   await FG.evaluate(() => { const f = Object.assign(P({ nome: 'Rosto Liso', perfil: 'executor', ocupacao: 'Operário', atr: { fisico: 'd8', mente: 'd6', emocao: 'd6' }, per: per({}), apt: apt(), pv: { v: 20, m: 20 }, pd: { v: 6, m: 6 } }), { id: 'fros', papel: 'inimigo' }); normaliza(f); f.visaoMascara = { inf: 'vazia', sinal: '', fraq: 'Só anda quando ninguém está olhando.' }; S.fichas.push(f); S.sel = 'fros'; salvar(); renderTudo(); }); await sleep(1200);
   const temV = await FG.evaluate(() => !!document.querySelector('#visao-gm') && !document.querySelector('#visao-manda-fraq').disabled);
   ok('Na ficha do inimigo o mestre vê "O que a máscara vê" com o portador ativo', temV);
+  ok('O painel mostra a fraqueza já escrita', await FG.evaluate(() => (document.querySelector('#visao-fraq') || {}).value === 'Só anda quando ninguém está olhando.'));
   if (temV) await FG.click('#visao-manda-fraq'); await sleep(1500);
   const chegou = await espera(async () => (await beto.evaluate(() => JSON.stringify(SV._.D.pedidos || {}))).includes('Só anda quando ninguém'), 6000);
   ok('A fraqueza chega só ao portador', chegou && !(await ana.evaluate(() => JSON.stringify(SV._.D.pedidos || {}))).includes('Só anda quando ninguém'));

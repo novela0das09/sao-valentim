@@ -3403,8 +3403,8 @@ function blocoVisao(f) {
       h('small', null, ps.length ? 'No rosto agora: ' + ps.map(p => p.nome.split(' ')[0]).join(', ') : 'Ninguém com a máscara no rosto')),
     h('div', { class: 'card-b' },
       h('label', null, 'Influência ', sel),
-      h('label', { style: { display: 'block', marginTop: '6px' } }, 'O sinal que a máscara mostra', h('textarea', { id: 'visao-sinal', rows: 2, style: { width: '100%' }, value: v.sinal ?? (VISAO_SINAL[v.inf || ''] || ''), onchange: e => { v.sinal = e.target.value; salvar(); } })),
-      h('label', { style: { display: 'block', marginTop: '6px' } }, 'Fraqueza ou oportunidade (uma coisa concreta; nunca a ficha inteira)', h('textarea', { id: 'visao-fraq', rows: 2, style: { width: '100%' }, value: v.fraq || '', placeholder: 'Ex.: não atravessa água corrente; só anda sem ninguém olhando…', onchange: e => { v.fraq = e.target.value; salvar(); } })),
+      h('label', { style: { display: 'block', marginTop: '6px' } }, 'O sinal que a máscara mostra', h('textarea', { id: 'visao-sinal', rows: 2, style: { width: '100%' }, onchange: e => { v.sinal = e.target.value; salvar(); } }, v.sinal ?? (VISAO_SINAL[v.inf || ''] || ''))),
+      h('label', { style: { display: 'block', marginTop: '6px' } }, 'Fraqueza ou oportunidade (uma coisa concreta; nunca a ficha inteira)', h('textarea', { id: 'visao-fraq', rows: 2, style: { width: '100%' }, placeholder: 'Ex.: não atravessa água corrente; só anda sem ninguém olhando…', onchange: e => { v.fraq = e.target.value; salvar(); renderTudo(); } }, v.fraq || '')),
       h('div', { class: 'row', style: { marginTop: '6px' } },
         h('button', { class: 'btn sm', type: 'button', id: 'visao-manda-sinal', disabled: !ps.length || null, onclick: () => mandarVisao(f, v.sinal ?? VISAO_SINAL[v.inf || ''], 'o sinal') }, 'Mandar o sinal ao portador'),
         h('button', { class: 'btn sm red', type: 'button', id: 'visao-manda-fraq', disabled: !ps.length || !v.fraq || null, onclick: () => mandarVisao(f, v.fraq, 'a fraqueza') }, 'Mandar a fraqueza'))));
