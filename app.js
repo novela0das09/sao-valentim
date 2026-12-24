@@ -952,7 +952,7 @@
         <label class="chave"><input type="checkbox" data-cfg="aberta" ${c.aberta ? 'checked' : ''}><span>Call aberta<small>Fechada, só o mestre entra.</small></span></label>
         <label class="chave"><input type="checkbox" data-cfg="prox" ${c.prox ? 'checked' : ''}><span>Voz por proximidade<small>Quem está longe da sua peça no mapa fica baixo ou some. O mestre sempre ouve e é ouvido.</small></span></label>
         <div class="faixa"><span>Alcance</span><input type="range" min="3" max="80" step="1" value="${c.raio}" data-cfg="raio" aria-label="Alcance da voz"><b>${c.raio} m</b></div>
-        <label class="campo-rot" style="display:block;margin-top:10px">Servidor TURN <small>(para quem não consegue ouvir ou ser ouvido: internet de celular, roteador fechado). Cole aqui a lista "ICE Servers" do painel da Metered.</small>
+        <label class="campo-rot" style="display:block;margin-top:10px">Servidor TURN <small>(para quem não consegue ouvir ou ser ouvido: internet de celular, roteador fechado). Cole aqui a lista de servidores (ExpressTURN, Metered…) no formato abaixo.</small>
           <textarea class="campo" data-ice rows="3" placeholder='[{"urls":"turn:...","username":"...","credential":"..."}]' style="width:100%;font-family:monospace;font-size:12px">${esc(Array.isArray((SV.voz.cfg || {}).ice) ? JSON.stringify(SV.voz.cfg.ice) : '')}</textarea></label>
         <p class="vazio" style="margin:4px 0 0">${Array.isArray((SV.voz.cfg || {}).ice) && SV.voz.cfg.ice.length ? '✓ TURN configurado (' + SV.voz.cfg.ice.length + ' servidor' + (SV.voz.cfg.ice.length > 1 ? 'es' : '') + '). Quem já está na call precisa sair e entrar de novo.' : 'Sem TURN: só funciona quando a ligação direta entre os dois fecha.'}</p></div>`;
     }
@@ -1045,7 +1045,7 @@
     box.addEventListener('change', e => {
       if (e.target.dataset.ice != null) { // lista de servidores TURN (JSON do painel da Metered); vazio tira
         const s = e.target.value.trim(); let v = null;
-        if (s) { try { v = JSON.parse(s); if (!Array.isArray(v)) v = v && v.iceServers; if (!Array.isArray(v) || !v.every(x => x && x.urls)) throw 0; } catch { SV.toast('Isso não é uma lista de servidores válida. Cole o array "ICE Servers" do painel da Metered.', 'err'); return; } }
+        if (s) { try { v = JSON.parse(s); if (!Array.isArray(v)) v = v && v.iceServers; if (!Array.isArray(v) || !v.every(x => x && x.urls)) throw 0; } catch { SV.toast('Isso não é uma lista de servidores válida. Use o formato [{"urls":"turn:...","username":"...","credential":"..."}].', 'err'); return; } }
         SV.voz.setCfg({ ice: v }); SV.toast(v ? 'TURN salvo. Quem estiver na call precisa sair e entrar de novo.' : 'TURN removido.'); return; }
       const k = e.target.dataset.cfg; if (!k) return;
       SV.voz.setCfg({ [k]: e.target.type === 'checkbox' ? e.target.checked : +e.target.value });
