@@ -1723,7 +1723,7 @@ const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 let arrasto = null;
 function ndc(e) { const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
 function pegar(e) { ndc(e); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(standees.filter(s => (s.cena || 'vale') === cenaAqui() && s.g.visible).map(s => s.card), false)[0]; return h?.object.userData.standee || null; }
-canvas.addEventListener('pointerdown', e => { if (e.button !== 0) return; const s = pegar(e); if (!s || (PM && !PM.podeMover(s.id))) return; arrasto = s; controls.enabled = false; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+canvas.addEventListener('pointerdown', e => { if (e.button !== 0) return; const s = pegar(e); if (!s || (PM && !PM.podeMover(s.id))) return; arrasto = s; s.yAndar = s.alvo && s.alvo.y != null ? +s.alvo.y : s.g.position.y - 0.13; /* o andar de agora (não o da última vez que esta tela arrastou) */ controls.enabled = false; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
 canvas.addEventListener('pointermove', e => {
   if (arrasto) { ndc(e); ray.setFromCamera(ptr, camera); const ch = modoCen ? CEN[modoCen].chao : modoMata ? chaoM : modoEstr ? chaoE : chao, h = ch && ray.intersectObject(ch, true)[0]; if (modoCen) { arrastaNoCen(h); return; } if (h) { arrasto.g.position.set(h.point.x, altC(arrasto.cena, h.point.x, h.point.z) + 0.13, h.point.z); if (PM) PM.mover(arrasto.id, h.point.x, h.point.z); } return; }
   if (e.pointerType === 'mouse') { const s = pegar(e); canvas.style.cursor = s && (!PM || PM.podeMover(s.id)) ? 'grab' : ''; }
@@ -1743,25 +1743,63 @@ window.addEventListener('wheel', e => {
    e sobe ou desce a escada degrau por degrau quando entra pela ponta certa. */
 const _plArr = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _vArr = new THREE.Vector3();
 const andarDe = s => s.yAndar ?? (s.alvo && s.alvo.y != null ? +s.alvo.y : s.g.position.y - 0.13);
+/* escada: a altura do degrau em z, e o ponto onde o raio do mouse toca a rampa da escada (assim a peça sobe e desce
+   seguindo o mouse, sem o plano do andar mudar de altura a cada passo e jogar a peça para longe) */
+const yEsc = (e, z) => e.y0 + (e.y1 - e.y0) * (e.z1 - z) / (e.z1 - e.z0);
+const naPegadaEsc = (e, x, z, folga = 0) => x > e.x0 - folga && x < e.x1 + folga && z > Math.min(e.z0, e.z1) - folga && z < Math.max(e.z0, e.z1) + folga;
+function raioNaEscada(e) {
+  const b = -(e.y1 - e.y0) / (e.z1 - e.z0), a = e.y0 - b * e.z1, O = ray.ray.origin, D = ray.ray.direction, den = D.y - b * D.z;
+  if (Math.abs(den) < 1e-6) return null;
+  const t = (a + b * O.z - O.y) / den; if (t <= 0) return null;
+  return { x: O.x + t * D.x, z: O.z + t * D.z };
+}
+function raioNoPlano(y) { _plArr.constant = -y; const pt = ray.ray.intersectPlane(_plArr, _vArr); return pt ? { x: pt.x, z: pt.z } : null; }
+/* em que escada a peça está agora (dentro dela e na altura do degrau) */
+const escadaDe = (c, x, z, y) => (c.escadasP || []).find(e => naPegadaEsc(e, x, z) && Math.abs(yEsc(e, z) - y) < 0.35) || null;
 function altPeca(c, x0, z0, x, z, yh) {
   for (const e of c.escadasP || []) {
-    const dentro = (px, pz) => px > e.x0 && px < e.x1 && pz > Math.min(e.z0, e.z1) && pz < Math.max(e.z0, e.z1);
-    if (!dentro(x, z)) continue;
-    const ye = e.y0 + (e.y1 - e.y0) * (e.z1 - z) / (e.z1 - e.z0);
-    if (yh > e.y0 - 0.3 && yh < e.y1 + 0.3 && (dentro(x0, z0) ? Math.abs(ye - yh) < 2.2 : Math.abs(ye - yh) < 0.8)) return ye; // já estava na escada, ou entrou pela ponta do andar dela
+    if (!naPegadaEsc(e, x, z)) continue;
+    const ye = yEsc(e, z);
+    if (yh > e.y0 - 0.3 && yh < e.y1 + 0.3 && (naPegadaEsc(e, x0, z0) ? Math.abs(ye - yh) < 0.6 : Math.abs(ye - yh) < 0.5)) return ye; // já estava na escada, ou entrou pela ponta do andar dela
     return yh; // por baixo ou por cima da escada: continua no andar
   }
   return c.alt(x, z, yh);
 }
+/* o andar que a tela mostra segue a peça que você arrasta (cada um na sua tela; o mestre escolhe de novo no painel quando quiser) */
+function andarDaPeca(c, y) { if (!c.andares) return null; let best = c.andares[0].y; for (const A of c.andares) if (A.y <= y + 0.3) best = Math.max(best, A.y); return best; }
 function arrastaNoCen(hChao) {
   const c = CEN[modoCen], s = arrasto, y0 = andarDe(s), x0 = s.g.position.x, z0 = s.g.position.z;
-  let px, pz;
-  if (!c.pegada && hChao) { px = hChao.point.x; pz = hChao.point.z; }
-  else { _plArr.constant = -y0; const pt = ray.ray.intersectPlane(_plArr, _vArr); if (!pt) return; px = pt.x; pz = pt.z; }
-  if (Math.hypot(px, pz) > (c.raio || 80) + 6) return; // olhando para o horizonte: o ponto foi longe demais
-  if (c.limita && !c.limita(x0, z0, px, pz)) return;
-  const yF = c.pegada ? altPeca(c, x0, z0, px, pz, y0) : c.alt(px, pz, y0);
+  let px, pz, yF;
+  if (!c.pegada) {
+    if (hChao) { px = hChao.point.x; pz = hChao.point.z; } else { const q = raioNoPlano(y0); if (!q) return; px = q.x; pz = q.z; }
+    if (Math.hypot(px, pz) > (c.raio || 80) + 6) return;
+    if (c.limita && !c.limita(x0, z0, px, pz)) return;
+    yF = c.alt(px, pz, y0);
+  } else {
+    const e = escadaDe(c, x0, z0, y0);
+    if (e) {
+      /* na escada: o mouse anda pela rampa; pelos lados não sai (corrimão); pelas pontas sai para o andar de baixo ou de cima */
+      const q = raioNaEscada(e); if (!q) return; px = q.x; pz = q.z;
+      const zMin = Math.min(e.z0, e.z1), zMax = Math.max(e.z0, e.z1);
+      if (pz > zMin && pz < zMax) { px = Math.min(e.x1 - 0.12, Math.max(e.x0 + 0.12, px)); yF = yEsc(e, pz); }
+      else {
+        const topo = (pz <= zMin) === (e.z0 < e.z1), yS = topo ? e.y1 : e.y0;   // passou da ponta de cima ou da de baixo
+        const q2 = raioNoPlano(yS); if (!q2) return; px = q2.x; pz = q2.z;
+        if (naPegadaEsc(e, px, pz)) { pz = topo ? (e.z0 < e.z1 ? zMin - 0.05 : zMax + 0.05) : (e.z1 < e.z0 ? zMin - 0.05 : zMax + 0.05); }
+        yF = c.alt(px, pz, yS);
+      }
+    } else {
+      const q = raioNoPlano(y0); if (!q) return; px = q.x; pz = q.z;
+      if (Math.hypot(px, pz) > (c.raio || 80) + 6) return;
+      if (c.limita && !c.limita(x0, z0, px, pz)) return;
+      yF = altPeca(c, x0, z0, px, pz, y0);
+      /* entrou na escada pela ponta: dali em diante quem manda é a rampa */
+      const e2 = escadaDe(c, px, pz, yF); if (e2) { const q3 = raioNaEscada(e2); if (q3 && naPegadaEsc(e2, q3.x, q3.z)) { px = Math.min(e2.x1 - 0.12, Math.max(e2.x0 + 0.12, q3.x)); pz = q3.z; yF = yEsc(e2, pz); } }
+    }
+    if (Math.abs(px - x0) + Math.abs(pz - z0) > 6) return; // um salto grande num só movimento: o mouse escapou (não teleporta)
+  }
   s.yAndar = yF; s.g.position.set(px, yF + 0.13, pz);
+  if (c.andares) { const e3 = escadaDe(c, px, pz, yF), fl = e3 ? (yF < (e3.y0 + e3.y1) / 2 ? e3.y0 : e3.y1) : andarDaPeca(c, yF); if (fl != null && fl !== (c.andarLocal ?? c.andarSel)) c.andarLocal = fl; }
   if (PM) PM.mover(s.id, px, pz, false, undefined, yF);
 }
 const soltar = () => { if (!arrasto) return; { const e = EL(), d = arrasto.dados || {}; if (e && PM && PM.isGM() && d.tipo !== 'pj' && arrasto.alvo && Math.hypot(arrasto.g.position.x - arrasto.alvo.x, arrasto.g.position.z - arrasto.alvo.z) > 0.15) e.ajustar(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, modoCen && arrasto.yAndar != null ? arrasto.yAndar : 0); } if (PM) PM.mover(arrasto.id, arrasto.g.position.x, arrasto.g.position.z, true, arrasto.face, modoCen && arrasto.yAndar != null ? arrasto.yAndar : undefined); arrasto.yAndar = null; arrasto = null; controls.enabled = true; canvas.style.cursor = ''; guardar(); };
@@ -3070,12 +3108,14 @@ function quadroCen(t, dt) {
   for (const r of c.rotulosGM || []) r.visible = !SO_JOGADOR && !!c.verRotulos;
   if (c.andares) { // prédio de vários andares: olhando para um andar, os de cima somem (corte), para dar para ver dentro
     const a = controls.target, pg = c.pegada, dentro = pg && a.x > pg[0] - 0.5 && a.x < pg[2] + 0.5 && a.z > pg[1] - 0.5 && a.z < pg[3] + 0.5;
-    { const e = CEN_EST['and_' + c.id]; if (e !== undefined) c.andarSel = e === 'auto' ? null : +e; } // o andar que o mestre escolheu vale para todos
+    { const e = CEN_EST['and_' + c.id]; if (e !== undefined) c.andarSel = e === 'auto' ? null : +e; if (e !== c._andEst) { c._andEst = e; c.andarLocal = null; } } // o andar que o mestre escolheu vale para todos (e apaga o andar que a peça arrastada tinha escolhido nesta tela)
     if (c.andarSel === undefined) c.andarSel = 0; // entrando no prédio: começa no térreo, vista de cima
-    if (c.andarSel != null) { const ty = c.andarSel + 1.2; if (Math.abs(a.y - ty) > 0.01) { const dy = ty - a.y; a.y = ty; camera.position.y += dy; } if (controls.maxPolarAngle !== Math.PI * 0.38) { controls.maxPolarAngle = Math.PI * 0.38; controls.minPolarAngle = 0.05; controls.update(); } }
+    if (c.andarLocal != null && c.andarLocal === c.andarSel) c.andarLocal = null;
+    const andSel = c.andarLocal ?? c.andarSel;
+    if (andSel != null) { const ty = andSel + 1.2; if (Math.abs(a.y - ty) > 0.01) { const dy = ty - a.y; a.y = ty; camera.position.y += dy; } if (controls.maxPolarAngle !== Math.PI * 0.38) { controls.maxPolarAngle = Math.PI * 0.38; controls.minPolarAngle = 0.05; controls.update(); } }
     else if (controls.maxPolarAngle === Math.PI * 0.38) { controls.maxPolarAngle = Math.PI * (c.polar ?? 0.62); controls.minPolarAngle = 0; }
-    const yRef = c.andarSel != null ? c.andarSel : a.y; // o mestre escolheu o andar no painel: o corte fica preso nele
-    let mud = false; for (const A of c.andares) { const v = c.andarSel != null ? A.y <= yRef + 0.1 : (!dentro || A.y <= yRef + 1.2); if (A.g.visible !== v) { A.g.visible = v; mud = true; } }
+    const yRef = andSel != null ? andSel : a.y; // o mestre escolheu o andar no painel (ou a peça arrastada desceu ou subiu): o corte fica preso nele
+    let mud = false; for (const A of c.andares) { const v = andSel != null ? A.y <= yRef + 0.1 : (!dentro || A.y <= yRef + 1.2); if (A.g.visible !== v) { A.g.visible = v; mud = true; } }
     if (mud) COL.lista.delete(c.cena);
   }
   c.quadro?.(c, t, dt);
@@ -5014,7 +5054,7 @@ function loop() { if (!(PM && PM.pausado())) { frame(); soltaCamera(); } request
    Os sólidos usam uma árvore de colisão (three-mesh-bvh), então dá para testar as construções inteiras, inclusive as fundidas. */
 const COL = { ray: new THREE.Raycaster(), lista: new Map(), dir: new THREE.Vector3(), lado: new THREE.Vector3(), cima: new THREE.Vector3(), orig: new THREE.Vector3(),
   desejada: new THREE.Vector3(), tem: false, distMostrada: null, raio: 0.35, ligada: true, caixa: new THREE.Box3(), tam: new THREE.Vector3() };
-if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
+if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { arrastaRaio(s, o, d) { ray.ray.origin.set(...o); ray.ray.direction.set(...d).normalize(); arrasto = s; arrastaNoCen(null); arrasto = null; return { x: s.g.position.x, y: s.g.position.y - 0.13, z: s.g.position.z, local: CEN[modoCen].andarLocal }; }, figura: (n, x, z, cn) => figura(n, '#c33', x, z, cn), camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
 const cenaAtiva = () => (modoCen ? CEN[modoCen].cena : modoEstr ? estrCena : modoMata ? mataCena : modoRem ? remCena : modoSonho ? sonho : scene);
 function chaoAqui(x, z, yh) {
   if (modoCen) return CEN[modoCen].alt(x, z, yh ?? camera.position.y - 1.0);
@@ -5214,7 +5254,7 @@ function sincPecas(ps) {
     if (!s) { s = figura(nome, cor, +p.x, +p.z, cn); s.id = id; porId.set(id, s); if (py != null) { s.alvo = { x: +p.x, z: +p.z, y: py }; s.g.position.y = altC(cn, +p.x, +p.z, py) + 0.13; } if (p.r != null) { s.face = +p.r; s.rIn = +p.r; } }
     else {
       if (s.nome !== nome || s.cor !== cor) { s.cor = cor; renomear(s, nome); s.g.children[1].material.color.set(cor); }
-      if (s !== arrasto) s.alvo = { x: +p.x, z: +p.z, y: py };
+      if (s !== arrasto) { s.alvo = { x: +p.x, z: +p.z, y: py }; s.yAndar = null; }
       if (p.r != null && +p.r !== s.rIn && s !== arrasto) { s.rIn = +p.r; if (Math.hypot(s.g.position.x - p.x, s.g.position.z - p.z) < 0.05) s.face = +p.r; }
     }
     const asig = assinaArte(p.arte, p.alt);
