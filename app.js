@@ -753,7 +753,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=82' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=47' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=48' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
@@ -766,7 +766,84 @@
     $('#abas').innerHTML = ABAS.map(([k, n, ic]) => `<button type="button" role="tab" data-aba="${k}" aria-controls="p-${k}">${ic}<span class="t">${n}</span><span class="bolinha" hidden></span></button>`).join('');
     $('#abas').onclick = e => { const b = e.target.closest('[data-aba]'); if (b) irAba(b.dataset.aba); };
     $('#f-mapa').addEventListener('load', () => { const c = $('#p-mapa .carregando-mapa'); if (c) c.remove(); });
+    barraFicha();
   }
+  /* barra lateral da ficha no mapa (jogador): um resumo só para consultar, sem sair do mapa. Usa os mesmos dados que a
+     ficha grava (inclusive os nomes de habilidade e ritual que ela já manda prontos em _habN/_ritN) e abre a ficha completa */
+  const BF_ATR = [['fisico', 'Físico'], ['mente', 'Mente'], ['emocao', 'Emoção']];
+  const BF_PER = [['acrobacia', 'Acrobacia'], ['animais', 'Animais'], ['atletismo', 'Atletismo'], ['crime', 'Crime'], ['disciplina', 'Disciplina'], ['enganacao', 'Enganação'], ['furtividade', 'Furtividade'], ['intimidar', 'Intimidar'], ['intuicao', 'Intuição'], ['luta', 'Luta'], ['maquinas', 'Máquinas'], ['medicina', 'Medicina'], ['ocultismo', 'Ocultismo'], ['oficio', 'Ofício'], ['percepcao', 'Percepção'], ['persuasao', 'Persuasão'], ['pesquisar', 'Pesquisar'], ['pontaria', 'Pontaria'], ['sobrevivencia', 'Sobrevivência'], ['tecnologia', 'Tecnologia'], ['vigor', 'Vigor']];
+  const BF_APT = [['artes', 'Artes'], ['atualidades', 'Atualidades'], ['burocracia', 'Burocracia'], ['exatas', 'Exatas'], ['humanas', 'Humanas'], ['tatica', 'Tática']];
+  const faceDe = d => parseInt(String(d || 'd4').replace(/\D/g, ''), 10) || 4;
+  const nomeChave = k => { const s = String(k || '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+  const minhasPJ = () => { const arq = arquivados(); return Object.values(D.fichas || {}).map(x => x && x.f).filter(f => f && f.dono === SV.me.uid && (f.papel || 'pj') === 'pj' && !arq.has(f.id)); };
+  function barraFicha() {
+    const sec = $('#p-mapa'); if (!sec) return;
+    let tg = $('#bf-tg'), bf = $('#bf');
+    const fs = SV.isGM ? [] : minhasPJ();
+    if (!fs.length) { if (tg) tg.hidden = true; if (bf) bf.hidden = true; sec.classList.remove('bf-aberta'); return; }
+    if (!tg) {
+      sec.insertAdjacentHTML('beforeend', '<button type="button" id="bf-tg" class="bf-tg" aria-controls="bf" aria-expanded="false" title="Abrir o resumo da sua ficha sem sair do mapa"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><circle cx="12" cy="9" r="2.6"/><path d="M8 16.5c.8-2 2.2-3 4-3s3.2 1 4 3"/></svg><span>Ficha</span></button><aside id="bf" class="bf" aria-label="Resumo da sua ficha" hidden></aside>');
+      tg = $('#bf-tg'); bf = $('#bf');
+      tg.onclick = () => { SV.ls.set('bf.aberta', !SV.ls.get('bf.aberta', false)); barraFicha(); };
+      bf.addEventListener('click', e => {
+        const b = e.target.closest('[data-bf]'); if (!b) return;
+        const k = b.dataset.bf;
+        if (k === 'fechar') { SV.ls.set('bf.aberta', false); barraFicha(); tg.focus(); }
+        else if (k === 'ficha') SV.F.abrir(b.dataset.id);
+        else if (k === 'doc') SV.F.abrirDoc(b.dataset.id);
+        else if (k === 'per') { SV.ls.set('bf.todas', !SV.ls.get('bf.todas', false)); barraFicha(); }
+      });
+      bf.addEventListener('change', e => { if (e.target.id === 'bf-sel') { SV.ls.set('bf.sel', e.target.value); barraFicha(); } });
+    }
+    tg.hidden = false;
+    const aberta = !!SV.ls.get('bf.aberta', false);
+    tg.setAttribute('aria-expanded', String(aberta)); tg.classList.toggle('on', aberta);
+    sec.classList.toggle('bf-aberta', aberta); bf.hidden = !aberta;
+    if (!aberta) return;
+    const f = fs.find(x => x.id === SV.ls.get('bf.sel', '')) || fs[0];
+    const dado = d => `<span class="bf-d">${esc(d || 'd4')}</span>`;
+    const barra = (n, o, cls) => { const v = +((o || {}).v) || 0, m = Math.max(1, +((o || {}).m) || 0); return `<div class="bf-bar ${cls}"><div class="bf-bar-t"><b>${n}</b><span>${v} / ${m}</span></div><div class="bf-bar-f"><i style="width:${Math.max(0, Math.min(100, v / m * 100))}%"></i></div></div>`; };
+    const todas = !!SV.ls.get('bf.todas', false);
+    const per = BF_PER.map(([k, n]) => [n, (f.per || {})[k] || 'd4']).sort((a, b) => faceDe(b[1]) - faceDe(a[1]) || a[0].localeCompare(b[0]));
+    const treinadas = per.filter(x => faceDe(x[1]) > 4), resto = per.length - treinadas.length;
+    const apt = BF_APT.map(([k, n]) => [n, (f.apt || {})[k] || 'd4']).filter(x => faceDe(x[1]) > 4);
+    const habs = (Array.isArray(f._habN) && f._habN.length === (f.hab || []).length ? f._habN : (f.hab || []).map(nomeChave));
+    const rits = (Array.isArray(f._ritN) && f._ritN.length === (f.rit || []).length ? f._ritN : (f.rit || []).map(nomeChave));
+    const itens = (f.itens || []).filter(i => i && i.nome && (i.qtd ?? 1) > 0);
+    const armas = (f.armas || []).filter(a => a && a.nome);
+    const docs = (SV.F.docsDaFicha ? SV.F.docsDaFicha(f.id) : []) || [];
+    const rels = (f.rel || []).filter(r => r && (+r.pts || 0) > 0);
+    const cond = Array.isArray(f._cond) ? f._cond : [];
+    const sub = [f.ocupacao, f.perfil ? nomeChave(f.perfil) : '', f.nivel ? 'nível ' + f.nivel : '', f.nex != null ? 'NEX ' + f.nex + '%' : ''].filter(Boolean).join(' · ');
+    const rolou = (bf.querySelector('.bf-c') || {}).scrollTop || 0;
+    const lista = (l, vazio) => l.length ? `<ul class="bf-l">${l.join('')}</ul>` : `<p class="bf-v">${vazio}</p>`;
+    bf.innerHTML = `
+      <div class="bf-cab">
+        <div class="bf-ft"${f.retrato ? ` style="background-image:url('${esc(f.retrato)}')"` : (f.cor ? ` style="background:${esc(f.cor)}"` : '')}>${f.retrato ? '' : esc(String(f.nome || '?').charAt(0))}</div>
+        <div class="bf-nm">${fs.length > 1 ? `<select id="bf-sel" aria-label="Personagem">${fs.map(x => `<option value="${esc(x.id)}"${x.id === f.id ? ' selected' : ''}>${esc(x.nome || 'Sem nome')}</option>`).join('')}</select>` : `<b>${esc(f.nome || 'Sem nome')}</b>`}<small>${esc(sub)}</small></div>
+        <button type="button" class="bf-x" data-bf="fechar" aria-label="Fechar o resumo">×</button>
+      </div>
+      <div class="bf-c">
+        ${barra('PV', f.pv, 'pv')}${barra('PD', f.pd, 'pd')}
+        ${cond.length ? `<div class="bf-cond">${cond.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
+        <h4>Atributos</h4>
+        <div class="bf-atr">${BF_ATR.map(([k, n]) => `<div><small>${n}</small>${dado((f.atr || {})[k])}</div>`).join('')}</div>
+        <h4>Perícias</h4>
+        ${lista((todas ? per : treinadas).map(([n, d]) => `<li class="${faceDe(d) > 4 ? '' : 'fraca'}"><span>${esc(n)}</span>${dado(d)}</li>`), 'Nenhuma acima de d4.')}
+        ${resto ? `<button type="button" class="bf-mais" data-bf="per">${todas ? 'Mostrar só as treinadas' : 'Ver as outras ' + resto + ' (d4)'}</button>` : ''}
+        ${apt.length ? `<h4>Aptidões</h4>${lista(apt.map(([n, d]) => `<li><span>${esc(n)}</span>${dado(d)}</li>`), '')}` : ''}
+        <h4>Habilidades${rits.length ? ' e rituais' : ''}</h4>
+        ${lista(habs.map(n => `<li><span>${esc(n)}</span></li>`).concat(rits.map(n => `<li class="rit"><span>${esc(n)}</span><em>ritual</em></li>`)), 'Nenhuma ainda.')}
+        <h4>Inventário</h4>
+        ${lista(armas.map(a => `<li><span>${esc(a.nome)}</span><em>arma</em></li>`).concat(itens.map(i => `<li><span>${esc(i.nome)}</span>${(i.qtd ?? 1) > 1 ? `<em>×${+i.qtd}</em>` : ''}</li>`)), 'Nada no inventário.')}
+        ${docs.length ? `<h4>Documentos</h4><ul class="bf-l">${docs.map(d => `<li><button type="button" data-bf="doc" data-id="${esc(d.did)}">${esc(d.titulo || 'Documento')}</button></li>`).join('')}</ul>` : ''}
+        ${rels.length ? `<h4>Relações</h4><ul class="bf-l">${rels.map(r => `<li><span>${esc(r.nome || 'alguém')}</span><span class="bf-rb" aria-label="${+r.pts} de 3">${[0, 1, 2].map(j => `<i class="${j < +r.pts ? 'on' : ''}"></i>`).join('')}</span></li>`).join('')}</ul>` : ''}
+        <button type="button" class="ic bf-abrir" data-bf="ficha" data-id="${esc(f.id)}">Abrir a ficha completa</button>
+      </div>`;
+    const c = bf.querySelector('.bf-c'); if (c && rolou) c.scrollTop = rolou;
+  }
+  ouve('fichas', () => barraFicha()); ouve('docs', () => barraFicha()); ouve('arquivo', () => barraFicha());
+
   /* contador de dias até a cheia: o mestre ajusta na Mesa; todos veem no topo */
   function desenhaCheia() {
     const el = $('#cheia'); if (!el) return;

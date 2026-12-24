@@ -285,6 +285,22 @@ button.pill:hover { border-color: var(--red); }
 .rel .pips button.on { background: var(--gold); }
 .rel .pips button.perdido { border-color: var(--muted); background: repeating-linear-gradient(45deg, transparent 0 3px, var(--muted) 3px 4px); }
 .rel .pips button:disabled { cursor: default; }
+/* relações com os outros personagens: retrato, 3 bolinhas (azuis quando valem) e gastar embaixo */
+.rel-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; padding: 12px; border-bottom: 1px solid var(--line); }
+.rg-p { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 6px 10px; border: 1px solid var(--line); background: rgba(255,255,255,.025); text-align: center; min-width: 0; }
+.rg-p.alvo { border-color: #4a8fe0; box-shadow: inset 0 0 0 1px #4a8fe055; }
+.rg-ft { width: 58px; height: 58px; border-radius: 50%; background: var(--panel-2) center / cover no-repeat; border: 2px solid var(--line-2); display: grid; place-items: center; font: 700 22px var(--f-display); color: #fff; }
+.rg-p b { font-size: 13.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rg-p .rg-n { font-size: 11px; color: var(--muted); min-height: 14px; }
+.rg-b { display: flex; gap: 9px; }
+.rg-b button { width: 19px; height: 19px; border-radius: 50%; border: 2px solid #4a8fe0; background: transparent; padding: 0; cursor: pointer; transition: background .15s, box-shadow .15s; }
+.rg-b button.on { background: #4a8fe0; box-shadow: 0 0 7px #4a8fe0aa; }
+.rg-b button.perdido { border-color: var(--muted); background: repeating-linear-gradient(45deg, transparent 0 3px, var(--muted) 3px 4px); cursor: default; }
+.rg-b button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rg-g { display: flex; gap: 4px; align-items: center; }
+.rg-g small { font-size: 11px; color: var(--muted); margin-right: 2px; }
+.rg-g .mini { width: 24px; height: 24px; font-size: 12px; }
+.rg-mais { font-size: 11px; background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 0; cursor: pointer; }
 .item.relv { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px; }
 .relv-cab { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
 .relv-quem { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
@@ -1153,6 +1169,36 @@ function relGastar(f, r, n, txt) {
   r.evo ||= []; const e = { t: Date.now(), d: -n, por: 'jogador', gasto: true, txt: 'Gastou ' + n + (n === 1 ? ' ponto' : ' pontos') + ' (' + REL_D[n] + '): ' + (txt || 'usou a relação') }; const s = relSessao(); if (s != null) e.s = s; r.evo.unshift(e); r.evo = r.evo.slice(0, 40);
   return n;
 }
+/* grade de relações: clicar na bolinha N deixa a relação em N (manda os pontos da cena, com as mesmas regras de
+   relMandar); clicar na última acesa apaga ela, mas só volta ponto mandado NESTA cena (o resto se tira gastando) */
+function relGradeClique(f, p, k) {
+  f.rel ||= []; if (!Array.isArray(f.relCena)) f.relCena = [];
+  let r = f.rel.find(x => x.quem === 'pj' && x.fid === p.id), novo = false;
+  if (!r) { r = rl(p.nome, 0, { quem: 'pj', fid: p.id }); f.rel.push(r); novo = true; }
+  normRel(r); const pts = +r.pts || 0, max = 3 - (r.perd || 0), alvo = Math.min(max, k === pts ? k - 1 : k), nome = String(r.nome || p.nome || 'a pessoa').split(' ')[0];
+  const limpa = () => { if (novo && !(+r.pts) && !r.evo.length) f.rel.splice(f.rel.indexOf(r), 1); };
+  if (relMestre()) {
+    const d = alvo - pts; if (!d) { limpa(); return; }
+    r.pts = alvo; const e = { t: Date.now(), d, por: 'gm', txt: 'Ajuste manual do mestre' }; const s = relSessao(); if (s != null) e.s = s; r.evo.unshift(e);
+    salvar(); renderFicha(); return;
+  }
+  if (alvo > pts) {
+    let x = 'ok', n = 0; while ((+r.pts || 0) < alvo && (x = relMandar(f, r)) === 'ok') n++;
+    limpa(); salvar(); renderFicha();
+    if (n) toast('Relação com ' + nome + ': ' + r.pts + (r.pts === 1 ? ' ponto' : ' pontos') + '. ' + (relCenaLivre(f) ? 'Restam ' + relCenaLivre(f) + ' nesta cena, só para ' + nome + '.' : 'Os ' + REL_CENA + ' pontos da cena foram mandados.'));
+    if (x !== 'ok') toast(x === 'cena' ? 'Os ' + REL_CENA + ' pontos desta cena já foram mandados.' : x === 'outra' ? 'Nesta cena os pontos já foram para ' + String(relCenaAlvo(f).nome).split(' ')[0] + ': é uma pessoa por cena.' : 'A relação já está no máximo.');
+    return;
+  }
+  let n = 0;
+  while ((+r.pts || 0) > alvo && f.relCena.length && f.relCena[f.relCena.length - 1].rel === r.id) {
+    f.relCena.pop(); r.pts--; n++;
+    const i = r.evo.findIndex(e => e.por === 'jogador' && e.cena && e.cena === f.relCenaId && e.d === 1); if (i >= 0) r.evo.splice(i, 1);
+  }
+  if (!f.relCena.length) f.relCenaId = '';
+  salvar(); renderFicha();
+  if ((+r.pts || 0) > alvo) toast(n ? 'Voltou ' + n + ' ponto desta cena. O resto é de cenas passadas: para tirar, use Gastar.' : 'Esse ponto é de uma cena passada: para tirar, use Gastar.');
+}
+const fotoPJ = id => { const a = S.fichas.find(x => x.id === id) || (PTR() && PTR().outros ? PTR().outros().find(x => x.id === id) : null) || {}; return { retrato: a.retrato || '', cor: a.cor || '' }; };
 /* cor oposta à da ficha (matiz girado 180°), para as faixas dos pontos */
 function corOposta(f) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(f.cor || '#b3191f').trim()) || [0, 'b3191f'];
@@ -3392,6 +3438,25 @@ function blocoRelacoes(f) {
       h('small', null, f.relCena.length ? 'Nesta cena, só para ' + String(f.relCena[0].nome).split(' ')[0] + ' (' + f.relCena.length + (f.relCena.length === 1 ? ' ponto' : ' pontos') + ')' : 'Os pontos da cena vão todos para uma pessoa só. Cada ponto sobe 1 na relação com ela')),
     h('button', { class: 'btn sm ghost', type: 'button', id: 'rel-nova-cena', title: 'Começo de cena: os 3 pontos para mandar voltam. Encerrar a cena também faz isso.', onclick: () => { f.relCena = []; f.relCenaId = ''; salvar(); renderFicha(); toast('Cena nova: ' + REL_CENA + ' pontos para ' + (f.nome || 'o personagem') + ' mandar.'); } }, 'Nova cena')) : null;
   const peds = f.rel.filter(r => r.pedido).length;
+  /* os outros personagens do grupo já aparecem aqui, com 0 ponto: é só clicar nas bolinhas */
+  const pjsGrade = porPontos ? pessoasRel(f).pjs : [], naGrade = new Set(pjsGrade.map(p => p.id));
+  const grade = pjsGrade.length ? h('div', { class: 'rel-grade', id: 'rel-grade' }, pjsGrade.map(p => {
+    const r = f.rel.find(x => x.quem === 'pj' && x.fid === p.id), pts = r ? (+r.pts || 0) : 0, max = r ? 3 - (r.perd || 0) : 3, ft = fotoPJ(p.id), prim = String(p.nome || '?').split(' ')[0];
+    const alvoCena = relCenaAlvo(f), ehAlvo = !!(alvoCena && r && alvoCena.rel === r.id);
+    return h('div', { class: 'rg-p' + (ehAlvo ? ' alvo' : ''), id: 'rg-' + p.id },
+      h('div', { class: 'rg-ft', role: 'img', 'aria-label': p.nome, style: ft.retrato ? { backgroundImage: 'url("' + ft.retrato + '")' } : { background: ft.cor || 'var(--panel-2)' } }, ft.retrato ? null : prim[0]),
+      h('b', { title: p.nome }, prim),
+      h('span', { class: 'rg-n' }, pts ? (r && r.neg ? 'Negativa · ' : '') + REL_N[pts] : 'sem relação'),
+      h('span', { class: 'rg-b', role: 'group', 'aria-label': 'Relação com ' + prim + ': ' + pts + ' de 3' }, [0, 1, 2].map(j => h('button', { type: 'button', id: 'rg-' + p.id + '-' + (j + 1),
+        class: j < pts ? 'on' : j >= max ? 'perdido' : '', disabled: j >= max || null, 'aria-pressed': j < pts ? 'true' : 'false',
+        'aria-label': j >= max ? 'Ponto perdido para sempre' : (j + 1 === pts ? 'Tirar este ponto' : 'Deixar a relação com ' + prim + ' em ' + (j + 1)),
+        title: j >= max ? 'Ponto perdido para sempre' : j + 1 === pts ? 'Tirar este ponto (só volta ponto desta cena)' : 'Deixar em ' + (j + 1) + ' (' + REL_N[j + 1] + ')',
+        onclick: () => relGradeClique(f, p, j + 1) }))),
+      h('span', { class: 'rg-g', role: 'group', 'aria-label': 'Gastar a relação com ' + prim }, h('small', null, 'Gastar'), [1, 2, 3].map(n => h('button', { class: 'mini', type: 'button', id: 'rg-gasta-' + p.id + '-' + n, disabled: !r || n > pts || null,
+        title: 'Gasta ' + n + (n === 1 ? ' ponto' : ' pontos') + ': ' + REL_D[n] + ' num teste ligado a ' + prim,
+        onclick: () => { relGastar(f, r, n, 'usou na cena'); salvar(); renderFicha(); toast(prim + ': gastou ' + n + (n === 1 ? ' ponto' : ' pontos') + ' (' + REL_D[n] + '). Restam ' + r.pts + '.'); } }, String(n)))),
+      r ? h('button', { class: 'rg-mais', type: 'button', id: 'rg-mais-' + p.id, onclick: () => { UIS.relAberta = UIS.relAberta === r.id ? null : r.id; renderFicha(); } }, UIS.relAberta === r.id ? 'fechar detalhes' : 'detalhes') : null);
+  })) : null;
   const editando = r => UIS.edit || UIS.relEd === r.id || !String(r.nome || '').trim();
   const pips = (r, i, max) => h('span', { class: 'pips faixas-rel', role: 'group', 'aria-label': r.pts + ' de 3 pontos', title: r.pts + ' de 3 pontos' + (r.perd ? ' · ' + r.perd + ' perdido(s) para sempre' : '') },
     [0, 1, 2].map(j => h('button', { type: 'button', class: j < r.pts ? 'on' : j >= max ? 'perdido' : '', 'aria-label': j >= max ? 'Ponto perdido para sempre' : 'Deixar em ' + (j + 1), disabled: !UIS.edit || j >= max || null,
@@ -3470,7 +3535,9 @@ function blocoRelacoes(f) {
     h('div', { class: 'card', style: { '--cor-op': corOposta(f) } }, faixas,
       h('div', { class: 'rel-resumo', id: 'rel-resumo', role: 'status' }, h('span', null, h('b', null, f.rel.length), f.rel.length === 1 ? ' vínculo' : ' vínculos'), h('span', null, h('b', null, dist), ' pontos distribuídos'),
         porPontos ? null : h('span', null, h('b', null, livres), livres === 1 ? ' ponto livre' : ' pontos livres'), peds ? h('span', null, h('b', null, peds), gm ? ' pedido(s) para responder' : ' pedido(s) aguardando o mestre') : null),
-      f.rel.length ? f.rel.map(card) : h('div', { class: 'item' }, h('span', { style: { color: 'var(--muted)', fontSize: '13px' } }, 'Ninguém ainda. Pense em quem do grupo ou da vila importa para o seu personagem.')),
+      grade,
+      f.rel.some(r => !(r.quem === 'pj' && naGrade.has(r.fid)) || UIS.relAberta === r.id) ? f.rel.map((r, i) => (r.quem === 'pj' && naGrade.has(r.fid) && UIS.relAberta !== r.id) ? null : card(r, i))
+        : grade ? null : h('div', { class: 'item' }, h('span', { style: { color: 'var(--muted)', fontSize: '13px' } }, 'Ninguém ainda. Pense em quem do grupo ou da vila importa para o seu personagem.')),
       h('div', { class: 'item' }, h('span', { class: 'row' }, h('button', { class: 'btn sm ghost', type: 'button', id: 'rel-mais', onclick: () => { const r = rl('', 0, { quem: 'outro' }); f.rel.push(r); UIS.relEd = r.id; salvar(); renderFicha(); setTimeout(() => $('#f-relq-' + (f.rel.length - 1))?.focus(), 20); } }, '+ Vínculo'),
         porPontos ? null : h('button', { class: 'btn sm ghost', type: 'button', title: 'Começo de missão (ou de ato): as relações podem ser invocadas de novo', onclick: () => { f.relUsos = {}; salvar(); renderFicha(); toast('Relações de ' + f.nome + ' prontas para invocar de novo.'); } }, 'Nova missão')))),
     h('p', { class: 'legenda' }, 'Relação é vínculo, não carinho: pode virar negativa (±, no modo editar) e continua valendo em testes contra a pessoa. Só quem sente usa o dado. Perder alguém querido custa o dado da relação em PD (✝).'),
