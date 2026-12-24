@@ -1,4 +1,4 @@
-// Subir e descer escada arrastando a peça (Salão Paroquial: térreo ↔ camarins). Modo local, com raios simulados.
+// Subir e descer escada arrastando a peça (Salão Paroquial: térreo ↔ camarins). Precisa do three pela internet: rode no Chrome (mapa.html?local) se o CDN estiver bloqueado.
 //   node testes/escadas.e2e.js
 const { chromium } = require('playwright');
 const U = 'http://localhost:8765/mapa.html?local';

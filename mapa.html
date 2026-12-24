@@ -3013,6 +3013,12 @@ const CX = {
     return { x0, z0, w, d, H, y };
   },
   /* papel, pasta ou documento físico em cima de um móvel */
+  /* sinal desenhado no chão, gasto (pisado): uma folha transparente rente ao piso */
+  sigiloChao(g, x, y, z, r = 1.1, url, op = 0.6, ry = 0) {
+    const tex = new THREE.TextureLoader().load(url); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshStandardMaterial({ map: tex, transparent: true, opacity: op, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = ry; m.position.set(x, y + 0.012, z); m.renderOrder = 2; m.userData.semColisao = true; g.add(m); return m;
+  },
   papel(g, x, y, z, ry = 0, w = 0.3, d = 0.4, cor = 0xe9e2cc) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), new THREE.MeshStandardMaterial({ color: cor, roughness: 1 })); m.position.set(x, y + 0.006, z); m.rotation.y = ry; m.receiveShadow = true; g.add(m); return m; },
   mesa(g, x, y, z, w = 1.4, d = 0.8, ry = 0, mat) { const m = mat || CX.matTex('madeira', 1, 1, 0x7a5638); const gg = new THREE.Group(); gg.position.set(x, y, z); gg.rotation.y = ry; g.add(gg); CX.caixa(gg, w, 0.06, d, 0, 0.74, 0, m); for (const sx of [-1, 1]) for (const sz of [-1, 1]) CX.caixa(gg, 0.06, 0.74, 0.06, sx * (w / 2 - 0.06), 0, sz * (d / 2 - 0.06), m); return gg; },
   estante(g, x, y, z, w = 1.2, h = 2, ry = 0, cheia = true) { const m = CX.matTex('madeira', 1, 1, 0x5e4330); const gg = new THREE.Group(); gg.position.set(x, y, z); gg.rotation.y = ry; g.add(gg);
@@ -3504,7 +3510,8 @@ cenario({
     CX.nevoaEmVolta(c, g, 30, { mat: lodo });
     CX.sala(c, g, -8, -17, 16, 34, { h: 10, piso: CX.matTex('calcamento', 5, 12, 0x8a9480), parede: pedra, forro: CX.matTex('madeira', 4, 8, 0x4a4436), portas: [{ lado: 's', pos: 8, l: 2.8, h: 4.4 }, { lado: 'l', pos: 4, l: 1.2, h: 2.4 }, { lado: 'o', pos: 30.5, l: 1.1, h: 2.3 }, { lado: 'l', pos: 28.5, l: 1.1, h: 2.3 }], janelas: [4, 10, 16, 22, 28].flatMap(p => [{ lado: 'o', pos: p, l: 1.2, h0: 3.6, h: 3.2 }, { lado: 'l', pos: p + 2, l: 1.2, h0: 3.6, h: 3.2 }]) });
     CX.telhado(c, g, 0, 10.1, 0, 16, 34, 4.5, matTelha, false);
-    for (let z = -12; z <= 13; z += 4.2) for (const sx of [-1, 1]) { CX.cil(g, 0.38, 0.45, 9.8, sx * 5.2, 0, z, pedra, 12); } // as colunas: nave e corredores laterais
+    for (let z = -12; z <= 13; z += 4.2) for (const sx of [-1, 1]) { CX.cil(g, 0.38, 0.45, 9.8, sx * 5.2, 0, z, pedra, 12); }
+    CX.sigiloChao(g, 0, 0, 14.6, 1.0, 'img/marcas/m3.png', 0.6, 0.15); // perto da porta: o sinal que segurou a água (gasto pela cheia) // as colunas: nave e corredores laterais
     CX.caixa(g, 12, 0.6, 4.6, 0, 0, -14.7, CX.matTex('calcamento', 4, 1, 0x7f8a74)); // o presbitério
     for (const sx of [-1, 1]) CX.caixa(g, 0.4, 0.6, 1.2, sx * 1.4, 0, -11.8, pedra);
     CX.caixa(g, 3, 1.0, 1.2, 0, 0.6, -15.4, CX.matTex('concreto', 1, 1, 0x9a9a8a)); // o altar de pedra
@@ -4730,7 +4737,8 @@ INT({
             const faca = CX.caixa(g, 0.25, 0.01, 0.03, -2.6, y + 0.8, -4.75, new THREE.MeshStandardMaterial({ color: 0xa8a8a0, metalness: 0.7, roughness: 0.3 })); faca.rotation.y = 0.3;
             const tg = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 8, 0, TAU, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a5a3a, roughness: 0.9, side: THREE.DoubleSide })); tg.position.set(-3.6, y + 0.94, -4.4); g.add(tg);
             for (let i = 0; i < 2; i++) CX.prateleira(g, -12.5, y, -8 + i * 3, 2.4, 2.2, Math.PI / 2, 'caixas'); for (let i = 0; i < 4; i++) CX.manequim(g, 1.5 + i * 1.2, y, 6 + (i % 2) * 0.6, Math.PI);
-            figurinos(g, y); } }),
+            figurinos(g, y);
+            CX.sigiloChao(g, -3.6, y, 6.6, 1.15, 'img/marcas/m1.png', 0.55, 0.4); } }),
         Object.assign(AND[1], { comodos: [[-13, 6, -6, 11, 'bilheteria'], [-6, 6, 6, 11, 'corredor'], [6, 6, 13, 11, 'deposito'], [-13, -3, -10, 6, 'corredor'], [-10, -3, 10, 6, 'vazio'], [10, -3, 13, 6, 'corredor'], [-13, -11, -10, -3, 'coxia'], [-10, -11, 10, -3, 'vazio', 'aberto'], [10, -11, 13, -3, 'vazio']], portas: [{ lado: 's', pos: 13, l: 2.4, h: 2.8 }],
           extra(g, y) { const mad = CX.matTex('tabua', 6, 2, 0x7a5a3c); CX.caixa(g, 20, 1.0, 8, 0, y, -7, mad); for (let i = 0; i < 3; i++) CX.caixa(g, 1.6, 0.33 * (i + 1), 0.35, -8 + 0, y, -3 + 0.35 * 2 - i * 0.35, mad); for (let i = 0; i < 3; i++) CX.caixa(g, 1.6, 0.33 * (i + 1), 0.35, 8, y, -3 + 0.7 - i * 0.35, mad);
             CX.cortina(g, -6.5, y + 1.0, -3.3, 7, 3.6, 0); CX.cortina(g, 6.5, y + 1.0, -3.3, 7, 3.6, 0); CX.caixa(g, 20, 0.6, 0.2, 0, y + 4.5, -3.3, new THREE.MeshStandardMaterial({ color: 0x4a0e12, roughness: 0.9 })); CX.cortina(g, 0, y + 1.0, -10.8, 19.5, 3.8, 0, 0x2a1a14);
@@ -4752,7 +4760,7 @@ INT({
     montaPredio(c, { w: 18, d: 12, raio: 24, parede: rui, paredeDentro: CX.matTex('reboco_velho', 3, 1, 0x8a957c), piso: CX.matTex('lodo', 6, 5, 0x7a8670), chaoFora: CX.matTex('lodo', 10, 10, 0x6a7a62), matRua: CX.matTex('lodo', 12, 2, 0x5a6a52),
       escadas: [{ x0: 7.6, x1: 8.8, z0: -5.6, z1: -1.4, y0: 0, y1: 3.3 }, { x0: 6.2, x1: 7.4, z0: -5.0, z1: -1.4, y0: -2.6, y1: 0 }],
       andares: [
-        Object.assign(AND[0], { comodos: [[-9, -6, 6, 6, 'porao'], [6, -6, 9, 6, 'vazio', 'aberto']] }),
+        Object.assign(AND[0], { comodos: [[-9, -6, 6, 6, 'porao'], [6, -6, 9, 6, 'vazio', 'aberto']], extra(g, y) { CX.sigiloChao(g, 3.4, y, 3.9, 1.05, 'img/marcas/m2.png', 0.6, -0.3); } }),
         Object.assign(AND[1], { comodos: [[-9, 1.5, -3, 6, 'escritorio'], [-3, 1.5, 3, 6, 'recepcao'], [3, 1.5, 9, 6, 'reunioes'], [-9, -1, 9, 1.5, 'corredor'], [-9, -6, -4, -1, 'cozinha'], [-4, -6, 1, -1, 'refeitorio'], [1, -6, 4, -1, 'arquivo'], [4, -6, 6, -1, 'banheiro', 'privado'], [6, -6, 9, -1, 'vazio']],
           portas: [{ lado: 's', pos: 9, l: 1.3, h: 2.4 }, { lado: 'n', pos: 2.5, l: 1.0, h: 2.2 }, { lado: 'l', pos: 2.5, l: 1.1, h: 2.3 }],
           extra(g, y) { CX.modelo(g, 'g', 'cross', -6, y + 1.6, 1.62, 0, 0.35, m => tinta(m, 0.42, 0x2c3326, 0.45)); } }),
