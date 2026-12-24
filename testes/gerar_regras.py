@@ -107,16 +107,29 @@ R = {"rules": {
       "posse": {
         ".write": f"auth != null && ({GM} || ({DENTRO} && data.parent().child('leitores/' + auth.uid).val() === true && ("
                   "((!data.exists() || data.val() === '') && data.parent().child('guardavel').val() === true && root.child('fichas/' + newData.val() + '/dono').val() === auth.uid)"
-                  " || (data.exists() && data.val() !== '' && root.child('fichas/' + data.val() + '/dono').val() === auth.uid && newData.val() === '' && data.parent().child('removivel').val() !== false))))",
+                  " || (data.exists() && data.val() !== '' && root.child('fichas/' + data.val() + '/dono').val() === auth.uid && newData.val() === '' && data.parent().child('removivel').val() !== false)"
+                  # passar a outro jogador direto (sem o site do mestre aberto): quem tem entrega a outra ficha de jogador,
+                  # e no mesmo update o dono dela vira leitor
+                  " || (data.exists() && data.val() !== '' && root.child('fichas/' + data.val() + '/dono').val() === auth.uid && newData.val() !== '' && newData.val() !== data.val()"
+                  " && data.parent().child('guardavel').val() === true && data.parent().child('compartilhavel').val() !== false"
+                  " && root.child('fichas/' + newData.val() + '/papel').val() === 'pj'"
+                  " && newData.parent().child('leitores/' + root.child('fichas/' + newData.val() + '/dono').val()).val() === true))))",
         ".validate": "newData.isString() && newData.val().length <= 40"},
+      # mostrar / entregar a outro jogador: quem já lê pode pôr outra pessoa entre os leitores, se o documento deixar
+      "leitores": {"$u": {".write": f"{DENTRO} && data.parent().parent().child('leitores/' + auth.uid).val() === true && data.parent().parent().child('compartilhavel').val() !== false && newData.val() === true"}},
+      "mudou": {".write": f"{DENTRO} && data.parent().child('leitores/' + auth.uid).val() === true && newData.isNumber()"},
     },
   },
-  "docs_idx": {"$uid": {".read": f"auth != null && (auth.uid === $uid || {GM})", ".write": SO_GM}},
+  "docs_idx": {"$uid": {".read": f"auth != null && (auth.uid === $uid || {GM})", ".write": SO_GM,
+    # quem mostra / entrega grava o índice de quem recebe, junto com o leitor (no mesmo update)
+    "$did": {".write": f"{DENTRO} && root.child('docs/' + $did + '/leitores/' + auth.uid).val() === true && newData.isNumber() && newData.parent().parent().parent().child('docs/' + $did + '/leitores/' + $uid).val() === true"}}},
   # índice do inventário: o dono da ficha grava junto com a posse (no mesmo update), nunca sozinho
   "fichas_docs": {"$fid": {
     ".read": f"auth != null && ({GM} || root.child('fichas/' + $fid + '/dono').val() === auth.uid)",
     ".write": SO_GM,
-    "$did": {".write": f"{DENTRO} && root.child('fichas/' + $fid + '/dono').val() === auth.uid && (newData.exists() ? newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid : newData.parent().parent().parent().child('docs/' + $did + '/posse').val() !== $fid)",
+    "$did": {".write": f"{DENTRO} && ((root.child('fichas/' + $fid + '/dono').val() === auth.uid && (newData.exists() ? newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid : newData.parent().parent().parent().child('docs/' + $did + '/posse').val() !== $fid))"
+                       # quem entrega grava a linha no inventário de quem recebe (a posse vai para essa ficha no mesmo update)
+                       " || (newData.exists() && root.child('fichas/' + root.child('docs/' + $did + '/posse').val() + '/dono').val() === auth.uid && newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid))",
              ".validate": "newData.isNumber()"}}},
   # caderno de investigação do grupo: o jogador escreve como ele mesmo; documento coletado e conclusão são do mestre
   "caderno": {

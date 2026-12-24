@@ -206,9 +206,17 @@
       <label>${acao === 'mostrar' ? 'Mostrar a' : 'Entregar a'} <select id="dc-p">${outros.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select></label>
       <button class="btn red" type="button" id="dc-p-ok">${acao === 'mostrar' ? 'Mostrar' : 'Entregar'}</button>`;
     f.querySelector('#dc-p-ok').onclick = async () => {
-      const para = f.querySelector('#dc-p').value;
-      try { await SV.db.push('pedidos/' + SV.me.uid, { texto: (acao === 'mostrar' ? 'Mostrar ' : 'Entregar ') + '“' + (d.titulo || 'documento') + '” a ' + nomeFicha(para) + '.', t: Date.now(), tipo: 'doc', doc: did, acao, para }); }
-      catch (e) { f.innerHTML = '<p>Não deu (' + esc(e.code || e.message) + ').</p>'; return; }
+      const para = f.querySelector('#dc-p').value, alvo = outros.find(x => x.id === para), t = Date.now();
+      /* direto no banco (as regras deixam quem lê mostrar, e quem tem entregar); o pedido fica só como registro para o mestre.
+         Se o banco recusar (regras antigas), cai no pedido de antes, que o site do mestre faz sozinho. */
+      let direto = false;
+      if (alvo && alvo.dono && d.compartilhavel !== false) {
+        const up = { ['docs/' + did + '/leitores/' + alvo.dono]: true, ['docs_idx/' + alvo.dono + '/' + did]: t, ['docs/' + did + '/mudou']: t };
+        if (acao === 'entregar' && d.guardavel && d.posse && minhasFichas().some(x => x.id === d.posse)) { up['fichas_docs/' + d.posse + '/' + did] = null; up['docs/' + did + '/posse'] = para; up['fichas_docs/' + para + '/' + did] = t; }
+        try { await SV.db.update('/', up); direto = true; } catch (e) { direto = false; }
+      }
+      try { await SV.db.push('pedidos/' + SV.me.uid, { texto: (acao === 'mostrar' ? 'Mostrar ' : 'Entregar ') + '“' + (d.titulo || 'documento') + '” a ' + nomeFicha(para) + '.', t, tipo: 'doc', doc: did, acao, para, direto }); }
+      catch (e) { if (!direto) { f.innerHTML = '<p>Não deu (' + esc(e.code || e.message) + ').</p>'; return; } }
       f.innerHTML = '<p>' + (acao === 'mostrar' ? 'Mostrado a ' : 'Entregue a ') + esc(nomeFicha(para)) + '.</p>';
     };
   }
@@ -374,10 +382,13 @@
   }
   async function aprovarPedido(uid, id, sim, p0) {
     const p = p0 || obj(obj(D().pedidos)[uid])[id] || obj(obj(X.ped)[uid])[id]; if (!p || !p.doc) return;
-    const up = { ['pedidos/' + uid + '/' + id + '/feito']: true, ['pedidos/' + uid + '/' + id + '/resp']: sim ? 'O mestre aprovou.' : 'O mestre não aprovou.' };
+    const up = { ['pedidos/' + uid + '/' + id + '/feito']: true, ['pedidos/' + uid + '/' + id + '/resp']: p.direto ? 'Feito.' : sim ? 'O mestre aprovou.' : 'O mestre não aprovou.' };
     if (sim) {
       const d = X.docs[p.doc], f = fichas().find(x => x.id === p.para), t = Date.now();
-      if (d && f && f.dono) {
+      if (d && f && f.dono && p.direto) {
+        if (!obj(X.receb[p.doc])[p.para]) up['mestre/docs_receb/' + p.doc + '/' + p.para] = { t, uid: f.dono, via: p.acao === 'entregar' ? 'passou' : 'mostrou', de: uid, nome: nomeFicha(p.para) };
+        up['mestre/pistas_log/' + SV.db.key()] = { did: p.doc, etapa: p.acao, resultado: 'direto', fid: p.para, t };
+      } else if (d && f && f.dono) {
         up['docs/' + p.doc + '/leitores/' + f.dono] = true; up['docs_idx/' + f.dono + '/' + p.doc] = t; up['docs/' + p.doc + '/mudou'] = t;
         if (p.acao === 'entregar' && d.guardavel) { if (d.posse) up['fichas_docs/' + d.posse + '/' + p.doc] = null; up['docs/' + p.doc + '/posse'] = p.para; up['fichas_docs/' + p.para + '/' + p.doc] = t; }
         if (!obj(X.receb[p.doc])[p.para]) up['mestre/docs_receb/' + p.doc + '/' + p.para] = { t, uid: f.dono, via: p.acao === 'entregar' ? 'passou' : 'mostrou', de: uid, nome: nomeFicha(p.para) };
