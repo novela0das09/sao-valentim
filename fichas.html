@@ -2340,7 +2340,7 @@ function painelCombate(f) {
 function blocoDocs(f) {
   const l = PONTE && PONTE.docsDaFicha ? PONTE.docsDaFicha(f.id) : [];
   return h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Documentos e evidências'),
-    l.length ? h('div', { class: 'card' }, l.map(d => h('div', { class: 'item' }, h('span', null, d.titulo + (d.novo ? ' · novo' : '')), h('button', { class: 'btn', type: 'button', onclick: () => PONTE.abrirDoc(d.did) }, 'Ler'))))
+    l.length ? h('div', { class: 'card' }, l.map(d => h('div', { class: 'item' }, h('span', null, d.titulo + (d.novo ? ' · novo' : '')), h('span', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => PONTE.abrirDoc(d.did) }, 'Ler'), PONTE.entregarDoc && d.compartilhavel !== false && (PONTE.isGM() || f.dono === PONTE.me().uid) ? h('button', { class: 'btn ghost', type: 'button', title: 'Entregar a outro personagem', onclick: () => PONTE.entregarDoc(d.did) }, 'Entregar') : null))))
       : h('p', { class: 'lead', style: { fontSize: '14px' } }, 'Nenhum documento guardado. Cartas, bilhetes e fotos que o personagem guardar aparecem aqui; os que ele só leu ficam na aba Investigação.'));
 }
 function renderFicha() {
@@ -3261,14 +3261,43 @@ function cardItens(f) {
       h('input', { class: 'nm', id: 'f-it-' + i, value: it.nome, 'aria-label': 'Item', disabled: (!ehMestre() && ehMunicao(it.nome)) || null, oninput: e => { if (!ehMestre() && ehMunicao(e.target.value)) return; it.nome = e.target.value; if (String(e.target.value).trim()) salvar(); }, onchange: e => { if (!ehMestre() && ehMunicao(e.target.value)) toast('Munição só o mestre dá.'); if (!String(e.target.value).trim()) { salvar(); } renderFicha(); } }),
       h('span', { class: 'row' },
         cat?.usar && !MODO.narr ? h('button', { class: 'btn sm', type: 'button', disabled: !(it.qtd ?? 1) || null, onclick: () => usarItem(f, i) }, 'Usar') : null,
+        podeDar(f) && (it.qtd ?? 1) > 0 && String(it.nome || '').trim() ? h('button', { class: 'btn sm ghost', type: 'button', 'aria-expanded': UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? 'true' : 'false', title: 'Dar a outro personagem', onclick: () => { UIS.dar = UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? null : { fid: f.id, i }; renderFicha(); } }, 'Dar') : null,
         h('button', { class: 'mini', type: 'button', 'aria-label': 'Menos', onclick: () => { const q = (it.qtd ?? 1) - 1; if (q <= 0 && !confirm('Tirar ' + (it.nome || 'este item') + ' da mochila?')) return; it.qtd = Math.max(0, q); salvar(); renderFicha(); } }, '−'), h('input', { class: 'qtd', type: 'number', min: 0, step: 1, value: it.qtd ?? 1, 'aria-label': 'Quantidade de ' + (it.nome || 'item'), style: { width: '46px', textAlign: 'center' }, onchange: e => { let v = Math.floor(+e.target.value); if (!Number.isFinite(v) || v < 0) v = 0; if (!ehMestre() && ehMunicao(it.nome) && v > (it.qtd ?? 1)) { toast('Munição só o mestre dá.'); renderFicha(); return; } if (v === 0 && !confirm('Tirar ' + (it.nome || 'este item') + ' da mochila?')) { renderFicha(); return; } it.qtd = v; salvar(); renderFicha(); } }), h('button', { class: 'mini', type: 'button', 'aria-label': 'Mais', disabled: (!ehMestre() && ehMunicao(it.nome)) || null, onclick: () => { if (!ehMestre() && ehMunicao(it.nome)) { toast('Munição só o mestre dá.'); return; } it.qtd = (it.qtd ?? 1) + 1; salvar(); renderFicha(); } }, '+'),
         h('button', { class: 'btn sm ghost', type: 'button', 'aria-label': 'Remover ' + (it.nome || 'item') + ' do inventário', title: 'Remover do inventário', onclick: () => { if (!confirm('Remover ' + (it.nome || 'este item') + ' do inventário?')) return; f.itens.splice(i, 1); const ar = ITEM_CAT[it.nome]?.arma; if (ar && !f.itens.some(x => x.nome === it.nome)) { const k = (f.armas || []).findIndex(a => a.nome === ar.nome); if (k >= 0) f.armas.splice(k, 1); } salvar(); renderFicha(); toast((it.nome || 'Item') + ' removido.'); } }, 'Remover')),
-      cat ? h('div', { class: 'desc' }, cat.txt) : null); }),
+      cat ? h('div', { class: 'desc' }, cat.txt) : null,
+      UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? formDar(f, i) : null); }),
     h('div', { class: 'item' }, h('span', { class: 'row' },
       h('input', { id: 'f-novoit', placeholder: 'Novo item…', 'aria-label': 'Nome do novo item', style: { minWidth: '140px' }, onkeydown: e => { if (e.key === 'Enter') $('#f-addnovo')?.click(); } }),
       h('button', { class: 'btn sm ghost', type: 'button', id: 'f-addnovo', onclick: () => { const v = String($('#f-novoit')?.value || '').trim(); if (!v) { toast('Escreva o nome do item.'); return; } if (!ehMestre() && ehMunicao(v)) { toast('Munição só o mestre dá.'); return; } const ex = f.itens.find(x => x.nome === v); if (ex) ex.qtd = (ex.qtd ?? 1) + 1; else f.itens.push({ nome: v, qtd: 1 }); salvar(); renderFicha(); toast(v + ' no inventário.'); } }, 'Adicionar'),
       h('button', { class: 'btn sm', type: 'button', id: 'f-catit', 'aria-expanded': UIS.catIt ? 'true' : 'false', onclick: () => { UIS.catIt = !UIS.catIt; renderFicha(); if (UIS.catIt) setTimeout(() => $('#cat-busca')?.focus(), 30); } }, UIS.catIt ? 'Fechar catálogo' : '+ Adicionar item do catálogo'))),
     UIS.catIt ? catalogoItens(f) : null);
+}
+/* dar um item a outro personagem: sai da sua mochila na hora (só a quantidade escolhida) e entra na do outro
+   assim que o site dele estiver aberto; ninguém mexe na ficha do outro, e o mestre não precisa fazer nada */
+const podeDar = f => !!(PONTE && PONTE.darItem && f && (f.papel || 'pj') === 'pj' && (PONTE.isGM() || f.dono === PONTE.me().uid));
+function formDar(f, i) {
+  const it = f.itens[i]; if (!it) return null;
+  const max = Math.max(1, it.qtd ?? 1), alvos = PONTE.alvosTroca ? PONTE.alvosTroca(f.id) : [];
+  if (!alvos.length) return h('div', { class: 'desc' }, 'Ninguém para receber agora. Os outros personagens aparecem aqui quando os jogadores entram na mesa.');
+  return h('div', { class: 'dar-it row', role: 'group', 'aria-label': 'Dar ' + it.nome },
+    h('label', null, 'Para ', h('select', { id: 'f-dar-para' }, alvos.map(a => h('option', { value: a.id }, a.nome)))),
+    max > 1 ? h('label', null, 'Quantos ', h('input', { id: 'f-dar-n', type: 'number', min: 1, max, step: 1, value: 1, style: { width: '56px', textAlign: 'center' } }), ' de ' + max) : null,
+    h('button', { class: 'btn sm red', type: 'button', id: 'f-dar-ok', onclick: () => darItem(f, i, $('#f-dar-para').value, max > 1 ? $('#f-dar-n').value : 1) }, 'Dar'),
+    h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { UIS.dar = null; renderFicha(); } }, 'Cancelar'));
+}
+function darItem(f, i, para, n) {
+  const it = f.itens[i]; if (!it) return;
+  const max = it.qtd ?? 1; n = Math.floor(+n || 0);
+  if (n < 1 || n > max) { toast('Escolha de 1 a ' + max + '.'); return; }
+  const alvo = (PONTE.alvosTroca(f.id) || []).find(a => a.id === para); if (!alvo) { toast('Escolha quem recebe.'); return; }
+  const nome = it.nome, ar = ITEM_CAT[nome]?.arma, arma = ar ? clone(ar) : null;
+  const tirarArma = () => { if (ar && !f.itens.some(x => x.nome === nome)) { const k = (f.armas || []).findIndex(a => a.nome === ar.nome); if (k >= 0) f.armas.splice(k, 1); } };
+  if (max - n > 0) it.qtd = max - n; else { f.itens.splice(i, 1); tirarArma(); }
+  S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Deu ' + (n > 1 ? n + '× ' : '') + nome + ' a ' + alvo.nome, tot: '−' + n, v: '' });
+  UIS.dar = null; salvar(); ponteSalvar(true); renderFicha(); // grava a saída antes do envio: fechar a página logo depois não duplica o item
+  PONTE.darItem({ de: f.id, deNome: f.nome, para: alvo.id, paraUid: alvo.dono, nome, qtd: n, arma })
+    .then(() => toast((n > 1 ? n + '× ' : '') + nome + ' foi para ' + alvo.nome.split(' ')[0] + '.'))
+    .catch(e => { const ex = f.itens.find(x => x.nome === nome); if (ex) ex.qtd = (ex.qtd ?? 1) + n; else f.itens.push({ nome, qtd: n }); if (ar && !(f.armas ||= []).some(a => a.nome === ar.nome)) f.armas.push(clone(ar)); salvar(); renderFicha(); toast('Não deu para dar (' + (e.code || e.message) + '). O item voltou para a sua mochila.'); });
 }
 /* catálogo de itens: o jogador adiciona o que encontrou (igual à escolha da criação, sem limite). Arma vai junto para a lista de armas */
 const grupoItem = x => x.municao ? 'Munição' : x.arma ? 'Armas' : x.mapa ? 'Mapas' : (x.usar === 'cura' || x.usar === 'pd' || x.usar === 'insp' || x.usar === 'acalmar' || /dor|curar|cura /i.test(x.txt)) ? 'Cura e fôlego' : 'Equipamento';

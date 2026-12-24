@@ -80,7 +80,7 @@
 
   function assina() {
     const db = SV.db, me = SV.me.uid;
-    db.on('users', v => { D.users = v || {}; D.usersOk = true; avisa('users'); render.mesa(); render.voz(); });
+    db.on('users', v => { D.users = v || {}; D.usersOk = true; avisa('users'); render.mesa(); render.voz(); processaTrocas(); });
     db.update('online/' + me, { t: Date.now() }).catch(() => {});
     db.onDisconnectRemove('online/' + me);
     db.on('online', v => { D.online = v || {}; render.mesa(); const el = document.getElementById('sons-ouvem'); if (el) el.innerHTML = htmlOuvem(); });
@@ -100,7 +100,7 @@
         enviado[id] = JSON.stringify(f);
       }
       D.fichas = novo;
-      avisa('fichas'); render.voz(); publicaPerfis(); if (SV.isGM) migraTravas(); avisaHabPerfil();
+      avisa('fichas'); render.voz(); publicaPerfis(); if (SV.isGM) migraTravas(); avisaHabPerfil(); processaTrocas();
     };
     if (SV.isGM) db.on('fichas', fichas); else db.query('fichas', 'dono', me, fichas);
     db.on('npcs', v => { D.npcs = v || {}; avisa('npcs'); render.mesa(); });
@@ -373,8 +373,56 @@
     b.disabled = false; b.textContent = t0;
     SV.toast(falhas.length ? 'Cópia baixada, sem: ' + falhas.join(', ') + '.' : 'Cópia da mesa baixada.');
   }
+  /* trocas entre jogadores, sem o mestre: quem dá tira da própria ficha e deixa um envio em users/<eu>/envios/<k>
+     (só o dono escreve ali, todos leem); quem recebe põe na própria ficha e marca users/<ele>/recebidos/<uid>_<k>;
+     quem deu vê a marca e apaga o envio; quem recebeu apaga a marca quando o envio some. Ninguém escreve na ficha do outro. */
+  const recebendo = new Set();
+  function processaTrocas() {
+    if (!SV.me || SV.isGM || !D.usersOk) return;
+    const me = SV.me.uid, meu = D.users[me] || {}, rec = (meu.recebidos && typeof meu.recebidos === 'object') ? meu.recebidos : {};
+    for (const [u, x] of Object.entries(D.users)) {
+      const env = x && x.envios; if (!env || typeof env !== 'object' || u === me) continue;
+      for (const [k, e] of Object.entries(env)) {
+        if (!e || e.tipo !== 'item' || e.paraUid !== me || !e.nome) continue;
+        const chave = u + '_' + k; if (rec[chave] || recebendo.has(chave)) continue;
+        const fx = D.fichas[e.para]; if (!fx || !fx.f || fx.f.dono !== me) continue; // a ficha ainda não chegou: tenta de novo depois
+        recebendo.add(chave);
+        const f = fx.f, n = Math.max(1, Math.floor(+e.qtd || 1)); f.itens ||= [];
+        const ex = f.itens.find(i => i && i.nome === e.nome); if (ex) ex.qtd = (ex.qtd ?? 1) + n; else f.itens.push({ nome: String(e.nome).slice(0, 80), qtd: n });
+        if (e.arma && typeof e.arma === 'object' && e.arma.nome && !(f.armas ||= []).some(a => a && a.nome === e.arma.nome)) f.armas.push(e.arma);
+        grava(f); avisa('fichas');
+        SV.db.set('users/' + me + '/recebidos/' + chave, Date.now()).catch(() => recebendo.delete(chave));
+        SV.toast((String(e.deNome || '').split(' ')[0] || 'Alguém') + ' deu ' + (n > 1 ? n + '× ' : '') + e.nome + ' a ' + String(f.nome || '').split(' ')[0] + '.');
+      }
+    }
+    for (const [k, e] of Object.entries((meu.envios && typeof meu.envios === 'object') ? meu.envios : {})) {
+      const r = e && D.users[e.paraUid] && D.users[e.paraUid].recebidos;
+      if (r && r[me + '_' + k]) SV.db.remove('users/' + me + '/envios/' + k).catch(() => {});
+    }
+    for (const chave of Object.keys(rec)) {
+      const i = chave.indexOf('_'), u = chave.slice(0, i), k = chave.slice(i + 1), env = D.users[u] && D.users[u].envios;
+      if (!(env && env[k])) SV.db.remove('users/' + me + '/recebidos/' + chave).catch(() => {});
+    }
+  }
   let pedidoAbrir = null;
   SV.F = {
+    /* para quem dá para dar um item ou um documento: os outros personagens de jogador que estão na mesa */
+    alvosTroca(fid) {
+      const arq = arquivados(), out = [], vistos = new Set();
+      for (const [u, x] of Object.entries(D.users || {})) {
+        if (ehGM(u) || !x || !x.pj || typeof x.pj !== 'object') continue;
+        for (const [id, p] of Object.entries(x.pj)) if (p && p.nome && id !== fid && !arq.has(id) && !vistos.has(id)) { vistos.add(id); out.push({ id, nome: String(p.nome), dono: u }); }
+      }
+      return out.sort((a, b) => a.nome.localeCompare(b.nome));
+    },
+    darItem(o) {
+      if (!o || !o.para || !o.nome) return Promise.reject(new Error('sem destino'));
+      const qtd = Math.max(1, Math.floor(+o.qtd || 1));
+      if (SV.isGM) { const x = D.fichas[o.para]; if (!x || !x.f) return Promise.reject(new Error('ficha não encontrada')); M.darItem(o.para, o.nome, qtd); if (o.arma && o.arma.nome && !(x.f.armas ||= []).some(a => a && a.nome === o.arma.nome)) { x.f.armas.push(o.arma); grava(x.f); avisa('fichas'); } return Promise.resolve(); }
+      if (!o.paraUid) return Promise.reject(new Error('sem jogador'));
+      return SV.db.set('users/' + SV.me.uid + '/envios/' + SV.db.key(), { tipo: 'item', de: String(o.de || ''), deNome: String(o.deNome || '').slice(0, 80), para: String(o.para), paraUid: String(o.paraUid), nome: String(o.nome).slice(0, 80), qtd, arma: o.arma && o.arma.nome ? o.arma : null, t: Date.now() });
+    },
+    entregarDoc: did => SV.docs && SV.docs.entregarA && SV.docs.entregarA(did),
     /* documentos no inventário da ficha (os que estão com aquela ficha) e o leitor */
     docsDaFicha: fid => (SV.docs ? SV.docs.daFicha(fid) : []),
     abrirDoc: did => SV.docs && SV.docs.abrir(did),
@@ -705,7 +753,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=80' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=44' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=45' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();

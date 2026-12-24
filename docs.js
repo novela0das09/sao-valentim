@@ -45,7 +45,9 @@
     if (cb) X.ouv.add(cb);
     if (X.ligado || !SV.me) return; X.ligado = true;
     if (SV.isGM) {
-      SV.db.on('docs', v => { X.docs = obj(v); muda(); });
+      SV.db.on('docs', v => { X.docs = obj(v); muda(); autoPedidos(); });
+      /* jogador mostrando ou entregando documento a outro: o site do mestre faz na hora, sem o mestre clicar */
+      SV.db.on('pedidos', v => { X.ped = obj(v); autoPedidos(); });
       SV.db.on('mestre/pistas_log', v => { X.log = obj(v); muda(); });
       SV.db.on('mestre/docs_receb', v => { X.receb = obj(v); muda(); });
     } else {
@@ -170,6 +172,8 @@
     });
     w.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
   }
+  /* atalho da ficha: abre o documento já com a escolha de para quem entregar */
+  function entregarA(did) { const d = X.docs[did]; if (!d) return; abrir(did); const w = document.getElementById('dc-leitor'); if (w) formPedido(w, did, d, minhasFichas().some(f => f.id === d.posse) ? 'entregar' : 'mostrar'); }
   function fechar() { const w = document.getElementById('dc-leitor'); if (!w) return; const v = w._volta; w.remove(); if (v && v.focus) try { v.focus(); } catch (e) {} }
   function formAnotar(w, did, d) {
     const f = w.querySelector('.dc-form'); f.hidden = false;
@@ -198,13 +202,14 @@
     const outros = pjs().filter(f => f.dono !== SV.me.uid);
     const f = w.querySelector('.dc-form'); f.hidden = false;
     if (!outros.length) { f.innerHTML = '<p>Nenhum outro personagem na mesa.</p>'; return; }
-    f.innerHTML = `<p>${acao === 'mostrar' ? 'A pessoa passa a poder ler; o original fica com quem está.' : 'A posse muda de mãos.'} O mestre confirma.</p>
+    f.innerHTML = `<p>${acao === 'mostrar' ? 'A pessoa passa a poder ler; o original fica com você.' : 'O documento sai do seu inventário e vai para o da pessoa.'}</p>
       <label>${acao === 'mostrar' ? 'Mostrar a' : 'Entregar a'} <select id="dc-p">${outros.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select></label>
-      <button class="btn red" type="button" id="dc-p-ok">Pedir ao mestre</button>`;
+      <button class="btn red" type="button" id="dc-p-ok">${acao === 'mostrar' ? 'Mostrar' : 'Entregar'}</button>`;
     f.querySelector('#dc-p-ok').onclick = async () => {
       const para = f.querySelector('#dc-p').value;
-      await SV.db.push('pedidos/' + SV.me.uid, { texto: (acao === 'mostrar' ? 'Mostrar ' : 'Entregar ') + '“' + (d.titulo || 'documento') + '” a ' + nomeFicha(para) + '.', t: Date.now(), tipo: 'doc', doc: did, acao, para });
-      f.innerHTML = '<p>Aguardando o mestre.</p>';
+      try { await SV.db.push('pedidos/' + SV.me.uid, { texto: (acao === 'mostrar' ? 'Mostrar ' : 'Entregar ') + '“' + (d.titulo || 'documento') + '” a ' + nomeFicha(para) + '.', t: Date.now(), tipo: 'doc', doc: did, acao, para }); }
+      catch (e) { f.innerHTML = '<p>Não deu (' + esc(e.code || e.message) + ').</p>'; return; }
+      f.innerHTML = '<p>' + (acao === 'mostrar' ? 'Mostrado a ' : 'Entregue a ') + esc(nomeFicha(para)) + '.</p>';
     };
   }
   async function notaCaderno(o) {
@@ -350,14 +355,25 @@
     SV.toast('Trecho liberado.');
   }
   const registra = (pid, did, etapa, resultado, fid) => SV.db.push('mestre/pistas_log', { pid, did, etapa, resultado, fid: fid || '', t: Date.now() }).catch(() => {});
-  /* pedidos dos jogadores (mostrar / entregar a outro): o mestre aprova */
+  /* pedidos dos jogadores (mostrar / entregar a outro): feitos sozinhos pelo site do mestre, assim que o documento e a ficha
+     de quem recebe estão carregados (senão espera, para não marcar como feito sem fazer) */
+  X.feitos = new Set();
+  function autoPedidos() {
+    if (!SV.isGM) return;
+    for (const [u, l] of Object.entries(obj(X.ped))) for (const [id, p] of Object.entries(obj(l))) {
+      if (!p || p.tipo !== 'doc' || p.feito || X.feitos.has(u + '/' + id)) continue;
+      const f = fichas().find(x => x.id === p.para);
+      if (!X.docs[p.doc] || !f || !f.dono) continue;
+      X.feitos.add(u + '/' + id); aprovarPedido(u, id, true, p);
+    }
+  }
   function pedidosDoc() {
     const out = [];
     for (const [u, l] of Object.entries(obj(D().pedidos))) if (u !== '__ok') for (const [id, p] of Object.entries(obj(l))) if (p && p.tipo === 'doc' && !p.feito) out.push(Object.assign({ uid: u, id }, p));
     return out.sort((a, b) => a.t - b.t);
   }
-  async function aprovarPedido(uid, id, sim) {
-    const p = obj(obj(D().pedidos)[uid])[id]; if (!p) return;
+  async function aprovarPedido(uid, id, sim, p0) {
+    const p = p0 || obj(obj(D().pedidos)[uid])[id] || obj(obj(X.ped)[uid])[id]; if (!p || !p.doc) return;
     const up = { ['pedidos/' + uid + '/' + id + '/feito']: true, ['pedidos/' + uid + '/' + id + '/resp']: sim ? 'O mestre aprovou.' : 'O mestre não aprovou.' };
     if (sim) {
       const d = X.docs[p.doc], f = fichas().find(x => x.id === p.para), t = Date.now();
@@ -565,8 +581,8 @@
 
   /* abre a gestão da pista na Central → Documentos (do mapa ou do quadro) */
   function gerir(pid, modo) { try { document.activeElement && document.activeElement.blur(); } catch (e) {} X.vista.edit = modo === 'ed' ? pid : ''; X.vista.ent = modo === 'ent' ? pid : ''; X.vista.int = modo === 'int' ? pid : ''; if (SV._) SV._.irAba('central'); if (SV.central && SV.central.ver) SV.central.ver('docs'); muda(); }
-  SV.docs = { liga, gerir, abrir, fechar, montaInvestigacao, desenhaInv, vistaGM, cliqueGM, mudaGM, entregar, interpretar, liberarCamada, aprovarPedido, importar, htmlDoc, MODELOS, CLASSES,
+  SV.docs = { liga, gerir, abrir, entregarA, fechar, montaInvestigacao, desenhaInv, vistaGM, cliqueGM, mudaGM, entregar, interpretar, liberarCamada, aprovarPedido, importar, htmlDoc, MODELOS, CLASSES,
     /* para o cartão do marcador no mapa: entregar sem sair da cena */
     pjs, ultimaRolagem, sugere, semTexto, recebidoPor: pid => { const p = pistas()[pid]; return Object.keys(obj(p && p.docId && X.receb[p.docId])); },
-    daFicha: fid => Object.entries(X.docs).filter(([, d]) => d && d.posse === fid).map(([did, d]) => ({ did, titulo: d.titulo, modelo: d.modelo, novo: !lido(did) })), _X: X };
+    daFicha: fid => Object.entries(X.docs).filter(([, d]) => d && d.posse === fid).map(([did, d]) => ({ did, titulo: d.titulo, modelo: d.modelo, compartilhavel: d.compartilhavel, novo: !lido(did) })), _X: X };
 })();
