@@ -139,12 +139,12 @@
     if (!opts.doc) marcaLido(did);
     fechar();
     const w = document.createElement('div'); w.className = 'dc-leitor'; w.id = 'dc-leitor'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', d.titulo || 'Documento');
-    const meu = !SV.isGM && minhasFichas().some(f => f.id === d.posse);
+    const meu = !SV.isGM && minhasFichas().some(f => tem(d, f.id));
     const podeGuardar = !SV.isGM && d.guardavel && !d.posse && minhasFichas().length;
     const plano = !!X.plano;
     w.innerHTML = `<div class="dc-fundo" data-dc="fechar"></div>
       <div class="dc-caixa">
-        <div class="dc-topo"><div><b>${esc(d.titulo || 'Documento')}</b>${d.origem ? `<small>${esc(d.origem)}</small>` : ''}${d.posse ? `<small>Com: ${esc(nomeFicha(d.posse) || (String(d.posse).startsWith('npc:') ? 'alguém da cidade' : ''))}</small>` : ''}</div>
+        <div class="dc-topo"><div><b>${esc(d.titulo || 'Documento')}</b>${d.origem ? `<small>${esc(d.origem)}</small>` : ''}${comQuem(d).length ? `<small>Com: ${esc(comQuem(d).map(q => nomeFicha(q) || (String(q).startsWith('npc:') ? 'alguém da cidade' : '')).filter(Boolean).join(', '))}</small>` : ''}</div>
           <button class="dc-x" type="button" data-dc="fechar" aria-label="Fechar">×</button></div>
         <div class="dc-papel">${htmlDoc(d, plano)}</div>
         ${opts.exemplo ? '<p class="dc-aviso">EXEMPLO — fora do cânone, só para ver o modelo. Não existe no banco.</p>' : ''}
@@ -173,7 +173,7 @@
     w.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
   }
   /* atalho da ficha: abre o documento já com a escolha de para quem entregar */
-  function entregarA(did) { const d = X.docs[did]; if (!d) return; abrir(did); const w = document.getElementById('dc-leitor'); if (w) formPedido(w, did, d, minhasFichas().some(f => f.id === d.posse) ? 'entregar' : 'mostrar'); }
+  function entregarA(did) { const d = X.docs[did]; if (!d) return; abrir(did); const w = document.getElementById('dc-leitor'); if (w) formPedido(w, did, d, minhasFichas().some(f => tem(d, f.id)) ? 'entregar' : 'mostrar'); }
   function fechar() { const w = document.getElementById('dc-leitor'); if (!w) return; const v = w._volta; w.remove(); if (v && v.focus) try { v.focus(); } catch (e) {} }
   function formAnotar(w, did, d) {
     const f = w.querySelector('.dc-form'); f.hidden = false;
@@ -195,14 +195,19 @@
     catch (e) { SV.toast('Não deu para guardar (' + (e.code || e.message) + ').', 'err'); }
   }
   async function largar(did, d) {
-    try { await SV.db.update('/', { ['docs/' + did + '/posse']: '', ['fichas_docs/' + d.posse + '/' + did]: null }); SV.toast('Saiu do inventário. Você ainda pode reler.'); fechar(); }
+    const mf = minhasFichas().find(f => f.id === d.posse) || minhasFichas().find(f => tem(d, f.id));
+    const up = mf && mf.id !== d.posse ? { ['docs/' + did + '/copias/' + mf.id]: null, ['fichas_docs/' + mf.id + '/' + did]: null } : { ['docs/' + did + '/posse']: '', ['fichas_docs/' + d.posse + '/' + did]: null };
+    try { await SV.db.update('/', up); SV.toast('Saiu do inventário. Você ainda pode reler.'); fechar(); }
     catch (e) { SV.toast('Não deu (' + (e.code || e.message) + ').', 'err'); }
   }
+  /* tem no inventário: quem guardou (posse) e quem recebeu de outro jogador (cópias: entregar não tira de quem deu) */
+  function tem(d, fid) { return !!d && !!fid && (d.posse === fid || !!(d.copias && d.copias[fid])); }
+  function comQuem(d) { return [d.posse, ...Object.keys(d.copias || {})].filter(Boolean); }
   function formPedido(w, did, d, acao) {
     const outros = pjs().filter(f => f.dono !== SV.me.uid);
     const f = w.querySelector('.dc-form'); f.hidden = false;
     if (!outros.length) { f.innerHTML = '<p>Nenhum outro personagem na mesa.</p>'; return; }
-    f.innerHTML = `<p>${acao === 'mostrar' ? 'A pessoa passa a poder ler; o original fica com você.' : 'O documento sai do seu inventário e vai para o da pessoa.'}</p>
+    f.innerHTML = `<p>${acao === 'mostrar' ? 'A pessoa passa a poder ler; o original fica com você.' : 'Você continua com o documento, e a pessoa ganha um também, no inventário dela, para ler quando quiser.'}</p>
       <label>${acao === 'mostrar' ? 'Mostrar a' : 'Entregar a'} <select id="dc-p">${outros.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select></label>
       <button class="btn red" type="button" id="dc-p-ok">${acao === 'mostrar' ? 'Mostrar' : 'Entregar'}</button>`;
     f.querySelector('#dc-p-ok').onclick = async () => {
@@ -212,12 +217,12 @@
       let direto = false;
       if (alvo && alvo.dono && d.compartilhavel !== false) {
         const up = { ['docs/' + did + '/leitores/' + alvo.dono]: true, ['docs_idx/' + alvo.dono + '/' + did]: t, ['docs/' + did + '/mudou']: t };
-        if (acao === 'entregar' && d.guardavel && d.posse && minhasFichas().some(x => x.id === d.posse)) { up['fichas_docs/' + d.posse + '/' + did] = null; up['docs/' + did + '/posse'] = para; up['fichas_docs/' + para + '/' + did] = t; }
+        if (acao === 'entregar' && d.guardavel && minhasFichas().some(x => tem(d, x.id)) && !tem(d, para)) { up['docs/' + did + '/copias/' + para] = t; up['fichas_docs/' + para + '/' + did] = t; }
         try { await SV.db.update('/', up); direto = true; } catch (e) { direto = false; }
       }
       try { await SV.db.push('pedidos/' + SV.me.uid, { texto: (acao === 'mostrar' ? 'Mostrar ' : 'Entregar ') + '“' + (d.titulo || 'documento') + '” a ' + nomeFicha(para) + '.', t, tipo: 'doc', doc: did, acao, para, direto }); }
       catch (e) { if (!direto) { f.innerHTML = '<p>Não deu (' + esc(e.code || e.message) + ').</p>'; return; } }
-      f.innerHTML = '<p>' + (acao === 'mostrar' ? 'Mostrado a ' : 'Entregue a ') + esc(nomeFicha(para)) + '.</p>';
+      f.innerHTML = '<p>' + (acao === 'mostrar' ? 'Mostrado a ' + esc(nomeFicha(para)) + '.' : 'Entregue a ' + esc(nomeFicha(para)) + ' (você continua com o seu).') + '</p>';
     };
   }
   async function notaCaderno(o) {
@@ -239,7 +244,7 @@
     const lista = Object.entries(X.docs).filter(([, d]) => d && d.titulo).sort((a, b) => (+b[1].t || 0) - (+a[1].t || 0));
     if (!lista.length) return '<p class="vazio">Nenhum documento ainda. O que vocês encontrarem aparece aqui.</p>';
     const meus = new Set(minhasFichas().map(f => f.id));
-    const comigo = lista.filter(([, d]) => meus.has(d.posse)), outros = lista.filter(([, d]) => !meus.has(d.posse));
+    const comigo = lista.filter(([, d]) => comQuem(d).some(q => meus.has(q))), outros = lista.filter(([, d]) => !comQuem(d).some(q => meus.has(q)));
     const card = ([did, d]) => `<button class="iv-doc" type="button" data-iv="ler" data-did="${esc(did)}"><span class="iv-ic">${d.modelo === 'objeto' ? '🔎' : d.modelo === 'observacao' || d.modelo === 'parede' ? '👁' : '📄'}</span><span><b>${esc(d.titulo)}</b><small>${esc([MODELOS[d.modelo] || '', d.posse ? 'com ' + (nomeFicha(d.posse) || 'alguém') : '', d.achado && d.achado.t ? new Date(d.achado.t).toLocaleDateString('pt-BR') : ''].filter(Boolean).join(' · '))}</small></span>${!SV.isGM && !lido(did) ? '<span class="iv-novo">novo</span>' : ''}</button>`;
     return (SV.isGM ? '' : `<h2 class="iv-h">Com você <small>${comigo.length}</small></h2>${comigo.length ? `<div class="iv-docs">${comigo.map(card).join('')}</div>` : '<p class="vazio">Nada guardado no seu inventário.</p>'}`) +
       `<h2 class="iv-h">${SV.isGM ? 'Entregues' : 'O que você já leu'} <small>${SV.isGM ? lista.length : outros.length}</small></h2><div class="iv-docs">${(SV.isGM ? lista : outros).map(card).join('') || '<p class="vazio">—</p>'}</div>`;
@@ -390,7 +395,7 @@
         up['mestre/pistas_log/' + SV.db.key()] = { did: p.doc, etapa: p.acao, resultado: 'direto', fid: p.para, t };
       } else if (d && f && f.dono) {
         up['docs/' + p.doc + '/leitores/' + f.dono] = true; up['docs_idx/' + f.dono + '/' + p.doc] = t; up['docs/' + p.doc + '/mudou'] = t;
-        if (p.acao === 'entregar' && d.guardavel) { if (d.posse) up['fichas_docs/' + d.posse + '/' + p.doc] = null; up['docs/' + p.doc + '/posse'] = p.para; up['fichas_docs/' + p.para + '/' + p.doc] = t; }
+        if (p.acao === 'entregar' && d.guardavel && !tem(d, p.para)) { up['docs/' + p.doc + '/copias/' + p.para] = t; up['fichas_docs/' + p.para + '/' + p.doc] = t; }
         if (!obj(X.receb[p.doc])[p.para]) up['mestre/docs_receb/' + p.doc + '/' + p.para] = { t, uid: f.dono, via: p.acao === 'entregar' ? 'passou' : 'mostrou', de: uid, nome: nomeFicha(p.para) };
         up['mestre/pistas_log/' + SV.db.key()] = { did: p.doc, etapa: p.acao, resultado: 'aprovado', fid: p.para, t };
       }
@@ -595,5 +600,5 @@
   SV.docs = { liga, gerir, abrir, entregarA, fechar, montaInvestigacao, desenhaInv, vistaGM, cliqueGM, mudaGM, entregar, interpretar, liberarCamada, aprovarPedido, importar, htmlDoc, MODELOS, CLASSES,
     /* para o cartão do marcador no mapa: entregar sem sair da cena */
     pjs, ultimaRolagem, sugere, semTexto, recebidoPor: pid => { const p = pistas()[pid]; return Object.keys(obj(p && p.docId && X.receb[p.docId])); },
-    daFicha: fid => Object.entries(X.docs).filter(([, d]) => d && d.posse === fid).map(([did, d]) => ({ did, titulo: d.titulo, modelo: d.modelo, compartilhavel: d.compartilhavel, novo: !lido(did) })), _X: X };
+    daFicha: fid => Object.entries(X.docs).filter(([, d]) => tem(d, fid)).map(([did, d]) => ({ did, titulo: d.titulo, modelo: d.modelo, compartilhavel: d.compartilhavel, novo: !lido(did) })), _X: X };
 })();

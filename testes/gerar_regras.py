@@ -118,6 +118,13 @@ R = {"rules": {
       # mostrar / entregar a outro jogador: quem já lê pode pôr outra pessoa entre os leitores, se o documento deixar
       "leitores": {"$u": {".write": f"{DENTRO} && data.parent().parent().child('leitores/' + auth.uid).val() === true && data.parent().parent().child('compartilhavel').val() !== false && newData.val() === true"}},
       "mudou": {".write": f"{DENTRO} && data.parent().child('leitores/' + auth.uid).val() === true && newData.isNumber()"},
+      # entregar sem perder: quem lê dá uma cópia para o inventário de outra ficha de jogador (o dono dela vira leitor no mesmo
+      # update); quem tem a cópia pode tirá-la do próprio inventário
+      "copias": {"$fid": {".write": f"{DENTRO} && ((newData.isNumber() && data.parent().parent().child('leitores/' + auth.uid).val() === true"
+                                     " && data.parent().parent().child('guardavel').val() === true && data.parent().parent().child('compartilhavel').val() !== false"
+                                     " && root.child('fichas/' + $fid + '/papel').val() === 'pj'"
+                                     " && newData.parent().parent().child('leitores/' + root.child('fichas/' + $fid + '/dono').val()).val() === true)"
+                                     " || (!newData.exists() && root.child('fichas/' + $fid + '/dono').val() === auth.uid && data.parent().parent().child('removivel').val() !== false))"}},
     },
   },
   "docs_idx": {"$uid": {".read": f"auth != null && (auth.uid === $uid || {GM})", ".write": SO_GM,
@@ -129,7 +136,9 @@ R = {"rules": {
     ".write": SO_GM,
     "$did": {".write": f"{DENTRO} && ((root.child('fichas/' + $fid + '/dono').val() === auth.uid && (newData.exists() ? newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid : newData.parent().parent().parent().child('docs/' + $did + '/posse').val() !== $fid))"
                        # quem entrega grava a linha no inventário de quem recebe (a posse vai para essa ficha no mesmo update)
-                       " || (newData.exists() && root.child('fichas/' + root.child('docs/' + $did + '/posse').val() + '/dono').val() === auth.uid && newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid))",
+                       " || (newData.exists() && root.child('fichas/' + root.child('docs/' + $did + '/posse').val() + '/dono').val() === auth.uid && newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid)"
+                       # quem dá a cópia grava a linha no inventário de quem recebe
+                       " || (newData.exists() && root.child('docs/' + $did + '/leitores/' + auth.uid).val() === true && newData.parent().parent().parent().child('docs/' + $did + '/copias/' + $fid).exists()))",
              ".validate": "newData.isNumber()"}}},
   # caderno de investigação do grupo: o jogador escreve como ele mesmo; documento coletado e conclusão são do mestre
   "caderno": {

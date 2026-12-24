@@ -1,4 +1,4 @@
-// Jogadores dão itens (com quantidade) e entregam documentos uns aos outros sem o mestre clicar em nada. Modo local.
+// Jogadores dão itens (com quantidade) e entregam documentos uns aos outros sem o mestre clicar em nada (quem entrega continua com o seu). Modo local.
 //   node testes/trocas.e2e.js
 const { chromium } = require('playwright');
 const U = 'http://localhost:8765/index.html?local';
@@ -56,7 +56,14 @@ const ficha = (id, nome, itens) => ({ id, nome, papel: 'pj', perfil: 'analista',
   await ana.evaluate(d => SV.docs.entregarA(d), did); await sleep(300);
   await ana.evaluate(() => { document.querySelector('#dc-p').value = [...document.querySelectorAll('#dc-p option')].find(o => o.textContent.startsWith('Beto')).value; document.querySelector('#dc-p-ok').click(); });
   ok('Beto passa a ter o documento no inventário, sem o mestre clicar', await espera(async () => await beto.evaluate(() => SV.docs.daFicha('fbeto').length === 1), 10000));
-  ok('…e o documento sai do inventário da Ana', await espera(async () => await ana.evaluate(() => SV.docs.daFicha('fana').length === 0), 6000));
+  await sleep(1500);
+  ok('…e a Ana continua com o documento dela', await ana.evaluate(() => SV.docs.daFicha('fana').length === 1));
+  ok('Beto consegue ler (o documento abre para ele)', await beto.evaluate(d => { SV.docs.abrir ? SV.docs.abrir(d) : null; const w = document.querySelector('#dc-leitor'); const ok = !!w && /Com:/.test(w.textContent); if (w) w.remove(); return ok; }, did));
+  await beto.evaluate(d => SV.docs.entregarA(d), did); await sleep(300);
+  const opcoes = await beto.evaluate(() => [...document.querySelectorAll('#dc-p option')].map(o => o.textContent));
+  ok('Beto, com a cópia, também pode entregar adiante', opcoes.length >= 1 && /você continua com o documento/i.test(await beto.evaluate(() => document.querySelector('.dc-form').textContent)), JSON.stringify(opcoes));
+  await beto.evaluate(() => { const w = document.querySelector('#dc-leitor'); const b = [...w.querySelectorAll('button')].find(x => x.dataset.dc === 'largar'); if (b) b.click(); }); await sleep(1500);
+  ok('Tirar do inventário remove só a cópia do Beto (a Ana segue com a dela)', await beto.evaluate(() => SV.docs.daFicha('fbeto').length === 0) && await ana.evaluate(() => SV.docs.daFicha('fana').length === 1));
   ok('sem erros de página', errs.length === 0, errs.join(' | '));
   for (const [s, n, d] of R) console.log(s, n, d ? '· ' + d : '');
   console.log(R.filter(x => x[0].startsWith('OK')).length + '/' + R.length); await b.close(); process.exit(R.some(x => !x[0].startsWith('OK')) ? 1 : 0);

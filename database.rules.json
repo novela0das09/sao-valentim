@@ -222,6 +222,11 @@
         },
         "mudou": {
           ".write": "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && data.parent().child('leitores/' + auth.uid).val() === true && newData.isNumber()"
+        },
+        "copias": {
+          "$fid": {
+            ".write": "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && ((newData.isNumber() && data.parent().parent().child('leitores/' + auth.uid).val() === true && data.parent().parent().child('guardavel').val() === true && data.parent().parent().child('compartilhavel').val() !== false && root.child('fichas/' + $fid + '/papel').val() === 'pj' && newData.parent().parent().child('leitores/' + root.child('fichas/' + $fid + '/dono').val()).val() === true) || (!newData.exists() && root.child('fichas/' + $fid + '/dono').val() === auth.uid && data.parent().parent().child('removivel').val() !== false))"
+          }
         }
       }
     },
@@ -239,7 +244,7 @@
         ".read": "auth != null && (root.child('mesa/mestres/' + auth.uid).val() === true || root.child('fichas/' + $fid + '/dono').val() === auth.uid)",
         ".write": "auth != null && root.child('mesa/mestres/' + auth.uid).val() === true",
         "$did": {
-          ".write": "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && ((root.child('fichas/' + $fid + '/dono').val() === auth.uid && (newData.exists() ? newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid : newData.parent().parent().parent().child('docs/' + $did + '/posse').val() !== $fid)) || (newData.exists() && root.child('fichas/' + root.child('docs/' + $did + '/posse').val() + '/dono').val() === auth.uid && newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid))",
+          ".write": "auth != null && root.child('mesa/banidos/' + auth.uid).val() !== true && ((root.child('fichas/' + $fid + '/dono').val() === auth.uid && (newData.exists() ? newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid : newData.parent().parent().parent().child('docs/' + $did + '/posse').val() !== $fid)) || (newData.exists() && root.child('fichas/' + root.child('docs/' + $did + '/posse').val() + '/dono').val() === auth.uid && newData.parent().parent().parent().child('docs/' + $did + '/posse').val() === $fid) || (newData.exists() && root.child('docs/' + $did + '/leitores/' + auth.uid).val() === true && newData.parent().parent().parent().child('docs/' + $did + '/copias/' + $fid).exists()))",
           ".validate": "newData.isNumber()"
         }
       }
