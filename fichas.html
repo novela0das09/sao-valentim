@@ -1692,7 +1692,7 @@ const ITEM_CAT = {
   'Lanterna': { txt: 'Luz forte. Tira a penumbra de uma zona; contra criaturas que fogem da luz, faz recuar.' },
   'Isqueiro': { txt: 'Fogo pequeno: acende vela, papel ou pano. Contra algumas criaturas, o fogo é o que mais machuca.' },
   'Celular': { txt: 'Lanterna fraca, câmera, gravador e mapa. A bateria acaba: a cada cena usando, role d6; no 1, apagou. Sem sinal no vale.' },
-  'Máscara do Ponto': { txt: 'Meia-máscara de gesso, sem boca, com um sinal riscado por dentro. Para vestir, gaste uma ação e 2 PD, uma vez por cena, e faça uma pergunta sobre o lugar ou sobre alguém presente: a resposta vem sussurrada e pela metade. Ao tirar, faça um teste de medo. Ela cobra mais do que PD.' },
+  'Máscara do Ponto': { masc: true, txt: 'Meia-máscara de gesso, sem boca, com um sinal riscado por dentro. Vestir: 1 ação e 2 PD, uma vez por cena; quando o mestre passa para a próxima cena, ela sai do rosto. Enquanto estiver no rosto: +5 PV máximos e +5 PD máximos (não cura: só aumenta o limite); você vê quem está tocado pelas três e percebe o ponto fraco do que examinar com calma (o mestre conta o que a máscara mostra); e pode fazer uma pergunta e escutar: a máscara não fala, quem responde são ecos e vozes que ela já ouviu, verdadeiros e pela metade. Ela cobra mais do que PD, e do outro lado também escutam.' },
   'Câmera fotográfica': { txt: 'Câmera digital com cartão de memória: tira quantas fotos você precisar. Rever uma foto com calma pode dar uma pista nova (o mestre decide).' },
   'Gravador de voz': { txt: 'Grava conversas e sons. Ouvir de novo dá +1 passo em Recapitular sobre aquela cena.' },
   'Rádio de pilha': { txt: 'Pega as rádios da região. Às vezes, o que não devia estar no ar.' },
@@ -1980,7 +1980,7 @@ function fimRodada() {
   salvar(); renderTudo();
 }
 function encerrarCena() {
-  for (const f of S.fichas) { f.red = {}; f.boost = {}; f.usos = {}; f.relCena = []; f.relCenaId = ''; f.impeto = temHab(f, 'impeto-fervilhante') ? 1 : 0; f.banco = 0; f.feri = 0; f.trau = 0; if (RG.lesao === 'beta' && !f.morto && f.pv.v <= 0) { f.pv.v = 1; f.moribundo = false; } }
+  for (const f of S.fichas) { if (f.mascara && f.mascara.ativa) tirarMascara(f, true); f.red = {}; f.boost = {}; f.usos = {}; f.relCena = []; f.relCenaId = ''; f.impeto = temHab(f, 'impeto-fervilhante') ? 1 : 0; f.banco = 0; f.feri = 0; f.trau = 0; if (RG.lesao === 'beta' && !f.morto && f.pv.v <= 0) { f.pv.v = 1; f.moribundo = false; } }
   Object.assign(S.cena, { rodada: 0, fase: 0, combate: false, relogio: 0, cenaN: (S.cena.cenaN || 0) + 1 });
   if (UIS.foco) { UIS.foco = ''; UIS.focoVer = false; const Pt = PTR(); if (Pt && Pt.isGM() && Pt.setModo) Pt.setModo(''); }
   salvar(); renderTudo(); toast('Cena encerrada: ímpetos, marcadores de análise, reduções, testes de lesão e trauma e usos por cena foram zerados. O dado de pavor continua até cair 1.');
@@ -3307,15 +3307,122 @@ function usarItem(f, i) {
   if (cat.usar === 'pd') { const v = rolar(cat.d); f.pd.v = Math.min(f.pd.m, f.pd.v + v); toast(it.nome + ': recuperou ' + v + ' PD.'); }
   S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Usou ' + it.nome, tot: '•', v: '' }); salvar(); renderTudo();
 }
+/* ---------- Máscara do Ponto ----------
+   Vestir: 1 ação, 2 PD, uma vez por cena (f.usos.mascara, zerado na nova cena do mestre). Enquanto vestida: +5 no MÁXIMO de PV e de PD
+   (o atual não muda). Tirar: o máximo volta e o atual só desce se passar do novo máximo. Cada vestida soma 1 no histórico DESTE
+   personagem (f.mascara.usos): o preço de memória é de quem usa, não da máscara. O item nunca volta sozinho para lugar nenhum. */
+const MASC = 'Máscara do Ponto', MASC_PV = 5, MASC_PD = 5, MASC_CUSTO = 2;
+const MASC_ESTAGIOS = [
+  [1, 'Esquece um detalhe pequeno: um nome de rua, uma data, a cor de uma porta. Diga em particular.'],
+  [2, 'Esquece outro detalhe pequeno, de preferência de algo que o grupo viveu junto.'],
+  [3, 'A máscara ouve de volta: na noite seguinte batem na janela dele chamando o nome dele com a voz dele. A partir daí as três percebem melhor onde o grupo dorme.'],
+  [4, 'Nas fotos (a câmera da Yui, o Olho de Lente, qualquer foto), o rosto dele sai liso.'],
+  [5, 'Perde uma lembrança importante de alguém querido OU recebe um trauma (o jogador escolhe com você). Nunca os dois.'],
+  [6, 'Confunde lembrança própria com lembrança recebida: sonha que está no palco de 1978 e lembra de coisas de Remanso que nunca viveu, misturando verdade e mentira.'],
+  [7, 'Por uma cena, um rosto conhecido (um amigo do grupo, um parente numa foto) parece de estranho.'],
+  [8, 'Não consegue recordar um acontecimento pessoal importante (um aniversário, o dia em que chegou ao vale, uma conversa). Some de vez.'],
+  [9, 'Lembra o nome de alguém querido, mas não por que essa pessoa importa. Pode reaprender em jogo, mas não volta a sentir igual.'],
+  [10, 'Hesita ao dizer o próprio nome; às vezes começa outro. Quem ouve a gravação dele não reconhece a voz.'],
+  [11, 'A cada novo uso, mais uma lembrança com peso emocional some (escolham juntos). O que ele ouve pela máscara passa a soar como lembrança dele; você pode dizer em particular como ele entende uma cena, mas seguir ou não é sempre escolha do jogador.']];
+const temMascara = f => (f.itens || []).some(x => x && x.nome === MASC && (x.qtd ?? 1) > 0);
+const estagioMasc = n => n <= 0 ? null : MASC_ESTAGIOS[Math.min(n, MASC_ESTAGIOS.length) - 1];
+function vestirMascara(f) {
+  f.mascara ||= { usos: 0, ativa: false, log: [] }; f.usos ||= {};
+  if (f.mascara.ativa) { toast('A máscara já está no rosto.'); return; }
+  if (f.morto) { toast(f.nome + ' está morto.'); return; }
+  if (f.usos.mascara) { toast('A máscara já foi vestida nesta cena.'); return; }
+  if (f.pd.v < MASC_CUSTO) { toast('Precisa de ' + MASC_CUSTO + ' PD para vestir.'); return; }
+  f.pd.v -= MASC_CUSTO; f.pv.m += MASC_PV; f.pd.m += MASC_PD; f.usos.mascara = 1;
+  f.mascara.ativa = true; f.mascara.perguntou = false; f.mascara.usos = (+f.mascara.usos || 0) + 1; f.mascara.desde = Date.now();
+  (f.mascara.log ||= []).unshift({ t: Date.now(), n: f.mascara.usos }); f.mascara.log = f.mascara.log.slice(0, 40);
+  S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Vestiu a ' + MASC, tot: '−' + MASC_CUSTO, v: '', vt: 'PD' });
+  salvar(); ponteSalvar(true); renderTudo();
+  try { if (PONTE && PONTE.avisarMestre) PONTE.avisarMestre(f.nome + ' vestiu a Máscara do Ponto.'); } catch (e) {}
+  toast('A máscara está no rosto: +' + MASC_PV + ' PV e +' + MASC_PD + ' PD máximos até o fim da cena. Conte ao mestre o que você observa.');
+}
+function tirarMascara(f, quieto) {
+  if (!f.mascara || !f.mascara.ativa) return false;
+  f.mascara.ativa = false; f.pv.m = Math.max(1, f.pv.m - MASC_PV); f.pd.m = Math.max(1, f.pd.m - MASC_PD);
+  f.pv.v = Math.min(f.pv.v, f.pv.m); f.pd.v = Math.min(f.pd.v, f.pd.m);
+  S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Tirou a ' + MASC, tot: '•', v: '' });
+  if (!quieto) { salvar(); ponteSalvar(true); renderTudo(); toast('Máscara fora do rosto. O limite de PV e PD voltou ao normal.'); }
+  return true;
+}
+/* vestida mas sem o item (deu, tirou da mochila): o efeito sai junto */
+function sincMascara(f) { if (f && f.mascara && f.mascara.ativa && !temMascara(f)) { tirarMascara(f, true); salvar(); } }
+function perguntarMascara(f, txt) {
+  txt = String(txt || '').trim().slice(0, 300);
+  if (!f.mascara || !f.mascara.ativa) { toast('Vista a máscara antes.'); return; }
+  if (f.mascara.perguntou) { toast('Uma pergunta por vez que vestir.'); return; }
+  if (!txt) { toast('Escreva a pergunta.'); return; }
+  f.mascara.perguntou = true; (f.mascara.log ||= []).unshift({ t: Date.now(), n: f.mascara.usos, p: txt }); f.mascara.log = f.mascara.log.slice(0, 40);
+  S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Perguntou à ' + MASC, tot: '?', v: '' });
+  salvar(); ponteSalvar(true); renderTudo();
+  try { if (PONTE && PONTE.avisarMestre) PONTE.avisarMestre(f.nome + ' pergunta à Máscara do Ponto: "' + txt + '"'); } catch (e) {}
+  toast('Pergunta feita. A resposta vem do mestre, em sussurro.');
+}
+function botoesMascara(f) {
+  if (!temMascara(f)) return null;
+  const at = !!(f.mascara && f.mascara.ativa), usada = !!(f.usos && f.usos.mascara), dono = ehMestre() || (PONTE && PONTE.me && f.dono === PONTE.me().uid);
+  if (!dono) return null;
+  return at ? h('button', { class: 'btn sm', type: 'button', id: 'f-masc-tirar', onclick: () => tirarMascara(f) }, 'Tirar a máscara')
+    : h('button', { class: 'btn sm red', type: 'button', id: 'f-masc-vestir', disabled: usada || f.morto || f.pd.v < MASC_CUSTO || null, title: usada ? 'Já vestida nesta cena' : 'Gasta ' + MASC_CUSTO + ' PD', onclick: () => vestirMascara(f) }, usada ? 'Já vestida nesta cena' : 'Vestir (' + MASC_CUSTO + ' PD)');
+}
+/* painel do mestre na ficha de quem já usou: usos, o que pesa agora, o próximo passo e notas que só o mestre lê (mestre/mascara/<fid>) */
+function blocoMascaraGM(f) {
+  const n = +(f.mascara && f.mascara.usos) || 0, at = !!(f.mascara && f.mascara.ativa), e = estagioMasc(n), prox = estagioMasc(n + 1), DB = window.parent && window.parent.SV && window.parent.SV.db;
+  const nota = h('textarea', { id: 'masc-notas', rows: 3, placeholder: 'O que ele já perdeu, o que as três ouviram, o que você vai cobrar depois… (só você lê)', style: { width: '100%' },
+    onchange: ev => { if (DB) DB.set('mestre/mascara/' + f.id, { notas: String(ev.target.value).slice(0, 4000), t: Date.now(), nome: f.nome }).then(() => toast('Notas da máscara salvas.')).catch(() => toast('Não deu para salvar as notas.')); } });
+  if (DB) DB.get('mestre/mascara/' + f.id).then(v => { if (v && v.notas && document.activeElement !== nota) nota.value = v.notas; }).catch(() => {});
+  return h('div', { class: 'card masc-gm', id: 'masc-gm' }, h('div', { class: 'card-h' }, h('b', null, 'Máscara do Ponto · só você vê'), h('span', { class: 'sp' }),
+      at ? h('button', { class: 'btn sm', type: 'button', id: 'masc-gm-tirar', onclick: () => tirarMascara(f) }, 'Tirar dele') : null),
+    h('div', { class: 'card-b' },
+      h('p', { style: { opacity: '.75' } }, 'As três já ouviram o grupo ' + S.fichas.reduce((s, x) => s + (+(x && x.mascara && x.mascara.usos) || 0), 0) + ' vezes pela máscara (somando todos os usuários).'),
+      (f.mascara && f.mascara.log || []).filter(x => x.p).slice(0, 3).length ? h('p', null, h('b', null, 'Últimas perguntas: '), (f.mascara.log || []).filter(x => x.p).slice(0, 3).map(x => '"' + x.p + '"').join(' · ')) : null,
+      h('p', null, h('b', null, n ? 'Vestiu ' + n + (n === 1 ? ' vez' : ' vezes') : 'Ainda não vestiu'), at ? ' · está com ela no rosto agora (+' + MASC_PV + ' PV e +' + MASC_PD + ' PD máximos)' : temMascara(f) ? ' · está com ela na mochila' : ' · não está com a máscara'),
+      e ? h('p', null, h('b', null, 'Pesando agora (' + e[0] + 'º): '), e[1]) : null,
+      prox ? h('p', { style: { opacity: '.75' } }, h('b', null, 'Na próxima vez (' + (n + 1) + 'º): '), prox[1]) : null,
+      nota));
+}
+/* visão da máscara: o que ela mostra deste NPC/inimigo. Só o mestre preenche e decide quando mandar ao portador */
+const VISAO_INF = [['', 'Nada: pessoa comum'], ['comedia', 'Tocado pela Comédia'], ['tragedia', 'Tocado pela Tragédia'], ['vazia', 'Tocado pela Vazia'], ['ligado', 'Ligado direto a uma das três (portador, casca, forma andante)'], ['outra', 'Outra manifestação da coisa']];
+const VISAO_SINAL = { '': 'Nada fora do lugar: o rosto é só um rosto.', comedia: 'O sorriso chega um segundo depois, e há luz demais no canto da boca.', tragedia: 'A roupa parece úmida e a sombra pesa como de quem carrega alguém.', vazia: 'Partes do rosto não ficam na memória: você olha e já esqueceu o nariz, a boca.', ligado: 'O gesso aparece por baixo da pele, como uma casca, e a máscara no seu rosto esquenta.', outra: 'O ar perto dele cheira a lodo e o som fica abafado, como debaixo d\'água.' };
+function portadoresAtivos() { return S.fichas.filter(x => x && (x.papel || 'pj') === 'pj' && x.mascara && x.mascara.ativa && x.dono); }
+function mandarVisao(f, txt, oque) {
+  const ps = portadoresAtivos(), DB = window.parent && window.parent.SV && window.parent.SV.db;
+  if (!ps.length) { toast('Ninguém está com a máscara no rosto agora.'); return; }
+  if (!String(txt || '').trim()) { toast('Escreva o que a máscara mostra.'); return; }
+  const t = Date.now();
+  Promise.all(ps.map(p => DB.push('pedidos/' + p.dono, { texto: 'A máscara mostra (' + (f.nome || 'alguém') + '): ' + txt, t, deMestre: true, feito: true, com: 1 })))
+    .then(() => toast('Mandado só para ' + ps.map(p => p.nome.split(' ')[0]).join(', ') + ' (' + oque + ').')).catch(() => toast('Não deu para mandar.'));
+}
+function blocoVisao(f) {
+  const v = (f.visaoMascara ||= {}), ps = portadoresAtivos();
+  const sel = h('select', { id: 'visao-inf', onchange: e => { v.inf = e.target.value; if (!v.sinal) v.sinal = VISAO_SINAL[v.inf] || ''; salvar(); renderTudo(); } }, VISAO_INF.map(([k, nm]) => h('option', { value: k, selected: (v.inf || '') === k || null }, nm)));
+  return h('div', { class: 'card visao-gm', id: 'visao-gm' }, h('div', { class: 'card-h' }, h('b', null, 'O que a Máscara do Ponto vê · só você vê'), h('span', { class: 'sp' }),
+      h('small', null, ps.length ? 'No rosto agora: ' + ps.map(p => p.nome.split(' ')[0]).join(', ') : 'Ninguém com a máscara no rosto')),
+    h('div', { class: 'card-b' },
+      h('label', null, 'Influência ', sel),
+      h('label', { style: { display: 'block', marginTop: '6px' } }, 'O sinal que a máscara mostra', h('textarea', { id: 'visao-sinal', rows: 2, style: { width: '100%' }, value: v.sinal ?? (VISAO_SINAL[v.inf || ''] || ''), onchange: e => { v.sinal = e.target.value; salvar(); } })),
+      h('label', { style: { display: 'block', marginTop: '6px' } }, 'Fraqueza ou oportunidade (uma coisa concreta; nunca a ficha inteira)', h('textarea', { id: 'visao-fraq', rows: 2, style: { width: '100%' }, value: v.fraq || '', placeholder: 'Ex.: não atravessa água corrente; só anda sem ninguém olhando…', onchange: e => { v.fraq = e.target.value; salvar(); } })),
+      h('div', { class: 'row', style: { marginTop: '6px' } },
+        h('button', { class: 'btn sm', type: 'button', id: 'visao-manda-sinal', disabled: !ps.length || null, onclick: () => mandarVisao(f, v.sinal ?? VISAO_SINAL[v.inf || ''], 'o sinal') }, 'Mandar o sinal ao portador'),
+        h('button', { class: 'btn sm red', type: 'button', id: 'visao-manda-fraq', disabled: !ps.length || !v.fraq || null, onclick: () => mandarVisao(f, v.fraq, 'a fraqueza') }, 'Mandar a fraqueza'))));
+}
 function cardItens(f) {
+  sincMascara(f);
   return h('div', { class: 'card' }, (f.itens || []).map((it, i) => { const cat = ITEM_CAT[it.nome]; return h('div', { class: 'item' },
       h('input', { class: 'nm', id: 'f-it-' + i, value: it.nome, 'aria-label': 'Item', disabled: (!ehMestre() && ehMunicao(it.nome)) || null, oninput: e => { if (!ehMestre() && ehMunicao(e.target.value)) return; it.nome = e.target.value; if (String(e.target.value).trim()) salvar(); }, onchange: e => { if (!ehMestre() && ehMunicao(e.target.value)) toast('Munição só o mestre dá.'); if (!String(e.target.value).trim()) { salvar(); } renderFicha(); } }),
       h('span', { class: 'row' },
         cat?.usar && !MODO.narr ? h('button', { class: 'btn sm', type: 'button', disabled: !(it.qtd ?? 1) || null, onclick: () => usarItem(f, i) }, 'Usar') : null,
+        cat?.masc ? botoesMascara(f) : null,
         podeDar(f) && (it.qtd ?? 1) > 0 && String(it.nome || '').trim() ? h('button', { class: 'btn sm ghost', type: 'button', 'aria-expanded': UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? 'true' : 'false', title: 'Dar a outro personagem', onclick: () => { UIS.dar = UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? null : { fid: f.id, i }; renderFicha(); } }, 'Dar') : null,
         h('button', { class: 'mini', type: 'button', 'aria-label': 'Menos', onclick: () => { const q = (it.qtd ?? 1) - 1; if (q <= 0 && !confirm('Tirar ' + (it.nome || 'este item') + ' da mochila?')) return; it.qtd = Math.max(0, q); salvar(); renderFicha(); } }, '−'), h('input', { class: 'qtd', type: 'number', min: 0, step: 1, value: it.qtd ?? 1, 'aria-label': 'Quantidade de ' + (it.nome || 'item'), style: { width: '46px', textAlign: 'center' }, onchange: e => { let v = Math.floor(+e.target.value); if (!Number.isFinite(v) || v < 0) v = 0; if (!ehMestre() && ehMunicao(it.nome) && v > (it.qtd ?? 1)) { toast('Munição só o mestre dá.'); renderFicha(); return; } if (v === 0 && !confirm('Tirar ' + (it.nome || 'este item') + ' da mochila?')) { renderFicha(); return; } it.qtd = v; salvar(); renderFicha(); } }), h('button', { class: 'mini', type: 'button', 'aria-label': 'Mais', disabled: (!ehMestre() && ehMunicao(it.nome)) || null, onclick: () => { if (!ehMestre() && ehMunicao(it.nome)) { toast('Munição só o mestre dá.'); return; } it.qtd = (it.qtd ?? 1) + 1; salvar(); renderFicha(); } }, '+'),
         h('button', { class: 'btn sm ghost', type: 'button', 'aria-label': 'Remover ' + (it.nome || 'item') + ' do inventário', title: 'Remover do inventário', onclick: () => { if (!confirm('Remover ' + (it.nome || 'este item') + ' do inventário?')) return; f.itens.splice(i, 1); const ar = ITEM_CAT[it.nome]?.arma; if (ar && !f.itens.some(x => x.nome === it.nome)) { const k = (f.armas || []).findIndex(a => a.nome === ar.nome); if (k >= 0) f.armas.splice(k, 1); } salvar(); renderFicha(); toast((it.nome || 'Item') + ' removido.'); } }, 'Remover')),
-      cat ? h('div', { class: 'desc' }, cat.txt) : null,
+      cat ? h('div', { class: 'desc' }, cat.txt, cat.masc && f.mascara && f.mascara.ativa ? h('div', { class: 'masc-cont' }, 'No rosto agora.') : null,
+        cat.masc && f.mascara && f.mascara.ativa && !f.mascara.perguntou && (ehMestre() || (PONTE && PONTE.me && f.dono === PONTE.me().uid)) ? h('div', { class: 'row', style: { marginTop: '6px' } },
+          h('input', { id: 'f-masc-perg', placeholder: 'Pergunta à máscara (uma por vez que vestir)', 'aria-label': 'Pergunta à máscara', style: { flex: '1 1 220px' }, onkeydown: e => { if (e.key === 'Enter') $('#f-masc-perg-ok')?.click(); } }),
+          h('button', { class: 'btn sm', type: 'button', id: 'f-masc-perg-ok', onclick: () => perguntarMascara(f, $('#f-masc-perg')?.value) }, 'Perguntar')) : null) : null,
       UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? formDar(f, i) : null); }),
     h('div', { class: 'item' }, h('span', { class: 'row' },
       h('input', { id: 'f-novoit', placeholder: 'Novo item…', 'aria-label': 'Nome do novo item', style: { minWidth: '140px' }, onkeydown: e => { if (e.key === 'Enter') $('#f-addnovo')?.click(); } }),
@@ -3342,6 +3449,7 @@ function darItem(f, i, para, n) {
   if (n < 1 || n > max) { toast('Escolha de 1 a ' + max + '.'); return; }
   const alvo = (PONTE.alvosTroca(f.id) || []).find(a => a.id === para); if (!alvo) { toast('Escolha quem recebe.'); return; }
   const nome = it.nome, ar = ITEM_CAT[nome]?.arma, arma = ar ? clone(ar) : null;
+  if (nome === MASC && f.mascara && f.mascara.ativa) tirarMascara(f, true);
   const tirarArma = () => { if (ar && !f.itens.some(x => x.nome === nome)) { const k = (f.armas || []).findIndex(a => a.nome === ar.nome); if (k >= 0) f.armas.splice(k, 1); } };
   if (max - n > 0) it.qtd = max - n; else { f.itens.splice(i, 1); tirarArma(); }
   S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Deu ' + (n > 1 ? n + '× ' : '') + nome + ' a ' + alvo.nome, tot: '−' + n, v: '' });
@@ -4579,6 +4687,8 @@ if (PONTE) {
     }
     $('#ficha').prepend(barra);
     if (gm && f.papel === 'npc') $('#ficha').prepend(cabNPC(f));
+    if (gm && (f.papel || 'pj') === 'pj' && ((f.mascara && f.mascara.usos) || temMascara(f))) $('#ficha').prepend(blocoMascaraGM(f));
+    if (gm && f.papel && f.papel !== 'pj') $('#ficha').prepend(blocoVisao(f));
   };
   const off = PONTE.onMuda(recebe);
   const off4 = PONTE.onAbrir && PONTE.onAbrir(abrirFicha);

@@ -157,14 +157,16 @@
   const ofDe = o => { const r = {}; if (o && typeof o === 'object') for (const n of NIVEIS_HP) if (typeof o[n] === 'string' && OFERTA_OK.test(o[n])) r[n] = o[n]; return r; };
   const ouNulo = o => Object.keys(o).length ? o : null;
   /* a parte mecânica da ficha que o jogador não muda sozinho: vai no registro como texto (mec) */
-  const mecDe = f => JSON.stringify({ atr: f.atr || {}, per: f.per || {}, apt: f.apt || {}, pvm: +(f.pv && f.pv.m) || 0, pdm: +(f.pd && f.pd.m) || 0, hab: (f.hab || []).filter(k => !ehHabPerfil(k)) });
+  /* Máscara do Ponto no rosto: +5 no máximo de PV e PD enquanto estiver vestida (o registro guarda o máximo sem ela) */
+  const mascBonus = f => (f && f.mascara && f.mascara.ativa && (f.itens || []).some(i => i && i.nome === 'Máscara do Ponto')) ? 5 : 0;
+  const mecDe = f => JSON.stringify({ atr: f.atr || {}, per: f.per || {}, apt: f.apt || {}, pvm: Math.max(0, (+(f.pv && f.pv.m) || 0) - mascBonus(f)), pdm: Math.max(0, (+(f.pd && f.pd.m) || 0) - mascBonus(f)), hab: (f.hab || []).filter(k => !ehHabPerfil(k)) });
   function aplicaMec(f, x) {
     if (typeof x.mec === 'string') {
       try {
         const m = JSON.parse(x.mec);
         Object.assign(f, { atr: m.atr || f.atr, per: m.per || f.per, apt: m.apt || f.apt });
-        if (f.pv && m.pvm) { f.pv.m = m.pvm; f.pv.v = Math.min(f.pv.v, f.pv.m); }
-        if (f.pd && m.pdm) { f.pd.m = m.pdm; f.pd.v = Math.min(f.pd.v, f.pd.m); }
+        if (f.pv && m.pvm) { f.pv.m = m.pvm + mascBonus(f); f.pv.v = Math.min(f.pv.v, f.pv.m); }
+        if (f.pd && m.pdm) { f.pd.m = m.pdm + mascBonus(f); f.pd.v = Math.min(f.pd.v, f.pd.m); }
         if (Array.isArray(m.hab)) f.hab = [...m.hab, ...(f.hab || []).filter(ehHabPerfil)];
       } catch {}
     }
@@ -411,6 +413,8 @@
   let pedidoAbrir = null;
   SV.F = {
     /* para quem dá para dar um item ou um documento: os outros personagens de jogador que estão na mesa */
+    /* recado do jogador para o mestre (ex.: vestiu ou perguntou à Máscara do Ponto): vai como pedido, que o mestre vê na central */
+    avisarMestre(texto) { if (SV.isGM || !SV.me || !SV.me.uid) return Promise.resolve(); return SV.db.push('pedidos/' + SV.me.uid, { texto: String(texto || '').slice(0, 400), t: Date.now(), tipo: 'mascara' }); },
     alvosTroca(fid) {
       const arq = arquivados(), out = [], vistos = new Set();
       for (const [u, x] of Object.entries(D.users || {})) {
@@ -761,7 +765,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=85' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=50' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=51' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
