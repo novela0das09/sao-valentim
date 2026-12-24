@@ -4752,6 +4752,10 @@ INT({
             CX.sigiloChao(g, -3.6, y, 6.6, 1.15, 'img/marcas/m1.png', 0.55, 0.4); } }),
         Object.assign(AND[1], { comodos: [[-13, 6, -6, 11, 'bilheteria'], [-6, 6, 6, 11, 'corredor'], [6, 6, 13, 11, 'deposito'], [-13, -3, -10, 6, 'corredor'], [-10, -3, 10, 6, 'vazio'], [10, -3, 13, 6, 'corredor'], [-13, -11, -10, -3, 'coxia'], [-10, -11, 10, -3, 'vazio', 'aberto'], [10, -11, 13, -3, 'vazio']], portas: [{ lado: 's', pos: 13, l: 2.4, h: 2.8 }],
           extra(g, y) { const mad = CX.matTex('tabua', 6, 2, 0x7a5a3c); CX.caixa(g, 20, 1.0, 8, 0, y, -7, mad); for (let i = 0; i < 3; i++) CX.caixa(g, 1.6, 0.33 * (i + 1), 0.35, -8 + 0, y, -3 + 0.35 * 2 - i * 0.35, mad); for (let i = 0; i < 3; i++) CX.caixa(g, 1.6, 0.33 * (i + 1), 0.35, 8, y, -3 + 0.7 - i * 0.35, mad);
+            { /* a caixa do ponto: tampa no chão da frente do palco e a concha que esconde o ponto da plateia */
+              const esc = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.95 }); CX.caixa(g, 0.9, 0.02, 0.62, 0, y + 1.0, -3.5, esc);
+              const concha = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 8, 0, Math.PI, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.85, side: THREE.DoubleSide }));
+              concha.position.set(0, y + 1.0, -3.22); g.add(concha); }
             CX.cortina(g, -6.5, y + 1.0, -3.3, 7, 3.6, 0); CX.cortina(g, 6.5, y + 1.0, -3.3, 7, 3.6, 0); CX.caixa(g, 20, 0.6, 0.2, 0, y + 4.5, -3.3, new THREE.MeshStandardMaterial({ color: 0x4a0e12, roughness: 0.9 })); CX.cortina(g, 0, y + 1.0, -10.8, 19.5, 3.8, 0, 0x2a1a14);
             for (let r = 0; r < 7; r++) for (let k = 0; k < 14; k++) if (k !== 6 && k !== 7) CX.cadeira(g, -8.6 + k * 1.3, y, -0.6 + r * 1.0, Math.PI);
             for (let i = 0; i < 6; i++) { const l = new THREE.SpotLight(0xffe0b0, 0, 18, 0.5, 0.6, 1.5); l.position.set(-7.5 + i * 3, y + 4.8, 3); l.target.position.set(-7.5 + i * 3, 1, -6); g.add(l, l.target); (c.luzes ||= []).push({ l, i: 6 }); }
