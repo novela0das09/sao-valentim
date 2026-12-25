@@ -5108,7 +5108,7 @@ function loop() { if (!(PM && PM.pausado())) { frame(); soltaCamera(); } request
    para os controles não "encolherem" a distância. O chão de cada cena é medido pela própria função de altura dela.
    Os sólidos usam uma árvore de colisão (three-mesh-bvh), então dá para testar as construções inteiras, inclusive as fundidas. */
 const COL = { ray: new THREE.Raycaster(), lista: new Map(), dir: new THREE.Vector3(), lado: new THREE.Vector3(), cima: new THREE.Vector3(), orig: new THREE.Vector3(),
-  desejada: new THREE.Vector3(), tem: false, distMostrada: null, raio: 0.35, ligada: true, caixa: new THREE.Box3(), tam: new THREE.Vector3() };
+  desejada: new THREE.Vector3(), tem: false, distMostrada: null, raio: 0.35, ligada: false /* o mestre não quer colisão da câmera com paredes (25/12); true religa */, caixa: new THREE.Box3(), tam: new THREE.Vector3() };
 if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { arrastaRaio(s, o, d) { ray.ray.origin.set(...o); ray.ray.direction.set(...d).normalize(); arrasto = s; arrastaNoCen(null); arrasto = null; return { x: s.g.position.x, y: s.g.position.y - 0.13, z: s.g.position.z, local: CEN[modoCen].andarLocal }; }, figura: (n, x, z, cn) => figura(n, '#c33', x, z, cn), encaixa: s => { encaixaNaJanela(s); return [+s.g.position.x.toFixed(2), +s.g.position.z.toFixed(2)]; }, camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
 const cenaAtiva = () => (modoCen ? CEN[modoCen].cena : modoEstr ? estrCena : modoMata ? mataCena : modoRem ? remCena : modoSonho ? sonho : scene);
 function chaoAqui(x, z, yh) {
@@ -5205,7 +5205,12 @@ function livreAteCamera(origAlvo, d, dist, lista) {
 }
 /* calcula onde a câmera pode ficar, sem mexer na desejada */
 function colideCamera(raiz) {
-  if (!COL.ligada || !raiz) return;
+  if (!raiz) return;
+  if (!COL.ligada) { // sem colisão com paredes: só não deixa o alvo nem a câmera embaixo do chão
+    const alvo = controls.target, ga = chaoAqui(alvo.x, alvo.z, alvo.y); if (alvo.y < ga + 0.15) alvo.y = ga + 0.15;
+    const gd = chaoAqui(camera.position.x, camera.position.z); if (camera.position.y < gd + 0.5) camera.position.y = gd + 0.5;
+    return;
+  }
   if (modoCen && CEN[modoCen].andares && CEN[modoCen].andarSel != null) return; // vista de cima do andar escolhido: a câmera não bate em parede nem entra na casa
   solidosDa(raiz);
   colideCamera0(raiz);
