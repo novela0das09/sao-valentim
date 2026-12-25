@@ -1576,7 +1576,7 @@ function sigSuperficie(cn, p) {
   return { p: melhor.point.clone(), n, obj: melhor.object };
 }
 function colocaSigilo(id, d) {
-  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = Math.max(+d.tam || 0, 0.65);
+  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = Math.max(+d.tam || 0, 0.9);
   const y = d.y != null ? +d.y : altC(cn, x, z) + (cn === 'mata' || cn === 'vale' || cn === 'remanso' ? 1.0 : 0.05);
   let sup = null;
   if (d.nx != null) sup = { p: new THREE.Vector3(x, y, z), n: new THREE.Vector3(+d.nx, +d.ny || 0, +d.nz || 0).normalize() };
@@ -1593,7 +1593,7 @@ function colocaSigilo(id, d) {
       const gr = q.createRadialGradient(S / 2, S / 2, w * 0.36, S / 2, S / 2, w * 0.5); gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.globalCompositeOperation = 'destination-in'; q.fillStyle = gr; q.fillRect(0, 0, S, S); }
     const tinge = cor => { const c = document.createElement('canvas'); c.width = c.height = S; const q = c.getContext('2d'); q.drawImage(base, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = cor; q.fillRect(0, 0, S, S); return c; };
     const esc = tinge('rgba(22,16,12,1)'), giz = tinge('#e6dfcc');
-    k.save(); k.filter = 'blur(5px)'; k.globalAlpha = 0.75; for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) k.drawImage(esc, dx, dy); k.restore();
+    k.save(); k.filter = 'blur(4px)'; k.globalAlpha = 0.9; for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, -3]]) k.drawImage(esc, dx, dy); k.restore();
     k.drawImage(giz, 0, 0); tex.needsUpdate = true; };
   im.src = d.img;
   const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.95, metalness: 0 });
