@@ -1573,15 +1573,24 @@ function sigSuperficie(cn, p) {
   return { p: melhor.point.clone(), n };
 }
 function colocaSigilo(id, d) {
-  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = +d.tam || 0.45;
+  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = Math.max(+d.tam || 0, 0.65);
   const y = d.y != null ? +d.y : altC(cn, x, z) + (cn === 'mata' || cn === 'vale' || cn === 'remanso' ? 1.0 : 0.05);
   let sup = null;
   if (d.nx != null) sup = { p: new THREE.Vector3(x, y, z), n: new THREE.Vector3(+d.nx, +d.ny || 0, +d.nz || 0).normalize() };
   else { try { sup = sigSuperficie(cn, new THREE.Vector3(x, y, z)); } catch (e) { sup = null; } }
   if (!sup) sup = { p: new THREE.Vector3(x, altC(cn, x, z, d.y != null ? +d.y : undefined) + 0.02, z), n: new THREE.Vector3(0, 1, 0) };
-  const tex = new THREE.TextureLoader().load(d.img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.95, metalness: 0 });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(tam, tam), mat);
+  /* o traço vira giz claro com a borda escura de fuligem: aparece tanto na parede clara quanto no aço escuro */
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const im = new Image(); im.onload = () => {
+    const k = cv.getContext('2d'), S = 512, m = 40, w = S - 2 * m;
+    const tinge = cor => { const c = document.createElement('canvas'); c.width = c.height = S; const q = c.getContext('2d'); q.drawImage(im, m, m, w, w); q.globalCompositeOperation = 'source-in'; q.fillStyle = cor; q.fillRect(0, 0, S, S); return c; };
+    const esc = tinge('rgba(22,16,12,1)'), giz = tinge('#e6dfcc');
+    k.save(); k.filter = 'blur(5px)'; k.globalAlpha = 0.75; for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) k.drawImage(esc, dx, dy); k.restore();
+    k.drawImage(giz, 0, 0); tex.needsUpdate = true; };
+  im.src = d.img;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.95, metalness: 0 });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(tam * 512 / 432, tam * 512 / 432), mat); // a margem da borda não encolhe o desenho
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), sup.n); mesh.position.copy(sup.p).addScaledVector(sup.n, 0.012);
   mesh.renderOrder = 1; mesh.userData.semColisao = true; mesh.userData.sigilo = id; mesh.raycast = () => {};
   grupoMarc(cn).add(mesh); return mesh;
