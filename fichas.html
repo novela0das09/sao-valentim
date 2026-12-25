@@ -1829,6 +1829,15 @@ if (PONTE) document.documentElement.classList.add('na-mesa', PONTE.isGM() ? 'gm'
 if (PONTE) { ritualDoMestre(); if (PONTE.onSegredos) PONTE.onSegredos(() => { if (ritualDoMestre() && typeof renderTudo === 'function') renderTudo(); }); }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { S = null; }
+/* recuperação (25/12): as fichas dos protagonistas sumiram do banco por uma falha e voltaram de um backup de 16/12.
+   Antes de esta página trocar a cópia deste navegador pela do banco, guarda essa cópia: se nela estiver a ficha da primeira
+   sessão, o dono escolhe voltar a ela (nada vai para o banco sem ele escolher). */
+const RECUP = { ids: ['fuclg6gt', 'f5qx0cz3', 'fejgizlj', 'fqdejan9', 'f5o2e50g'], chave: KEY + '.antes-2026-12-25', visto: KEY + '.recup-visto', antes: [] };
+try {
+  const salvo = localStorage.getItem(RECUP.chave);
+  if (salvo) RECUP.antes = JSON.parse(salvo).fichas || [];
+  else if (S && Array.isArray(S.fichas)) { RECUP.antes = S.fichas.filter(f => f && RECUP.ids.includes(f.id)); if (RECUP.antes.length) localStorage.setItem(RECUP.chave, JSON.stringify({ t: Date.now(), fichas: RECUP.antes })); }
+} catch (e) { RECUP.antes = []; }
 if (!S || !Array.isArray(S.fichas) || !S.fichas.length) S = { fichas: EXEMPLOS(), sel: null, hist: [], cena: { rodada: 0, sobre: false, fase: 0 } };
 const APAGADAS = new Set(); // fichas que o botão apagou: só estas o site apaga do banco
 if (PONTE) { S.fichas = JSON.parse(JSON.stringify(PONTE.lista())); S.hist = (S.hist || []).slice(0, 60); }
@@ -4342,6 +4351,34 @@ function recebe(l) {
     if (!S.fichas.some(f => f.id === S.sel)) { S.sel = S.fichas[0]?.id || null; UIS.roll = null; UIS.res = null; }
     salvarLocal(); renderTudo();
   }
+  ofereceRecuperacao();
+}
+function ofereceRecuperacao() {
+  if (!PONTE || PONTE.isGM() || ofereceRecuperacao.aberto || !RECUP.antes.length) return;
+  let eu = null; try { eu = PONTE.me().uid; } catch (e) {} if (!eu) { clearTimeout(ofereceRecuperacao.t); ofereceRecuperacao.t = setTimeout(ofereceRecuperacao, 1500); return; } // ainda entrando
+  let vistos = {}; try { vistos = JSON.parse(localStorage.getItem(RECUP.visto) || '{}'); } catch (e) {}
+  const limpa = f => { const c = JSON.parse(JSON.stringify(f)); for (const k of Object.keys(c)) if (k.startsWith('_')) delete c[k]; return JSON.stringify(c); };
+  for (const velha of RECUP.antes) {
+    if (!velha || vistos[velha.id]) continue;
+    const atual = S.fichas.find(f => f.id === velha.id); if (!atual || atual.dono !== eu) continue;
+    if (limpa(atual) === limpa(velha)) continue;
+    ofereceRecuperacao.aberto = true; mostraRecuperacao(atual, velha, vistos); return;
+  }
+}
+function mostraRecuperacao(atual, velha, vistos) {
+  const resumo = f => `PV ${f.pv?.v ?? '?'}/${f.pv?.m ?? '?'} · PD ${f.pd?.v ?? '?'}/${f.pd?.m ?? '?'} · NEX ${f.nex ?? 0}% · ${(f.itens || []).length} itens · ${(f.rel || []).length} relações`;
+  const fecha = usar => {
+    vistos[velha.id] = usar ? 'navegador' : 'mesa'; try { localStorage.setItem(RECUP.visto, JSON.stringify(vistos)); } catch (e) {}
+    if (usar) { const id = atual.id, dono = atual.dono; for (const k of Object.keys(atual)) delete atual[k]; Object.assign(atual, JSON.parse(JSON.stringify(velha)), { id, dono }); normaliza(atual); salvar(); ponteSalvar(true); renderTudo(); toast('A ficha voltou para a versão deste navegador.'); }
+    caixa.remove(); ofereceRecuperacao.aberto = false; setTimeout(ofereceRecuperacao, 300);
+  };
+  const caixa = h('div', { class: 'recup', role: 'dialog', 'aria-label': 'Recuperar ficha', style: { position: 'fixed', left: '50%', top: '16px', transform: 'translateX(-50%)', zIndex: 9999, maxWidth: '560px', background: 'var(--card, #1b1b1b)', border: '1px solid var(--red, #b3191f)', borderRadius: '10px', padding: '14px 16px', boxShadow: '0 8px 30px rgba(0,0,0,.6)' } },
+    h('b', null, 'Recuperar a ficha de ' + (atual.nome || 'seu personagem')),
+    h('p', { style: { margin: '8px 0' } }, 'Uma falha do site apagou as fichas e a da mesa voltou de um backup de 16/12. Este navegador guardou outra versão, que pode ser a da primeira sessão. Compare e escolha:'),
+    h('p', { style: { margin: '4px 0' } }, h('b', null, 'Neste navegador: '), resumo(velha)),
+    h('p', { style: { margin: '4px 0 10px' } }, h('b', null, 'Na mesa agora: '), resumo(atual)),
+    h('div', { class: 'row' }, h('button', { class: 'btn sm red', type: 'button', id: 'recup-usar', onclick: () => fecha(true) }, 'Usar a deste navegador'), h('button', { class: 'btn sm', type: 'button', id: 'recup-manter', onclick: () => fecha(false) }, 'Manter a da mesa')));
+  document.body.append(caixa);
 }
 function semFicha() {
   const gm = PONTE && PONTE.isGM();
@@ -4692,6 +4729,7 @@ if (PONTE) {
     if (gm && f.papel && f.papel !== 'pj') $('#ficha').prepend(blocoVisao(f));
   };
   const off = PONTE.onMuda(recebe);
+  setTimeout(ofereceRecuperacao, 1200); // a ficha da primeira sessão guardada neste navegador (recuperação de 25/12)
   const off4 = PONTE.onAbrir && PONTE.onAbrir(abrirFicha);
   const off6 = PONTE.onNpcs && PONTE.onNpcs(() => { if (PONTE.isGM()) return; if (UIS.modo === 'criar') renderCriar(); else if (!document.activeElement || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) renderFicha(); });
   const offDocs = PONTE.onDocs && PONTE.onDocs(() => { if (UIS.sec === 'inventario' && (!document.activeElement || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) renderFicha(); });
