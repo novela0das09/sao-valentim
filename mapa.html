@@ -1190,10 +1190,20 @@ function cidadeNova() {
     vagas.push({ x, z });
     inst('c', CARROS[i % CARROS.length], x, alt(x, z), z, lado < 0 ? Math.PI / 2 : -Math.PI / 2, 1);
   }
+  /* Casa de Augusto Lazzari (hoje do Osmar): o lote da quadra logo atrás da Delegacia, de frente para a Rua da Capela, com garagem separada.
+     O lote é achado sem sortear nada e a casa é feita com a semente guardada: o resto da cidade fica igual. */
+  const LZ = (() => { const w = 11.6, d = 2 * R, z0 = lote(S3, 1, 0, 2).z0; for (let k = 0; k <= 30; k++) for (const sg of k ? [-1, 1] : [1]) { const x0 = bri.cx - w / 2 + sg * k * 1.5; if (livre(x0, z0, w, d)) return { x0, z0, w, d }; } return null; })();
   // árvores de quintal
   { const pinsU = [], folsU = [];
     for (let i = 0; i < 130; i++) { const x = -130 + rnd() * 220, z = -150 + rnd() * 88; if (!livre(x - 1.5, z - 1.5, 3, 3, 0.5)) continue; (rnd() < 0.4 ? pinsU : folsU).push([x, alt(x, z) - 0.1, z, 0.42 + rnd() * 0.22, rnd() * TAU]); }
-    plantaArvores(scene, pinsU, folsU); }
+    const fora = a => !LZ || !(a[0] > LZ.x0 - 1 && a[0] < LZ.x0 + LZ.w + 1 && a[2] > LZ.z0 - 1 && a[2] < LZ.z0 + LZ.d + 1);
+    plantaArvores(scene, pinsU.filter(fora), folsU.filter(fora)); }
+  if (LZ) { const s0 = seed; reserva(LZ.x0, LZ.z0, LZ.w, LZ.d);
+    const casa = bloco(LZ.x0, LZ.z0, 2, 2, 1, 'a', '-z', { acesas: 0.5, semVaranda: true });
+    const gx = LZ.x0 + 2 * R + 0.3 + 2.3, gz = LZ.z0 + 2.8, gy = alt(gx, gz); // a garagem, separada da casa
+    caixa(gx, gy - 0.6, gz, 4.6, 3.3, 5.6, matConcreto); caixa(gx, gy + 2.7, gz, 4.9, 0.16, 5.9, matEscuro);
+    caixa(gx, gy, LZ.z0 - 0.03, 3.1, 2.4, 0.06, matMadeira);
+    L._osmar = { x: casa.cx, y: casa.y, z: LZ.z0 - 1.4 }; seed = s0; }
 }
 
 function cemiterio() {
@@ -1898,7 +1908,7 @@ function ruaDeRuinas(rz, xa, xb) {
   }
 }
 /* lista de 1979 (temporada 2): nomes legíveis + linhas que a água e a Vazia apagaram; quatro dessas linhas são as vagas reservadas para vínculos de personagem */
-const LISTA_1979 = ['Anselmo Cerutti (celebrante)', 'Regina Macedo', 'Aurélio Macedo', 'Rosa Bortolini', 'Iracema Pozzobon', 'Ettore Pozzobon', 'Giuseppe Dal Bosco', 'Lucia Ferrari', 'Antônio Zanella', 'Maria Rossetto', 'Pietro Bianchi', 'Teresa Basso', 'Luigi Colombo', 'Angela Fontana', 'Carlo Bertolini', 'Ana Tomasi', 'Vittorio Gallo', 'Olinda Sartori', 'Bruno Lazzari', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)'];
+const LISTA_1979 = ['Anselmo Cerutti (celebrante)', 'Regina Macedo', 'Aurélio Macedo', 'Rosa Bortolini', 'Iracema Pozzobon', 'Ettore Pozzobon', 'Giuseppe Dal Molin', 'Lucia Ferrari', 'Antônio Zanella', 'Maria Rossetto', 'Pietro Bianchi', 'Teresa Basso', 'Luigi Colombo', 'Angela Fontana', 'Carlo Bertolini', 'Ana Tomasi', 'Vittorio Gallo', 'Olinda Sartori', 'Bruno Lazzari', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)', '░░░░░░░░░░ (ilegível)'];
 function montaRemanso() {
   // chão do vale: lodo, lama rachada, terra e calçamento
   const W = 380, H = 300, geo = new THREE.PlaneGeometry(W, H, 190, 150); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, -5);
@@ -4386,6 +4396,25 @@ INT({
   },
 }); }
 
+/* Casa de Augusto Lazzari (hoje do Osmar): térrea, na quadra atrás da Delegacia, com a garagem separada ao lado */
+{ const AND = [AN('Térreo', 0, 2.9)];
+INT({
+  id: 'c-lazzari', nome: 'Casa de Augusto Lazzari (atual residência de Osmar)', para: 'a casa de Augusto Lazzari', curto: 'Casa Lazzari', em: 'na casa de Augusto Lazzari', dica: 'térrea, garagem separada · atrás da Delegacia',
+  nota: 'Casa térrea, entrada própria pela rua: sala, cozinha aberta, corredor, dois quartos e banheiro; a porta dos fundos dá para o quintal. Ao lado, separada da casa, a garagem, com prateleiras e caixas guardadas.',
+  raio: 26,
+  cams: camsPredio(17, 9, AND, [['A garagem', { pos: [9.75, 2.6, 5.5], alvo: [9.75, 1, -2] }], ['O quintal', { pos: [0, 3, -7], alvo: [0, 0.5, -11] }]]),
+  monta(c) {
+    montaPredio(c, { w: 11, d: 9, raio: 26, venezianas: 0x5a4632, soco: 'concreto', socoCor: 0x9a958a, parede: CX.matTex('reboco_pintado', 3, 0.8, 0xe8e0cc), piso: CX.matTex('tabua', 4, 4, 0xa8865e), matRua: CX.matTex('calcamento', 10, 2), telhadoH: 1.7,
+      andares: [Object.assign(AND[0], { comodos: [[-5.5, 0.5, 0.5, 4.5, 'sala'], [0.5, 0.5, 5.5, 4.5, 'cozinha', 'aberto'], [-5.5, -1, 5.5, 0.5, 'corredor'], [-5.5, -4.5, -1.2, -1, 'quarto'], [-1.2, -4.5, 2.8, -1, 'quarto'], [2.8, -4.5, 5.5, -1, 'banheiro', 'privado']],
+        portas: [{ lado: 's', pos: 3, l: 1.1, h: 2.3 }, { lado: 'n', pos: 9.5, l: 1.0, h: 2.2 }] })],
+      depois(c, g) {
+        CX.anexo(c, g, 7, -4.5, 5.5, 8, { h: 3.0, parede: CX.matTex('concreto', 3, 1, 0xc4bfb2), portas: [{ lado: 's', pos: 2.75, l: 3.0, h: 2.5 }, { lado: 'o', pos: 6, l: 0.9, h: 2.1 }], tipo: 'garagem' });
+        const pt = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 4), CX.matTex('concreto', 3, 2, 0xa8a49a)); pt.rotation.x = -Math.PI / 2; pt.position.set(9.75, 0.005, 5.6); g.add(pt);
+        CX.cerca(g, [[-8, 7.5], [-8, -13], [13, -13], [13, 7.5]], 1.1);
+      } });
+  },
+}); }
+
 /* câmeras de prédio pequeno: o corte de cada andar mais perto (de longe o telhado não some) */
 const camsPerto = (W, D, AND, extras = []) => [['Por fora', { pos: [W * 0.55, 6, D / 2 + 14], alvo: [0, 2, D / 2 + 1.5] }]].concat(AND.map(A => [A.nome, { pos: [0, A.y + 8.5, D * 0.42 + 2.5], alvo: [0, A.y + 1.2, -0.5], andar: A.y }]), extras);
 /* ---------- os prédios de hoje que faltavam (Livro, Parte 5 §3.1 e §4): Bettin, padaria e rádio, bar e cancha, mercearia, casa do zelador ---------- */
@@ -5783,7 +5812,7 @@ function iniciaMarcadores(gm) {
 /* ===================== elenco (NPCs com local lógico único) =====================
    O mapa do mestre calcula os pontos do vale (lugares, casas com âncora no Livro, bancos do ônibus) e manda para
    mestre/elenco/pontos os que faltam; clicar num NPC abre o cartão; "Espiar" abre um cenário sem levar os jogadores. */
-const NOME_LUGAR = { pousada: 'Pousada da Lúcia', prefeitura: 'Prefeitura', praca: 'Praça', orelhao: 'Orelhão', comercio: 'Mercearia Pozzobon', bar: 'Bar e Cancha do Ivo', padaria: 'Panificadora Fontana (Rádio Valentim FM em cima)', iracema: 'Casa da Iracema', rodoviaria: 'Rodoviária', posto: 'Posto de gasolina', escola: 'Escola Estadual', brigada: 'Delegacia e Brigada', saude: 'Posto de Saúde', capela: 'Matriz nova', salao: 'Salão da Comunidade', cemiterio: 'Cemitério', canteiro: 'Canteiro da Usina', campo: 'Campo de futebol', cooperativa: 'Cooperativa', serraria: 'Serraria', colonia: 'Colônia (Casa da Nonna)', antena: 'Antena velha', barragem: 'Barragem (abaixo)' };
+const NOME_LUGAR = { _osmar: 'Casa de Augusto Lazzari (atual residência de Osmar)', pousada: 'Pousada da Lúcia', prefeitura: 'Prefeitura', praca: 'Praça', orelhao: 'Orelhão', comercio: 'Mercearia Pozzobon', bar: 'Bar e Cancha do Ivo', padaria: 'Panificadora Fontana (Rádio Valentim FM em cima)', iracema: 'Casa da Iracema', rodoviaria: 'Rodoviária', posto: 'Posto de gasolina', escola: 'Escola Estadual', brigada: 'Delegacia e Brigada', saude: 'Posto de Saúde', capela: 'Matriz nova', salao: 'Salão da Comunidade', cemiterio: 'Cemitério', canteiro: 'Canteiro da Usina', campo: 'Campo de futebol', cooperativa: 'Cooperativa', serraria: 'Serraria', colonia: 'Colônia (Casa da Nonna)', antena: 'Antena velha', barragem: 'Barragem (abaixo)' };
 function pontosDoMapa(existentes) {
   const out = {}, usados = [];
   for (const [k, n] of Object.entries(NOME_LUGAR)) { if (existentes[k] || !L[k]) continue; const pt = pontoNoLugar(k, usados) || [L[k].x, L[k].z]; out[k] = { nome: n, x: pt[0], z: pt[1] }; }
@@ -5833,7 +5862,7 @@ function pintaFaixa() {
   f.querySelector('button').onclick = () => espiar(false); f.hidden = false;
 }
 /* porta de cada prédio do vale que tem interior: o ponto do lugar (o mesmo do elenco) liga a fachada ao cenário de dentro */
-const PORTAS = { 'c-pousada': 'pousada', 'c-bettin': '_bettin', 'c-padaria': 'padaria', 'c-bar': 'bar', 'c-mercearia': 'comercio', 'c-zelador': '_zelador', 'c-tonico': '_tonico', 'c-nonna': 'colonia', 'c-iracema': 'iracema',
+const PORTAS = { 'c-lazzari': '_osmar', 'c-pousada': 'pousada', 'c-bettin': '_bettin', 'c-padaria': 'padaria', 'c-bar': 'bar', 'c-mercearia': 'comercio', 'c-zelador': '_zelador', 'c-tonico': '_tonico', 'c-nonna': 'colonia', 'c-iracema': 'iracema',
   'c-posto': 'saude', 'c-escola': 'escola', 'c-delegacia': 'brigada', 'c-prefeitura': 'prefeitura', 'c-cemiterio': 'cemiterio', 'c-canteiro': 'canteiro', 'c-cooperativa': 'cooperativa', 'c-serraria': 'serraria', 'c-salao': 'salao' };
 function pontoDaPorta(cn) { const k = PORTAS[cn]; if (!k) return null; const S = window.parent.SV, ep = S && S.elenco && S.elenco.pontos ? S.elenco.pontos() || {} : {}; const p = ep[k] && Number.isFinite(+ep[k].x) ? ep[k] : L[k]; return p && Number.isFinite(+p.x) ? { x: +p.x, z: +p.z, lugar: k, nome: (ep[k] && ep[k].nome) || NOME_LUGAR[k] || k } : null; }
 function portaPerto(x, z) { let best = null, bd = 7; for (const cn of Object.keys(PORTAS)) { if (!ehCen(cn)) continue; const p = pontoDaPorta(cn); if (!p) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = Object.assign({ cena: cn }, p); } } return best; }
