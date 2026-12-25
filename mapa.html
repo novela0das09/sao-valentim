@@ -2104,7 +2104,7 @@ canvas.addEventListener('pointerup', e => {
   ndc(e); ray.setFromCamera(ptr, camera);
   const h = ray.intersectObjects(marcadores.filter(m => m.visible), false)[0]; if (!h) return;
   const m = h.object, p = m.position, dir = camera.position.clone().sub(p).setY(0).normalize().multiplyScalar(5);
-  voar({ pos: [p.x + dir.x, p.y + 2.5, p.z + dir.z], alvo: [p.x, p.y - 0.3, p.z] }, m.userData.titulo, m.userData.texto);
+  voar({ pos: [p.x + dir.x, p.y + 2.5, p.z + dir.z], alvo: [p.x, p.y - 0.3, p.z] }, m.userData.titulo, m.userData.texto, true);
 });
 
 /* ---------- A mata: o mato fechado entre o cemitério e o morro da antena (mapa à parte) ---------- */
@@ -2712,7 +2712,7 @@ canvas.addEventListener('pointerup', e => {
   ndc(e); ray.setFromCamera(ptr, camera);
   const h = ray.intersectObjects(marcadoresM.filter(m => m.visible), false)[0]; if (!h) return;
   const m = h.object, p = m.position, dir = camera.position.clone().sub(p).setY(0).normalize().multiplyScalar(5);
-  voar({ pos: [p.x + dir.x, p.y + 2.5, p.z + dir.z], alvo: [p.x, p.y - 0.3, p.z] }, m.userData.titulo, m.userData.texto);
+  voar({ pos: [p.x + dir.x, p.y + 2.5, p.z + dir.z], alvo: [p.x, p.y - 0.3, p.z] }, m.userData.titulo, m.userData.texto, true);
 });
 
 /* ---------- A estrada: campo aberto, a rodovia de mão dupla e o ônibus da introdução (mapa à parte) ---------- */
@@ -4889,11 +4889,11 @@ function seg(t) {
   return S[t.slice(1)] ?? (SO_JOGADOR ? '' : 'Texto do mestre ainda não importado (Mesa → Textos secretos).');
 }
 let voo = null, tLugar = 0;
-function voar(c, nome, nota) {
+function voar(c, nome, nota, privada) {
   nome = seg(nome); nota = seg(nota);
   voo = { t0: performance.now(), p0: camera.position.clone(), a0: controls.target.clone(), p1: new THREE.Vector3(...c.pos), a1: new THREE.Vector3(...c.alvo) };
   if (nome) { const el = $('#lugar'); el.textContent = nome; el.hidden = false; el.style.opacity = '1'; clearTimeout(tLugar); tLugar = setTimeout(() => { el.style.opacity = '0'; }, 2600); }
-  const n = $('#nota'); if (nota && !SO_JOGADOR) { $('#nota-t').textContent = nome; $('#nota-x').textContent = nota; n.hidden = false; } else n.hidden = true;
+  const n = $('#nota'); if (nota && !SO_JOGADOR) { $('#nota-t').textContent = nome + (privada ? ' · nota do mestre (privada): descreva na mesa' : ''); $('#nota-x').textContent = nota; n.hidden = false; } else n.hidden = true;
 }
 function camerasDosLugares() {
   const perto = (p, dx, dy, dz, ty = 1) => ({ pos: [p.x + dx, p.y + dy, p.z + dz], alvo: [p.x, p.y + ty, p.z] });
