@@ -4973,10 +4973,10 @@ INT({
     const g = c.g; CX.nevoaEmVolta(c, g, 62, { mat: CX.matTex('chao_terra', 28, 28, 0xc8bcae) });
     /* a estrada do canteiro: cascalho batido sobre a mesma terra do chão, com as bordas se desfazendo nela e as marcas dos pneus */
     const TCasc = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 512; const k = cv.getContext('2d');
-      k.fillStyle = '#b3a690'; k.fillRect(0, 0, 512, 512);
+      k.fillStyle = '#a58e74'; k.fillRect(0, 0, 512, 512);
       for (let i = 0; i < 2200; i++) { k.fillStyle = `rgba(${90 + rnd() * 40},${80 + rnd() * 30},${64 + rnd() * 26},${0.06 + rnd() * 0.1})`; const x = rnd() * 512, y = rnd() * 512, r = 6 + rnd() * 26; k.beginPath(); k.ellipse(x, y, r, r * (0.5 + rnd() * 0.5), rnd() * 3, 0, TAU); k.fill(); }
-      const pedra = (x, y, r, a, cl) => { k.save(); k.translate(x, y); k.rotate(a); k.fillStyle = 'rgba(40,32,24,0.35)'; k.beginPath(); k.ellipse(r * 0.25, r * 0.3, r, r * 0.72, 0, 0, TAU); k.fill(); k.fillStyle = `rgb(${cl},${cl - 6},${cl - 16})`; k.beginPath(); k.ellipse(0, 0, r, r * 0.72, 0, 0, TAU); k.fill(); k.fillStyle = 'rgba(255,250,235,0.22)'; k.beginPath(); k.ellipse(-r * 0.25, -r * 0.25, r * 0.45, r * 0.28, 0, 0, TAU); k.fill(); k.restore(); };
-      for (let i = 0; i < 5200; i++) { const r = 1.2 + rnd() ** 2 * 4.5, x = rnd() * 512, y = rnd() * 512, a = rnd() * 3, cl = 118 + rnd() * 70 | 0; for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) if (x + dx > -10 && x + dx < 522 && y + dy > -10 && y + dy < 522) pedra(x + dx, y + dy, r, a, cl); }
+      const pedra = (x, y, r, a, cl) => { k.save(); k.translate(x, y); k.rotate(a); k.fillStyle = 'rgba(40,32,24,0.35)'; k.beginPath(); k.ellipse(r * 0.25, r * 0.3, r, r * 0.72, 0, 0, TAU); k.fill(); k.fillStyle = `rgb(${cl},${cl - 9},${cl - 22})`; k.beginPath(); k.ellipse(0, 0, r, r * 0.72, 0, 0, TAU); k.fill(); k.fillStyle = 'rgba(255,250,235,0.22)'; k.beginPath(); k.ellipse(-r * 0.25, -r * 0.25, r * 0.45, r * 0.28, 0, 0, TAU); k.fill(); k.restore(); };
+      for (let i = 0; i < 5200; i++) { const r = 1.2 + rnd() ** 2 * 4.5, x = rnd() * 512, y = rnd() * 512, a = rnd() * 3, cl = 112 + rnd() * 66 | 0; for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) if (x + dx > -10 && x + dx < 522 && y + dy > -10 && y + dy < 522) pedra(x + dx, y + dy, r, a, cl); }
       const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })();
     const borda = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 4; const k = cv.getContext('2d'), gr = k.createLinearGradient(0, 0, 128, 0);
       gr.addColorStop(0, '#000'); gr.addColorStop(0.12, '#555'); gr.addColorStop(0.22, '#fff'); gr.addColorStop(0.78, '#fff'); gr.addColorStop(0.88, '#555'); gr.addColorStop(1, '#000'); k.fillStyle = gr; k.fillRect(0, 0, 128, 4); return new THREE.CanvasTexture(cv); })();
@@ -5012,15 +5012,17 @@ INT({
        e, no pé da barragem, a plataforma de concreto com a caixa do mecanismo da comporta */
     const H = 4.2, ZA = -30, ZB = -50, ZM = -55, hz = z => z >= ZA ? 0 : z <= ZB ? H : (ZA - z) / (ZA - ZB) * H;
     { const pos = [], uv = [], idx = [], N = 26; // os dois taludes, com a textura no tamanho do mundo (sem esticar)
-      for (const sx of [-1, 1]) { const b = pos.length / 3; for (let i = 0; i <= N; i++) { const z = ZA + (ZM - ZA) * i / N, h = hz(z), xt = sx * 4.5, xp = sx * (4.5 + 1.5 * h); pos.push(xt, h, z, xp, 0, z); uv.push(z / 3, h / 3, z / 3, -Math.hypot(1.5 * h, h) / 3 + h / 3); }
-        for (let i = 0; i < N; i++) { const a = b + i * 2; if (sx > 0) idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); else idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      /* o talude acompanha a rampa (crista a 4,5 m do eixo) e, na plataforma, abraça os lados dela (crista a 7 m): nada de parede de concreto solta */
+      const zs = []; for (let i = 0; i <= N; i++) { const z = ZA + (ZB - ZA) * i / N; zs.push([z, 4.5]); } zs.push([ZB, 7]); for (let i = 1; i <= 4; i++) zs.push([ZB + (ZM - ZB) * i / 4, 7]);
+      for (const sx of [-1, 1]) { const b = pos.length / 3; for (const [z, c0] of zs) { const h = hz(z), xt = sx * c0, xp = sx * (c0 + 1.5 * h); pos.push(xt, h, z, xp, 0, z); uv.push((z + sx * c0 * 0.3) / 3, h / 3, (z + sx * c0 * 0.3) / 3, -Math.hypot(1.5 * h, h) / 3 + h / 3); }
+        for (let i = 0; i < zs.length - 1; i++) { const a = b + i * 2; if (sx > 0) idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); else idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
       const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gt.setIndex(idx); gt.computeVertexNormals();
-      const mt = CX.matTex('barro_folhas', 1, 1, 0xc8c0b0); mt.side = THREE.DoubleSide; // talude de terra com mato ralo, como as manchas do chão em volta const tal = new THREE.Mesh(gt, mt); tal.receiveShadow = tal.castShadow = true; g.add(tal);
+      const mt = CX.matTex('barro_folhas', 1, 1, 0xc8c0b0); mt.side = THREE.DoubleSide; /* talude de terra com mato ralo, como as manchas do chão em volta */ const tal = new THREE.Mesh(gt, mt); tal.receiveShadow = tal.castShadow = true; g.add(tal);
       /* o cascalho da rampa, emendado com o da estrada */
       const len = Math.hypot(ZA - ZB, H), rp = new THREE.Mesh(new THREE.PlaneGeometry(9, len), matCasc(4.5, len / 2)); rp.rotation.x = -Math.PI / 2 + Math.atan2(H, ZA - ZB); rp.position.set(0, H / 2 + 0.01, (ZA + ZB) / 2); rp.receiveShadow = true; g.add(rp);
       /* pedrinhas soltas no pé dos taludes */
       const pd = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.14, 0), new THREE.MeshStandardMaterial({ color: 0x8e8778, roughness: 1, flatShading: true }), 90), q = new THREE.Object3D();
-      for (let i = 0; i < 90; i++) { const z = ZA - 2 - rnd() * 23, h = hz(z), sx = rnd() < 0.5 ? -1 : 1, x = sx * (4.5 + 1.5 * h + rnd() * 1.6); q.position.set(x, 0.05, z); q.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); q.scale.setScalar(0.5 + rnd() * 1.3); q.updateMatrix(); pd.setMatrixAt(i, q.matrix); }
+      for (let i = 0; i < 90; i++) { const z = ZA - 2 - rnd() * 23, h = hz(z), sx = rnd() < 0.5 ? -1 : 1, x = sx * ((z <= ZB ? 7 : 4.5) + 1.5 * h + rnd() * 1.6); q.position.set(x, 0.05, z); q.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); q.scale.setScalar(0.5 + rnd() * 1.3); q.updateMatrix(); pd.setMatrixAt(i, q.matrix); }
       pd.receiveShadow = true; g.add(pd); }
     /* a plataforma no pé da barragem */
     const conc = CX.matTex('concreto', 3, 2, 0xc9c5ba);
@@ -5056,7 +5058,7 @@ INT({
       const pl = CX.texto(['COMPORTA 1'], 0.9, 0.2, { fundo: '#f2f2ee', cor: '#1a1a1a', borda: false, fonte: 44 }); pl.position.set(3.3, H + 1.22, ZM + 1.04); g.add(pl); }
     c.alt = (x, z) => { const ax = Math.abs(x);
       if (z <= ZB && z >= ZM && ax < 7) return H;
-      if (z < ZA && z > ZM) { const h = hz(z); if (ax <= 4.5) return h; const t = h - (ax - 4.5) / 1.5; if (t > 0) return t; }
+      if (z < ZA && z > ZM) { const h = hz(z), c0 = z <= ZB ? 7 : 4.5; if (ax <= c0) return h; const t = h - (ax - c0) / 1.5; if (t > 0) return t; }
       return 0; };
   },
 });
