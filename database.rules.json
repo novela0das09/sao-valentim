@@ -36,6 +36,9 @@
       "nexLivre": {
         ".write": "auth != null && root.child('mesa/mestres/' + auth.uid).val() === true",
         ".validate": "newData.isBoolean()"
+      },
+      "sigilos": {
+        ".write": "auth != null && root.child('mesa/mestres/' + auth.uid).val() === true"
       }
     },
     "mestre": {

@@ -119,6 +119,8 @@
     db.on('notas/' + me + '/arte', v => { D.arteLib = v && typeof v === 'object' ? v : {}; avisa('arteLib'); SV.M && SV.M.sincArte && SV.M.sincArte(); });
     db.on('mesa/cena3d', v => { D.cena3d = v || null; avisa('cena3d'); });
     db.on('mesa/cheia', v => { D.cheia = v || null; desenhaCheia(); cheiaNoMapa(); render.mesa(); });
+    /* sigilos desenhados no mapa: todos veem no lugar (o significado fica só na nota do mestre, em mestre/pistas3d) */
+    db.on('mesa/sigilos', v => { D.sigilos = v && typeof v === 'object' ? v : {}; avisa('sigilos'); });
     /* o mestre libera (ou não) os jogadores para mudarem o NEX da própria ficha */
     db.on('mesa/nexLivre', v => { D.nexLivre = v === true; avisa('nexLivre'); });
     /* textos secretos (pistas, notas de lugar, o Lacre): só o mestre lê; o código público só tem as chaves */
@@ -661,7 +663,12 @@
     onElenco(cb) { return ouve('elenco', () => cb()); },
     /* espiar: o mestre abre outro cenário sem levar os jogadores (setCena não envia enquanto espia) */
     espiar: false,
-    salvarPista3d(id, o) { if (!SV.isGM) return null; id = id || SV.db.key(); SV.db.set('mestre/pistas3d/' + id, Object.assign({}, o, { t: Date.now() })).catch(e => SV.toast('Não deu para salvar a pista (' + (e.code || e.message) + ').')); return id; },
+    salvarPista3d(id, o) { if (!SV.isGM) return null; id = id || SV.db.key(); SV.db.set('mestre/pistas3d/' + id, Object.assign({}, o, { t: Date.now() })).catch(e => SV.toast('Não deu para salvar a pista (' + (e.code || e.message) + ').'));
+      /* um sigilo desenhado no mapa acompanha a pista quando o mestre a move */
+      if (o && o.meta && o.meta.sigiloNoMapa && (D.sigilos || {})[id]) SV.db.update('mesa/sigilos/' + id, { cena: o.cena || 'vale', x: o.x, y: o.y ?? null, z: o.z }).catch(() => {});
+      return id; },
+    sigilos: () => D.sigilos || {},
+    onSigilos(cb) { return ouve('sigilos', () => cb()); },
     removerPista3d(id) { if (SV.isGM) SV.db.remove('mestre/pistas3d/' + id).catch(() => {}); },
     /* o mestre mostra o conteúdo de uma pista para todos: vai para o mural */
     revelarPista3d(id) { const p = SV.isGM && D.pistas3d[id]; if (!p) return; const d = p.doc || {}; const corpo = String(d.corpo || '').trim(); if (!corpo && !d.imagem) { SV.toast('Esta pista não tem material para os jogadores (só a nota do mestre). Nada foi para o mural: descreva na mesa ou escreva o documento.', 'err'); return; } /* só o material dos jogadores vai para o mural; a nota do mestre (p.texto) nunca */ SV.db.push('mesa/mural', { texto: (d.titulo ? d.titulo + '\n\n' : '') + (corpo || '(imagem)'), t: Date.now() }).then(() => SV.toast('Material revelado no mural.')); SV.db.update('mestre/pistas3d/' + id, { estado: 'descoberta', revelada: Date.now() }).catch(() => {}); },
@@ -766,7 +773,7 @@
       p.inert = k !== a;
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
-    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=95' + location.search.replace('?', '&'); }
+    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=96' + location.search.replace('?', '&'); }
     if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=54' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();

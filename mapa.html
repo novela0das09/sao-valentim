@@ -1553,6 +1553,47 @@ function poeTex(s) {
   s.mat.color.set(s.est === 'morto' && !propria ? 0x6e6e6e : s.est === 'ferido' && !propria ? 0xffbdb4 : s.est === 'pavor' && !propria ? 0xcdb9ff : 0xffffff);
   s.rot.position.y = s.deitado ? 0.6 : 0.08 + s.H + 0.12;
 }
+/* ---------- sigilos desenhados no mapa (mesa/sigilos): todos veem, no lugar, encostados na superfície mais perto ----------
+   (o significado fica na nota do mestre; aqui só o desenho, em traço de carvão: no escuro, só aparece com luz) */
+const SIG = new Map(); // id -> { assin, mesh }
+const sigPronto = cn => ehCen(cn) ? !!(CEN[cn] && CEN[cn].pronto) : cn === 'mata' ? mataPronta : cn === 'estrada' ? estrPronta : cn !== 'sonho';
+function sigSuperficie(cn, p) {
+  const raiz = grupoMarc(cn), topo = ehCen(cn) ? CEN[cn].cena : raiz; topo.updateMatrixWorld(true);
+  const lista = solidosDa(raiz), rc = new THREE.Raycaster(); let melhor = null, dirM = null;
+  const tenta = (ds, lim) => { for (const d of ds) { const dv = new THREE.Vector3(...d); rc.set(p, dv); rc.near = 0; rc.far = lim; const h = rc.intersectObjects(lista, false).find(x => x.face); if (h && (!melhor || h.distance < melhor.distance)) { melhor = h; dirM = dv; } } };
+  tenta([[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], 1.4); if (!melhor) tenta([[0, -1, 0], [0, 1, 0]], 1.2);
+  if (!melhor) return null;
+  const m = new THREE.Matrix4(); if (melhor.object.isInstancedMesh && melhor.instanceId != null) { melhor.object.getMatrixAt(melhor.instanceId, m); m.premultiply(melhor.object.matrixWorld); } else m.copy(melhor.object.matrixWorld);
+  const n = melhor.face.normal.clone().transformDirection(m); if (n.dot(dirM) > 0) n.negate(); // a face de trás: vira para o lado de onde o raio veio
+  return { p: melhor.point.clone(), n };
+}
+function colocaSigilo(id, d) {
+  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = +d.tam || 0.45;
+  const y = d.y != null ? +d.y : altC(cn, x, z) + (cn === 'mata' || cn === 'vale' || cn === 'remanso' ? 1.0 : 0.05);
+  let sup = null;
+  if (d.nx != null) sup = { p: new THREE.Vector3(x, y, z), n: new THREE.Vector3(+d.nx, +d.ny || 0, +d.nz || 0).normalize() };
+  else { try { sup = sigSuperficie(cn, new THREE.Vector3(x, y, z)); } catch (e) { sup = null; } }
+  if (!sup) sup = { p: new THREE.Vector3(x, altC(cn, x, z, d.y != null ? +d.y : undefined) + 0.02, z), n: new THREE.Vector3(0, 1, 0) };
+  const tex = new THREE.TextureLoader().load(d.img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.95, metalness: 0 });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(tam, tam), mat);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), sup.n); mesh.position.copy(sup.p).addScaledVector(sup.n, 0.012);
+  mesh.renderOrder = 1; mesh.userData.semColisao = true; mesh.userData.sigilo = id; mesh.raycast = () => {};
+  grupoMarc(cn).add(mesh); return mesh;
+}
+function tiraSigilo(r) { if (r && r.mesh) { r.mesh.parent && r.mesh.parent.remove(r.mesh); r.mesh.geometry.dispose(); if (r.mesh.material.map) r.mesh.material.map.dispose(); r.mesh.material.dispose(); r.mesh = null; } }
+function colocaSigilos() { for (const [id, r] of SIG) if (!r.mesh && r.d && r.d.img && sigPronto(r.d.cena || 'vale')) { try { r.mesh = colocaSigilo(id, r.d); } catch (e) { console.warn('[sigilo ' + id + ']', e); r.d = null; } } }
+function sincSigilos() {
+  const todos = (PM.sigilos && PM.sigilos()) || {};
+  for (const [id, r] of [...SIG]) if (!todos[id]) { tiraSigilo(r); SIG.delete(id); }
+  for (const [id, d] of Object.entries(todos)) {
+    if (!d || d.x == null || d.z == null || !d.img) continue;
+    const assin = [d.cena, d.x, d.y, d.z, d.tam, d.nx, d.ny, d.nz, d.img.length, d.img.slice(-24)].join('|'), r = SIG.get(id);
+    if (r && r.assin === assin) continue;
+    if (r) tiraSigilo(r); SIG.set(id, { assin, d, mesh: null });
+  }
+  colocaSigilos();
+}
 /* ---------- lanterna (item da ficha): o protagonista liga e um cone de luz sai da figura, para onde ela olha ---------- */
 const LANT = { cor: 0xfff0c8, ang: 0.42, alc: 15, h: 1.25 };
 let _lantTex = null;
@@ -3201,7 +3242,7 @@ function camerasDoCen(c) {
 }
 function entrarCen(id) {
   if (id && !ehCen(id)) return;
-  if (id) { constroiCen(id); if (modoSonho) entrarSonho(false); if (modoRem) entrarRemanso(false); if (modoMata) entrarMata(false); if (modoEstr) entrarEstrada(false); }
+  if (id) { constroiCen(id); if (SIG.size) setTimeout(colocaSigilos, 0); if (modoSonho) entrarSonho(false); if (modoRem) entrarRemanso(false); if (modoMata) entrarMata(false); if (modoEstr) entrarEstrada(false); }
   if (id === modoCen) { painelCen(); return; }
   const antes = modoCen; modoCen = id || null; voo = null;
   $('#cams').hidden = !!modoCen; $('#cams-cen').hidden = !modoCen; $('#b-pistas').hidden = true;
@@ -5150,7 +5191,7 @@ function loop() { if (!(PM && PM.pausado())) { frame(); soltaCamera(); } request
    Os sólidos usam uma árvore de colisão (three-mesh-bvh), então dá para testar as construções inteiras, inclusive as fundidas. */
 const COL = { ray: new THREE.Raycaster(), lista: new Map(), dir: new THREE.Vector3(), lado: new THREE.Vector3(), cima: new THREE.Vector3(), orig: new THREE.Vector3(),
   desejada: new THREE.Vector3(), tem: false, distMostrada: null, raio: 0.35, ligada: false /* o mestre não quer colisão da câmera com paredes (25/12); true religa */, caixa: new THREE.Box3(), tam: new THREE.Vector3() };
-if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { arrastaRaio(s, o, d) { ray.ray.origin.set(...o); ray.ray.direction.set(...d).normalize(); arrasto = s; arrastaNoCen(null); arrasto = null; return { x: s.g.position.x, y: s.g.position.y - 0.13, z: s.g.position.z, local: CEN[modoCen].andarLocal }; }, figura: (n, x, z, cn) => figura(n, '#c33', x, z, cn), encaixa: s => { encaixaNaJanela(s); return [+s.g.position.x.toFixed(2), +s.g.position.z.toFixed(2)]; }, camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, lanterna: { porId: () => porId, cartao: id => cartaoLanterna(porId.get(id)), luz: (id, on) => luzPeca(porId.get(id), on), tem: id => temLanterna(porId.get(id)) }, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
+if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { arrastaRaio(s, o, d) { ray.ray.origin.set(...o); ray.ray.direction.set(...d).normalize(); arrasto = s; arrastaNoCen(null); arrasto = null; return { x: s.g.position.x, y: s.g.position.y - 0.13, z: s.g.position.z, local: CEN[modoCen].andarLocal }; }, figura: (n, x, z, cn) => figura(n, '#c33', x, z, cn), encaixa: s => { encaixaNaJanela(s); return [+s.g.position.x.toFixed(2), +s.g.position.z.toFixed(2)]; }, camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, sigilos: () => [...SIG].map(([id, r]) => ({ id, cena: r.d && r.d.cena, posto: !!r.mesh, p: r.mesh && r.mesh.position.toArray().map(v => +v.toFixed(2)), n: r.mesh && new THREE.Vector3(0, 0, 1).applyQuaternion(r.mesh.quaternion).toArray().map(v => +v.toFixed(2)) })), lanterna: { porId: () => porId, cartao: id => cartaoLanterna(porId.get(id)), luz: (id, on) => luzPeca(porId.get(id), on), tem: id => temLanterna(porId.get(id)) }, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
 const cenaAtiva = () => (modoCen ? CEN[modoCen].cena : modoEstr ? estrCena : modoMata ? mataCena : modoRem ? remCena : modoSonho ? sonho : scene);
 function chaoAqui(x, z, yh) {
   if (modoCen) return CEN[modoCen].alt(x, z, yh ?? camera.position.y - 1.0);
@@ -5767,10 +5808,11 @@ function dlgPista(id) {
   const ent = branco ? '<div class="mk-ent"><b>Entregar</b><p class="mk-aviso">Documento em branco: ainda não tem o texto que o jogador lê. Toque em Documento para escrever.</p></div>'
     : `<div class="mk-ent"><b>Entregar${dtN ? ' · DT ' + dtN : ''}</b>${linhasEntrega(dtN, Dc && Dc.recebidoPor ? Dc.recebidoPor(id) : [], 'Entregar')}
       <div class="lin"><button class="btn sm" type="button" id="mp-grupo">Mostrar ao grupo todo</button></div></div>`;
+  const noMapa = !!(o.meta && o.meta.sigiloNoMapa), entF = noMapa ? '<div class="mk-ent"><b>Desenhado no mapa</b><p class="mk-l">Os jogadores veem o sigilo neste lugar. Aqui fica só a sua nota.</p></div>' : ent;
   const mt = Dc && Dc.material ? Dc.MATERIAIS[Dc.material(o)] : null;
-  const d = abreCartao(`${cartaoHTML(x.cor, x.nome, x.dt, '', x.loc, '')}${mt ? `<div class="mk-l">${mt[0]} ${esc(mt[1])}</div>` : ''}${x.desc ? `<div class="mk-d"><small style="opacity:.7">Nota do mestre (privada):</small> ${esc(x.desc)}</div>` : ''}${ent}
+  const d = abreCartao(`${cartaoHTML(x.cor, x.nome, x.dt, '', x.loc, '')}${mt ? `<div class="mk-l">${mt[0]} ${esc(mt[1])}</div>` : ''}${x.desc ? `<div class="mk-d"><small style="opacity:.7">Nota do mestre (privada):</small> ${esc(x.desc)}</div>` : ''}${entF}
     <details><summary>Editar</summary><label>Nome<input id="mp-t" value="${esc(resolve(o.titulo))}"></label><label>Texto<textarea id="mp-x">${esc(resolve(o.texto))}</textarea></label></details>
-    <div class="lin">${branco ? '' : '<button class="btn" id="mp-ver" type="button">Material dos jogadores</button>'}<button class="btn" id="mp-doc" type="button">Documento</button><button class="btn" id="mp-s" type="button">Salvar</button><button class="btn" id="mp-m" type="button">Mover</button><button class="btn" id="mp-a" type="button">Apagar</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
+    <div class="lin">${branco || noMapa ? '' : '<button class="btn" id="mp-ver" type="button">Material dos jogadores</button>'}<button class="btn" id="mp-doc" type="button">Documento</button><button class="btn" id="mp-s" type="button">Salvar</button><button class="btn" id="mp-m" type="button">Mover</button><button class="btn" id="mp-a" type="button">Apagar</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
   d.querySelector('[data-x]').onclick = fechaMarc;
   d.querySelector('#mp-s').onclick = () => { PM.salvarPista3d(id, Object.assign({}, o, { titulo: d.querySelector('#mp-t').value.trim(), texto: d.querySelector('#mp-x').value })); fechaMarc(); };
   d.querySelector('#mp-doc').onclick = () => { fechaMarc(); Dc && Dc.gerir(id, 'ed'); };
@@ -6005,6 +6047,7 @@ function iniciaPonte() {
   const off3 = PM.onFoco(id => { PM._foco = null; const s = porId.get(id); if (s) olharPeca(s); else focoPend = id; });
   addEventListener('pagehide', () => { try { off1(); off2(); off3(); } catch (e) {} });
   sincPecas(PM.pecas());
+  if (PM.onSigilos) { const offS = PM.onSigilos(() => sincSigilos()); addEventListener('pagehide', () => { try { offS(); } catch (e) {} }); sincSigilos(); setInterval(colocaSigilos, 1500); } // os que estão num cenário ainda não montado entram quando ele monta
   /* voltar ao site: a cena, o dia/noite e a câmera ficam como você deixou (a câmera fica guardada neste navegador) */
   let guardada = null; try { guardada = JSON.parse(localStorage.getItem('sv.vista') || 'null'); } catch (e) { guardada = null; }
   const c0 = PM.cena() || (gm && guardada && guardada.estado) || null;
