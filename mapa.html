@@ -2076,7 +2076,7 @@ function montaRemanso() {
     g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, w, h); g.fillStyle = '#6f705f'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#2a2a24'; g.font = 'italic 15px Georgia, serif'; g.textBaseline = 'top';
     g.fillText('14 · VI · 1979', 12, 8);
-    const dy = Math.min(21, (h - 40) / Math.ceil(LISTA_1979.length / 4)); g.font = 'italic ' + Math.round(dy * 0.7) + 'px Georgia, serif'; LISTA_1979.forEach((n, i) => { const x = 12 + (i % 4) * 125, y = 34 + Math.floor(i / 4) * dy; g.fillText(n.replace(/ \(.*\)/, ''), x, y); if (i < 1 || n.startsWith('Regina')) { g.strokeStyle = '#1a1a16'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 2, y + 9); g.lineTo(x + 110, y + 6); g.moveTo(x - 2, y + 4); g.lineTo(x + 108, y + 12); g.stroke(); } });
+    const dy = Math.min(21, (h - 40) / Math.ceil(LISTA_1979.length / 4)); g.font = 'italic ' + Math.round(dy * 0.7) + 'px Georgia, serif'; LISTA_1979.forEach((n, i) => { const x = 12 + (i % 4) * 125, y = 34 + Math.floor(i / 4) * dy; g.fillText(n.replace(/ \(.*\)/, ''), x, y); if (i < 1 || n.startsWith('Regina')) { g.strokeStyle = '#1a1a16'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 2, y + dy * 0.45); g.lineTo(x + 92, y + dy * 0.3); g.moveTo(x - 2, y + dy * 0.2); g.lineTo(x + 90, y + dy * 0.6); g.stroke(); } });
   });
   pista('§p001', gx + 9, gy + 2.2, gz - 4.6, '§p002');
   pista('§p003', gx + 16.5, gy + 2.4, gz, '§p004');
