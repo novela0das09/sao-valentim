@@ -18,6 +18,9 @@
     SV.db.on('mestre/quadro', v => { v = obj(v); Q.d = { conc: obj(v.conc), p: obj(v.p), soltas: obj(v.soltas) }; Q.desenha(); });
     SV.M.onPistas3d && SV.M.onPistas3d(() => Q.desenha());
   }
+  /* código PI de uma pista do mapa (meta.codigo, meta.mesmo ou o começo do título) */
+  const codDe = o => { const m = obj(obj(o).meta); const c = String(m.codigo || m.mesmo || '').trim().toUpperCase(); if (c) return c; const t = String(titulo(obj(o).titulo || '')).match(/^\s*(PI-\d+b?)\b/i); return t ? t[1].toUpperCase() : ''; };
+  const doMapa = cod => Object.entries(SV.M.pistas3d ? SV.M.pistas3d() : {}).filter(([, o]) => o && cod && codDe(o) === cod.toUpperCase()).map(([k]) => k);
   /* todas as pistas: as do mapa e as soltas, com o que o quadro sabe delas */
   function pistas() {
     const out = [];
@@ -46,7 +49,7 @@
           <div class="q-lin"><b>Aponta para</b>${conc.length ? conc.map(([id, c]) => chip(!!p.conc[id], 'q-liga', c.nome, `data-id="${esc(p.id)}" data-cid="${esc(id)}"`)).join('') : '<small>crie uma conclusão abaixo</small>'}</div>
           <div class="q-lin"><b>Quem já sabe</b>${fs.length ? fs.map(f => chip(p.desc || !!p.sabem[f.id], 'q-sabe', f.nome, `data-id="${esc(p.id)}" data-fid="${esc(f.id)}"${p.desc ? ' disabled' : ''}`, p.desc ? 'Revelada no mural: todos sabem' : '')).join('') : '<small>nenhum personagem na mesa</small>'}</div>
           <div class="q-lin">${chip(p.falsa, 'q-falsa', 'Pista falsa', `data-id="${esc(p.id)}"`, 'Leva a um beco sem saída de propósito; não conta para as conclusões')}
-            ${p.desc ? '' : `<button class="btn sm" type="button" data-c="q-revela" data-id="${esc(p.id)}" data-onde="${p.onde}" title="Publica o texto no mural para todos">${Q.conf === 'r:' + p.id ? 'Confirmar: mostrar a todos?' : 'Revelar no mural'}</button>`}
+            ${p.desc ? '' : `<button class="btn sm" type="button" data-c="q-revela" data-id="${esc(p.id)}" data-onde="${p.onde}" title="${p.onde === 'mapa' || doMapa(p.id).length ? 'Entrega o material dos jogadores (nunca a nota do mestre)' : 'Sem material para os jogadores: só marca que todos sabem; o resumo não vai para o mural'}">${Q.conf === 'r:' + p.id ? 'Confirmar?' : p.onde === 'mapa' || doMapa(p.id).length ? 'Entregar material' : 'Marcar: todos sabem'}</button>`}
             ${p.onde === 'solta' ? `<button class="btn sm" type="button" data-c="q-apaga" data-id="${esc(p.id)}">${Q.conf === p.id ? 'Confirmar: apagar esta pista?' : 'Apagar'}</button>` : ''}</div>
           <label class="q-lab">Anotação só sua<input class="c-in" type="text" data-q="nota" data-id="${esc(p.id)}" value="${esc(p.nota)}" placeholder="Ex.: o Diego só conta isso se confiarem nele"></label>
         </div>` : ''}
@@ -99,7 +102,8 @@
       Q.conf = '';
       /* pista do mapa: entrega o documento (o texto do mestre não vai mais para o mural) */
       if (b.dataset.onde === 'mapa') { if (SV.docs && SV.docs.gerir) SV.docs.gerir(id, 'ent'); else SV.M.revelarPista3d(id); }
-      else { const s = Q.d.soltas[id]; if (s) SV.db.push('mesa/mural', { texto: (s.titulo ? s.titulo + '\n\n' : '') + (s.texto || ''), t: Date.now() }).then(() => { SV.db.update('mestre/quadro/soltas/' + id, { revelada: Date.now() }); SV.toast('Pista revelada no mural.'); }); }
+      /* pista solta: o texto dela é resumo do mestre e NÃO vai para o mural. Se houver material no mapa com o mesmo código, entrega o material; senão, só marca que todos sabem */
+      else { const s = Q.d.soltas[id]; if (s) { const m = doMapa(id); if (m.length && SV.docs && SV.docs.gerir) { SV.docs.gerir(m[0], 'ent'); SV.toast('Esta pista tem material no mapa: escolha para quem entregar.'); } else { SV.db.update('mestre/quadro/soltas/' + id, { revelada: Date.now() }); SV.toast('Marcada como de todos. O resumo do quadro é do mestre e não foi para o mural: descreva na mesa.'); } } }
     }
     else if (a === 'q-apaga') { if (Q.conf !== id) { Q.conf = id; setTimeout(() => { if (Q.conf === id) { Q.conf = ''; Q.desenha(); } }, 5000); } else { Q.conf = ''; SV.db.update('mestre/quadro', { ['soltas/' + id]: null, ['p/' + id]: null }); } }
     else if (a === 'q-cdel') { const c = b.dataset.cid; if (Q.conf !== 'c:' + c) { Q.conf = 'c:' + c; setTimeout(() => { if (Q.conf === 'c:' + c) { Q.conf = ''; Q.desenha(); } }, 5000); } else { Q.conf = ''; const m = { ['conc/' + c]: null }; for (const pid of Object.keys(Q.d.p)) if (obj(obj(Q.d.p[pid]).conc)[c]) m['p/' + pid + '/conc/' + c] = null; SV.db.update('mestre/quadro', m); } }
@@ -124,8 +128,12 @@
     const m = {}; let nc = 0, np = 0, nl = 0, o = Date.now();
     for (const c of Array.isArray(j.conclusoes) ? j.conclusoes : []) { const k = chave(c.id); if (!k || !c.nome) continue; m['conc/' + k + '/nome'] = String(c.nome).slice(0, 120); m['conc/' + k + '/o'] = o++; nc++; }
     const liga = (pid, ids) => { for (const cid of Array.isArray(ids) ? ids : []) { const k = chave(cid); if (k) { m['p/' + pid + '/conc/' + k] = true; nl++; } } };
+    let nm = 0;
     for (const p of Array.isArray(j.pistas) ? j.pistas : []) {
       const k = chave(p.id); if (!k || !p.titulo) continue;
+      /* já existe material no mapa com este código: liga as conclusões a ele e não cria pista solta (nada duplicado) */
+      const ms = Q.d.soltas[k] ? [] : doMapa(p.id);
+      if (ms.length) { for (const pid of ms) { liga(pid, p.aponta); if (p.falsa) m['p/' + pid + '/falsa'] = true; if (!obj(Q.d.p[pid]).nota && p.texto) m['p/' + pid + '/nota'] = ('Resumo do livro (' + p.id + '): ' + String(p.texto)).slice(0, 400); } nm++; np++; continue; }
       m['soltas/' + k + '/titulo'] = String(p.titulo).slice(0, 120); m['soltas/' + k + '/texto'] = String(p.texto || '').slice(0, 4000);
       if (!(Q.d.soltas[k] && Q.d.soltas[k].t)) m['soltas/' + k + '/t'] = o++;
       if (p.falsa) m['p/' + k + '/falsa'] = true;
@@ -134,7 +142,7 @@
     for (const [pid, ids] of Object.entries(j.mapa && typeof j.mapa === 'object' ? j.mapa : {})) { const k = chave(pid); if (k) liga(k, ids); }
     if (!nc && !np) throw new Error('nenhuma conclusão ou pista no arquivo');
     await SV.db.update('mestre/quadro', m);
-    return 'Importado: ' + nc + ' conclusões, ' + np + ' pistas, ' + nl + ' ligações.';
+    return 'Importado: ' + nc + ' conclusões, ' + np + ' pistas (' + nm + ' ligadas ao material do mapa, sem duplicar), ' + nl + ' ligações.';
   }
   function muda(el) { if (el.dataset.q === 'nota') { meta(el.dataset.id, 'nota', el.value.trim().slice(0, 400)); return true; } return false; }
   /* resumo para a folha da sessão (Visão geral): o que ainda falta os jogadores acharem */

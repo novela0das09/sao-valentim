@@ -662,7 +662,7 @@
     salvarPista3d(id, o) { if (!SV.isGM) return null; id = id || SV.db.key(); SV.db.set('mestre/pistas3d/' + id, Object.assign({}, o, { t: Date.now() })).catch(e => SV.toast('Não deu para salvar a pista (' + (e.code || e.message) + ').')); return id; },
     removerPista3d(id) { if (SV.isGM) SV.db.remove('mestre/pistas3d/' + id).catch(() => {}); },
     /* o mestre mostra o conteúdo de uma pista para todos: vai para o mural */
-    revelarPista3d(id) { const p = SV.isGM && D.pistas3d[id]; if (!p) return; const txt = (s => (s && s[0] === '§' ? ((D.segredos || {})[s.slice(1)] || '') : s))(p.texto || ''), tit = (s => (s && s[0] === '§' ? ((D.segredos || {})[s.slice(1)] || '') : s))(p.titulo || ''); SV.db.push('mesa/mural', { texto: (tit ? tit + '\n\n' : '') + txt, t: Date.now() }).then(() => SV.toast('Pista revelada no mural.')); SV.db.update('mestre/pistas3d/' + id, { estado: 'descoberta', revelada: Date.now() }).catch(() => {}); },
+    revelarPista3d(id) { const p = SV.isGM && D.pistas3d[id]; if (!p) return; const d = p.doc || {}; const corpo = String(d.corpo || '').trim(); if (!corpo && !d.imagem) { SV.toast('Esta pista não tem material para os jogadores (só a nota do mestre). Nada foi para o mural: descreva na mesa ou escreva o documento.', 'err'); return; } /* só o material dos jogadores vai para o mural; a nota do mestre (p.texto) nunca */ SV.db.push('mesa/mural', { texto: (d.titulo ? d.titulo + '\n\n' : '') + (corpo || '(imagem)'), t: Date.now() }).then(() => SV.toast('Material revelado no mural.')); SV.db.update('mestre/pistas3d/' + id, { estado: 'descoberta', revelada: Date.now() }).catch(() => {}); },
     /* fichas de jogador que esta pessoa pode usar para recolher (o mestre: todas) */
     minhasFichas() { return Object.values(D.fichas).map(x => x && x.f).filter(f => f && (f.papel || 'pj') === 'pj' && (SV.isGM || f.dono === SV.me.uid)).map(f => ({ id: f.id, nome: String(f.nome || 'Sem nome') })); },
     itensCatalogo: () => ['Kit de primeiros socorros', 'Kit médico', 'Energético', 'Calmante natural', 'Chocolate e café', 'Analgésico', 'Lanterna', 'Isqueiro', 'Celular', 'Câmera fotográfica', 'Gravador de voz', 'Rádio de pilha', 'Corda', 'Pé de cabra', 'Sinalizador', 'Cuia de chimarrão', 'Cigarro de palha', 'Mochila impermeável', 'Munição .38', 'Munição .32', 'Munição .380', 'Munição .40', 'Munição 9 mm', 'Cartucho calibre 12', 'Munição de rifle', 'Pedras para estilingue', 'Cartucho de sinalizador', 'Faca de cozinha', 'Machado', 'Taco de beisebol', 'Incenso', 'Pomada de cicatrização', 'Velas', 'Fones de ouvido', 'Mapa antigo da região', 'Mapa antigo do cemitério', 'Mapa antigo de Remanso', 'Mapa da cidade', 'Mapa da região', 'Mapa topográfico', 'Mapa da barragem', 'Pistola'],
@@ -764,7 +764,7 @@
       p.inert = k !== a;
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
-    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=86' + location.search.replace('?', '&'); }
+    if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=87' + location.search.replace('?', '&'); }
     if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=52' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();

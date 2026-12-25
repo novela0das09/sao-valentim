@@ -5680,12 +5680,14 @@ function dlgPista(id) {
   const ent = branco ? '<div class="mk-ent"><b>Entregar</b><p class="mk-aviso">Documento em branco: ainda não tem o texto que o jogador lê. Toque em Documento para escrever.</p></div>'
     : `<div class="mk-ent"><b>Entregar${dtN ? ' · DT ' + dtN : ''}</b>${linhasEntrega(dtN, Dc && Dc.recebidoPor ? Dc.recebidoPor(id) : [], 'Entregar')}
       <div class="lin"><button class="btn sm" type="button" id="mp-grupo">Mostrar ao grupo todo</button></div></div>`;
-  const d = abreCartao(`${cartaoHTML(x.cor, x.nome, x.dt, x.desc, x.loc, '')}${ent}
+  const mt = Dc && Dc.material ? Dc.MATERIAIS[Dc.material(o)] : null;
+  const d = abreCartao(`${cartaoHTML(x.cor, x.nome, x.dt, '', x.loc, '')}${mt ? `<div class="mk-l">${mt[0]} ${esc(mt[1])}</div>` : ''}${x.desc ? `<div class="mk-d"><small style="opacity:.7">Nota do mestre (privada):</small> ${esc(x.desc)}</div>` : ''}${ent}
     <details><summary>Editar</summary><label>Nome<input id="mp-t" value="${esc(resolve(o.titulo))}"></label><label>Texto<textarea id="mp-x">${esc(resolve(o.texto))}</textarea></label></details>
-    <div class="lin"><button class="btn" id="mp-doc" type="button">Documento</button><button class="btn" id="mp-s" type="button">Salvar</button><button class="btn" id="mp-m" type="button">Mover</button><button class="btn" id="mp-a" type="button">Apagar</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
+    <div class="lin">${branco ? '' : '<button class="btn" id="mp-ver" type="button">Material dos jogadores</button>'}<button class="btn" id="mp-doc" type="button">Documento</button><button class="btn" id="mp-s" type="button">Salvar</button><button class="btn" id="mp-m" type="button">Mover</button><button class="btn" id="mp-a" type="button">Apagar</button><span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
   d.querySelector('[data-x]').onclick = fechaMarc;
   d.querySelector('#mp-s').onclick = () => { PM.salvarPista3d(id, Object.assign({}, o, { titulo: d.querySelector('#mp-t').value.trim(), texto: d.querySelector('#mp-x').value })); fechaMarc(); };
   d.querySelector('#mp-doc').onclick = () => { fechaMarc(); Dc && Dc.gerir(id, 'ed'); };
+  const bv = d.querySelector('#mp-ver'); if (bv) bv.onclick = () => { Dc && Dc.verJogador && Dc.verJogador(id); };
   d.querySelectorAll('[data-ent]').forEach(b => b.onclick = async () => { b.disabled = true; const did = await Dc.entregar(id, { quem: b.dataset.ent, grupo: false, resultado: b.dataset.res }); if (did) setTimeout(() => { if (MARC.dlg === d) dlgPista(id); }, 700); else b.disabled = false; });
   const bg = d.querySelector('#mp-grupo'); if (bg) bg.onclick = async () => { bg.disabled = true; const f0 = (Dc.pjs()[0] || {}).id; const did = await Dc.entregar(id, { quem: f0, grupo: true }); if (did) setTimeout(() => { if (MARC.dlg === d) dlgPista(id); }, 700); else bg.disabled = false; };
   d.querySelector('#mp-m').onclick = () => { MARC.modo = 'mover'; MARC.alvoMover = { tipo: 'pista', id }; avisoMarc('Clique onde a pista fica agora'); fechaMarc(); };

@@ -22,6 +22,17 @@
     ficha: 'Ficha / registro', lista: 'Lista', recibo: 'Recibo', transcricao: 'Gravação transcrita', antigo: 'Documento antigo', ata: 'Folha de livro de atas',
     cartaz: 'Cartaz', mapa: 'Mapa rabiscado', simbolo: 'Desenho ou símbolo', parede: 'Inscrição (parede ou móvel)', cartao: 'Cartão de acesso', objeto: 'Objeto (evidência física)', observacao: 'Observação'
   };
+  /* TIPO DE MATERIAL: o que o mestre tem nas mãos. A nota do mestre (p.texto) é sempre privada e nunca é material. */
+  const MATERIAIS = { documento: ['📄', 'Documento para entregar', 'Entregar'], foto: ['🖼', 'Fotografia ou imagem para mostrar', 'Mostrar'], gravacao: ['🔊', 'Gravação para reproduzir', 'Tocar e entregar'], objeto: ['🔎', 'Objeto ou evidência física', 'Entregar'], ambiental: ['👁', 'Pista ambiental (o mestre descreve)', 'Registrar o que viram'] };
+  function material(p) {
+    const m = (p && p.meta) || {}, d = (p && p.doc) || {};
+    if (MATERIAIS[m.material]) return m.material;
+    if (d.modelo === 'foto') return 'foto';
+    if (d.modelo === 'transcricao') return 'gravacao';
+    if (d.modelo === 'objeto' || d.modelo === 'simbolo' || d.modelo === 'parede') return 'objeto';
+    if (d.modelo === 'observacao' || m.observacao) return d.imagem ? 'foto' : 'ambiental';
+    return 'documento';
+  }
   const CLASSES = { essencial: 'Essencial', secundaria: 'Secundária', falsa: 'Falsa', ambiente: 'Sem relevância direta' };
   const LIBERA = { interpretar: 'Ao interpretar (sucesso)', alto: 'Sucesso alto', parcial: 'Falha com consequência (parcial)', conhecimento: 'Conhecimento específico', npc: 'Falou com alguém', manual: 'O mestre libera' };
   const TIPOS_CAD = { documento: ['📄', 'Documento coletado'], evidencia: ['🔎', 'Evidência'], observacao: ['👁', 'Observação'], relato: ['💬', 'Relato'], hipotese: ['❓', 'Hipótese'], conclusao: ['✔', 'Conclusão confirmada'] };
@@ -441,13 +452,15 @@
       const recibos = rc.length ? `<div class="dg-rec">Recebido por: ${rc.map(([fid, r]) => `<span title="${esc(VIA[r.via] || r.via || '')}">${esc(nomeFicha(fid) || r.nome || fid)} <time>${new Date(r.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></span>`).join(' · ')}</div>` : '';
       const ach = descoberta(pid), irm = codMesmo(p) ? irmas(pid) : [];
       return `<div class="dg-p${ach ? ' dg-achada' : ''}"><div class="dg-l"><b>${esc(resolve(p.titulo) || pid)}</b>${irm.length ? `<span class="q-tag" title="${esc(irm.map(k => resolve((pistas()[k] || {}).titulo) || k).join(' · '))}">mesmo papel: ${esc(codMesmo(p))}</span>` : ''}${ach && ach !== pid ? `<span class="q-tag">já achado como ${esc(resolve((pistas()[ach] || {}).titulo) || ach)}</span>` : ''}
-        <span class="q-tag">${esc(MODELOS[d.modelo] || (d.corpo ? 'documento' : 'sem documento'))}</span>${semTexto(p) ? '<span class="q-tag dg-branco" title="Sem texto para o jogador: não dá para entregar">em branco</span>' : ''}${m.classe ? `<span class="q-tag dg-${esc(m.classe)}">${esc(CLASSES[m.classe])}</span>` : ''}
+        <span class="q-tag dg-mat dg-mat-${material(p)}" title="${esc(MATERIAIS[material(p)][1])}">${MATERIAIS[material(p)][0]} ${esc(MATERIAIS[material(p)][1])}</span><span class="q-tag">${esc(MODELOS[d.modelo] || (d.corpo ? 'documento' : 'sem documento'))}</span>${semTexto(p) ? '<span class="q-tag dg-branco" title="Sem texto para o jogador: não dá para entregar">em branco</span>' : ''}${m.classe ? `<span class="q-tag dg-${esc(m.classe)}">${esc(CLASSES[m.classe])}</span>` : ''}
         ${m.dt && (m.dt.encontrar || m.dt.interpretar) ? `<span class="q-tag">DT ${esc([m.dt.encontrar ? 'achar ' + m.dt.encontrar : '', m.dt.interpretar ? 'interpretar ' + m.dt.interpretar : '', m.dt.conhecimento ? 'conhecer ' + m.dt.conhecimento : ''].filter(Boolean).join(' · '))}</span>` : ''}
         <span class="q-tag">${esc(p.cena || 'vale')}</span><span class="q-tag">${inst || rc.length ? 'entregue · ' + leit + ' leitor(es)' : esc(p.estado || 'escondida')}</span></div>
         <div class="dg-a"><button class="btn sm" type="button" data-c="dg-ed" data-id="${esc(pid)}">${ed === pid ? 'Fechar' : 'Editar'}</button>
-        ${d.corpo || d.titulo ? `<button class="btn sm" type="button" data-c="dg-ver" data-id="${esc(pid)}">Ver como o jogador</button>` : ''}
-        <button class="btn sm red" type="button" data-c="dg-ent" data-id="${esc(pid)}">${inst || p.docId ? 'Mostrar a mais gente' : 'Entregar'}</button>
+        ${d.corpo || d.titulo || d.imagem ? `<button class="btn sm" type="button" data-c="dg-ver" data-id="${esc(pid)}" title="Abre só o que os jogadores veem, sem a nota do mestre">Material dos jogadores</button>` : ''}
+        ${p.texto ? `<button class="btn sm" type="button" data-c="dg-nota" data-id="${esc(pid)}" aria-pressed="${X.vista.nota === pid}">${X.vista.nota === pid ? 'Fechar nota' : 'Nota do mestre'}</button>` : ''}
+        <button class="btn sm red" type="button" data-c="dg-ent" data-id="${esc(pid)}">${inst || p.docId ? 'Mostrar a mais gente' : MATERIAIS[material(p)][2]}</button>
         ${inst ? `<button class="btn sm" type="button" data-c="dg-int" data-id="${esc(pid)}">Interpretar</button>` : ''}</div>
+        ${X.vista.nota === pid ? `<div class="dg-nota" role="note"><b>Nota do mestre · privada, nunca vai para os jogadores</b><div>${esc(resolve(p.texto)).replace(/\n/g, '<br>')}</div></div>` : ''}
         ${recibos}${X.vista.ent === pid ? formEntrega(pid, p) : ''}${X.vista.int === pid ? formInterpretar(pid, p) : ''}${ed === pid ? editor(pid, p) : ''}</div>`; };
     return `<section class="cartao"><h2>Documentos <small>as mesmas pistas do mapa e do quadro, com o que o jogador lê</small></h2>
       <p class="c-dica">DT: fácil 7 · média 9 · difícil 12 · 13 só para treinados. Sucesso alto: total ≥ DT + 3 ou crítico. Uma rolagem por grupo (quem lidera rola; os outros dão um dado de ajuda). Pista essencial: sem DT para encontrar; a falha entrega com custo ou abre o caminho alternativo; a DT decide só os extras.</p>
@@ -491,7 +504,7 @@
     const sel = (n, o, v) => `<select name="${n}">${Object.entries(o).map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
     const dtc = (n, v) => `<span class="dg-dt"><input name="${n}" type="number" min="0" max="30" value="${esc(v ?? '')}" aria-label="DT">${DT_NIVEL.map(([t, x]) => `<button class="btn sm" type="button" data-dt="${n}" data-v="${x}">${t} ${x}</button>`).join('')}</span>`;
     return `<form class="dg-ed" data-dg-form="${esc(pid)}">
-      <fieldset><legend>Para o mestre</legend>
+      <fieldset><legend>Para o mestre (privado: nada daqui vai para os jogadores)</legend>
         <label>Nome interno<input name="nome" value="${esc(resolve(p.titulo) || '')}" placeholder="Ex.: Folha da ata"></label>
         <label>Classe (o jogador nunca vê)${sel('classe', Object.assign({ '': '—' }, CLASSES), m.classe || '')}</label>
         <label>Importância${sel('importancia', { '': '—', 1: 'Baixa', 2: 'Média', 3: 'Alta' }, String(m.importancia || ''))}</label>
@@ -511,7 +524,8 @@
         <label>Sucesso (nota)<input name="rSuc" value="${esc(r.sucesso || '')}"></label><label>Sucesso alto (nota)<input name="rAlto" value="${esc(r.alto || '')}"></label>
         <label>Falha (nota)<input name="rFal" value="${esc(r.falha || '')}" placeholder="Pode ser só: não percebeu agora"></label><label>Falha com consequência (nota)<input name="rCons" value="${esc(r.falhaConseq || '')}" placeholder="Só se houver"></label>
       </fieldset>
-      <fieldset><legend>O que o jogador lê</legend>
+      <fieldset><legend>Material dos jogadores (só isto é mostrado ou entregue)</legend>
+        <label>Tipo de material <small>(como chega à mesa)</small>${sel('material', Object.fromEntries(Object.entries(MATERIAIS).map(([k, x]) => [k, x[0] + ' ' + x[1]])), material(p))}</label>
         <label>Tipo de objeto${sel('modelo', MODELOS, d.modelo || 'carta')}</label>
         <label>Título no documento<input name="titulo" value="${esc(d.titulo || '')}" placeholder="O que está escrito ou o que é o objeto"></label>
         <label>Cabeçalho<input name="cabecalho" value="${esc(d.cabecalho || '')}"></label><label>Data escrita<input name="data" value="${esc(d.data || '')}"></label>
@@ -546,7 +560,7 @@
     if (arqF) { if (arqF.size > 200 * 1024) { SV.toast('Textura maior que 200 KB: reduza antes.', 'err'); return; } doc.fundo = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(arqF); }); }
     const arq = F.img && F.img.files && F.img.files[0];
     if (arq) { if (arq.size > 200 * 1024) { SV.toast('Imagem maior que 200 KB: reduza antes.', 'err'); return; } doc.imagem = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(arq); }); }
-    const meta = Object.assign({}, obj(p0.meta), { classe: v('classe'), importancia: n('importancia'), categoria: v('categoria'), condicoes: v('condicoes'), alternativas: v('alternativas'), codigos: v('codigos'), origem: v('origem'), mesmo: v('mesmo').toUpperCase(),
+    const meta = Object.assign({}, obj(p0.meta), { classe: v('classe'), importancia: n('importancia'), categoria: v('categoria'), condicoes: v('condicoes'), alternativas: v('alternativas'), codigos: v('codigos'), origem: v('origem'), mesmo: v('mesmo').toUpperCase(), material: v('material'),
       depende: F.depende ? [...F.depende.selectedOptions].map(o => o.value) : [], guardavel: !!F.guardavel.checked, compartilhavel: !!F.compartilhavel.checked, removivel: !!F.removivel.checked, observacao: !!F.observacao.checked, falhaEntrega: !!F.falhaEntrega.checked,
       dt: { encontrar: n('dtE'), interpretar: n('dtI'), conhecimento: n('dtC'), pericia: v('pericia') } });
     const camadas = {};
@@ -567,6 +581,7 @@
     if (a === 'dg-ed') { X.vista.edit = X.vista.edit === id ? '' : id; X.vista.ent = X.vista.int = ''; }
     else if (a === 'dg-nova') X.vista.edit = X.vista.edit === '__nova' ? '' : '__nova';
     else if (a === 'dg-ver') { const form = b.closest('form'); let p = pistas()[id] || {}; if (form) { const F = form.elements; p = { titulo: F.nome.value, doc: { modelo: F.modelo.value, titulo: F.titulo.value, cabecalho: F.cabecalho.value, data: F.data.value, corpo: F.corpo.value, autor: F.autor.value, anotacoes: F.anotacoes.value, legenda: F.legenda.value, imagem: (p.doc || {}).imagem, fundo: (p.doc || {}).fundo, estragos: [...form.querySelectorAll('input[name=estr]:checked')].map(x => x.value), lado: F.lado.value }, meta: { origem: F.origem.value } }; } abrir('', { doc: instancia(p) }); return true; }
+    else if (a === 'dg-nota') X.vista.nota = X.vista.nota === id ? '' : id;
     else if (a === 'dg-ent') { X.vista.ent = X.vista.ent === id ? '' : id; X.vista.int = ''; }
     else if (a === 'dg-int') { X.vista.int = X.vista.int === id ? '' : id; X.vista.ent = ''; }
     else if (a === 'dg-entok') { const box = b.closest('.dg-form'); entregar(id, { quem: box.querySelector('[data-dg="quem"]').value, grupo: box.querySelector('[data-dg="grupo"]').checked, resultado: b.dataset.r }); X.vista.ent = ''; }
@@ -622,6 +637,6 @@
   function gerir(pid, modo) { try { document.activeElement && document.activeElement.blur(); } catch (e) {} X.vista.edit = modo === 'ed' ? pid : ''; X.vista.ent = modo === 'ent' ? pid : ''; X.vista.int = modo === 'int' ? pid : ''; if (SV._) SV._.irAba('central'); if (SV.central && SV.central.ver) SV.central.ver('docs'); muda(); }
   SV.docs = { liga, gerir, abrir, entregarA, fechar, montaInvestigacao, desenhaInv, vistaGM, cliqueGM, mudaGM, entregar, interpretar, liberarCamada, aprovarPedido, importar, htmlDoc, MODELOS, CLASSES,
     /* para o cartão do marcador no mapa: entregar sem sair da cena */
-    pjs, ultimaRolagem, sugere, semTexto, descoberta, irmas, docDoGrupo, recebidoPor: pid => { const p = pistas()[pid]; return Object.keys(obj(p && p.docId && X.receb[p.docId])); },
+    pjs, ultimaRolagem, sugere, semTexto, material, MATERIAIS, verJogador: pid => { const p = pistas()[pid]; if (p) abrir('', { doc: instancia(p) }); }, descoberta, irmas, docDoGrupo, recebidoPor: pid => { const p = pistas()[pid]; return Object.keys(obj(p && p.docId && X.receb[p.docId])); },
     daFicha: fid => Object.entries(X.docs).filter(([, d]) => tem(d, fid)).map(([did, d]) => ({ did, titulo: d.titulo, modelo: d.modelo, compartilhavel: d.compartilhavel, novo: !lido(did) })), _X: X };
 })();
