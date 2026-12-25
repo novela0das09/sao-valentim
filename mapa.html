@@ -1194,8 +1194,8 @@ function cidadeNova() {
   }
   /* Casa de Augusto Lazzari (hoje do Osmar): a casa térrea da quadra logo atrás da Delegacia, de frente para a Rua da Capela, mais perto dela;
      ganha uma garagem separada ao lado. Nada é sorteado aqui: o resto da cidade fica igual. */
-  const LZ = (() => { const cand = CASAS.filter(h => h.rz === S3 && h.lado === 1 && h.andares === 1).sort((a, b) => Math.abs(a.b.cx - bri.cx) - Math.abs(b.b.cx - bri.cx));
-    for (const h of cand) for (const sg of [1, -1]) { const gw = 4.6, gd = 5.6, gx0 = sg > 0 ? h.x0 + h.w + 0.6 : h.x0 - 0.6 - gw; if (livre(gx0, h.z0, gw, gd, 0.5)) return { h, gx0, gw, gz0: h.z0, gd }; }
+  const LZ = (() => { const perto = CASAS.filter(h => h.rz === S3 && h.lado === 1 && Math.abs(h.b.cx - bri.cx) < 14).sort((a, b) => (a.andares - b.andares) || Math.abs(a.b.cx - bri.cx) - Math.abs(b.b.cx - bri.cx));
+    for (const h of perto) for (const sg of [1, -1]) { const gw = 3.6, gd = 5.6, gx0 = sg > 0 ? h.x0 + h.w + 0.3 : h.x0 - 0.3 - gw; if (livre(gx0, h.z0, gw, gd, 0.25)) return { h, gx0, gw, gz0: h.z0, gd }; }
     return null; })();
   // árvores de quintal
   { const pinsU = [], folsU = [];
@@ -1205,7 +1205,7 @@ function cidadeNova() {
   if (LZ) { reserva(LZ.gx0, LZ.gz0, LZ.gw, LZ.gd); // a garagem, separada da casa
     const gx = LZ.gx0 + LZ.gw / 2, gz = LZ.gz0 + LZ.gd / 2, gy = alt(gx, gz);
     caixa(gx, gy - 0.6, gz, LZ.gw, 3.3, LZ.gd, matConcreto); caixa(gx, gy + 2.7, gz, LZ.gw + 0.3, 0.16, LZ.gd + 0.3, matEscuro);
-    caixa(gx, gy, LZ.gz0 - 0.03, 3.1, 2.4, 0.06, matMadeira);
+    caixa(gx, gy, LZ.gz0 - 0.03, 2.7, 2.3, 0.06, matMadeira);
     L._osmar = { x: LZ.h.b.cx, y: LZ.h.b.y, z: LZ.h.z0 - 1.4 }; }
 }
 
