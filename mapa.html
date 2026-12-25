@@ -1576,7 +1576,7 @@ function sigSuperficie(cn, p) {
   return { p: melhor.point.clone(), n, obj: melhor.object };
 }
 function colocaSigilo(id, d) {
-  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = Math.max(+d.tam || 0, 0.7);
+  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = Math.max(+d.tam || 0, 1.0);
   const y = d.y != null ? +d.y : altC(cn, x, z) + (cn === 'mata' || cn === 'vale' || cn === 'remanso' ? 1.0 : 0.05);
   let sup = null;
   if (d.nx != null) sup = { p: new THREE.Vector3(x, y, z), n: new THREE.Vector3(+d.nx, +d.ny || 0, +d.nz || 0).normalize() };
@@ -1587,9 +1587,9 @@ function colocaSigilo(id, d) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const im = new Image(); im.onload = () => {
     const k = cv.getContext('2d'), S = 512, m = 40, w = S - 2 * m;
-    /* só o traço firme (a imagem guardada já é só o símbolo, sem moldura) */
+    /* só o traço firme: a sombra cinza duplicada da referência fica abaixo do corte */
     const base = document.createElement('canvas'); base.width = base.height = S; { const q = base.getContext('2d'); q.drawImage(im, m, m, w, w);
-      const dd = q.getImageData(0, 0, S, S), px = dd.data; for (let i = 3; i < px.length; i += 4) px[i] = px[i] < 150 ? 0 : Math.min(255, (px[i] - 150) * 2.6); q.putImageData(dd, 0, 0);
+      const dd = q.getImageData(0, 0, S, S), px = dd.data; for (let i = 3; i < px.length; i += 4) px[i] = px[i] < 128 ? 0 : Math.min(255, (px[i] - 128) * 2.2); q.putImageData(dd, 0, 0);
     }
     const tinge = cor => { const c = document.createElement('canvas'); c.width = c.height = S; const q = c.getContext('2d'); q.drawImage(base, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = cor; q.fillRect(0, 0, S, S); return c; };
     const esc = tinge('rgba(22,16,12,1)'), giz = tinge('#e6dfcc');
