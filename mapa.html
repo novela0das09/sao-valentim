@@ -1022,6 +1022,7 @@ function especial(rz, lado, x0, wc, dc, andares, estilo, opt = {}) {
 const naFrente = (b, d) => b.fz + (b.lado < 0 ? d : -d);
 function fachada(b, texto, cor, fundo, opt = {}) { placa(texto, b.cx, b.y + (opt.alt ?? 2.9), naFrente(b, 0.12), b.lado < 0 ? 0 : Math.PI, opt.w ?? Math.min(5, b.w * 0.8), cor, fundo, opt.sub, opt.estilo); }
 function toldo(b, cor) { caixa(b.cx, b.y + 2.35, naFrente(b, 0.75), b.w * 0.85, 0.12, 1.5, new THREE.MeshStandardMaterial({ color: cor, roughness: 0.8 })); }
+const CASAS = []; // as casas comuns já postas (para dar dono a uma delas sem sortear nada)
 function ruaDeCasas(rz, xa, xb, opt = {}) {
   for (const lado of opt.lados ?? [-1, 1]) {
     let x = xa + rnd() * 3;
@@ -1030,7 +1031,8 @@ function ruaDeCasas(rz, xa, xb, opt = {}) {
       if (!livre(x, l.z0, w, dc * R)) { x += 1.5; continue; } // tenta um pouco mais adiante
       {
         reserva(x, l.z0, w, dc * R);
-        bloco(x, l.z0, wc, dc, rnd() < (opt.sobrado ?? 0.2) ? 2 : 1, rnd() < (opt.madeira ?? 0.15) ? 'b' : 'a', l.frente, { acesas: opt.acesas ?? 0.3 });
+        const and = rnd() < (opt.sobrado ?? 0.2) ? 2 : 1, est = rnd() < (opt.madeira ?? 0.15) ? 'b' : 'a'; // (na mesma ordem de antes: a cidade não muda)
+        CASAS.push({ rz, lado, x0: x, z0: l.z0, w, d: dc * R, andares: and, b: bloco(x, l.z0, wc, dc, and, est, l.frente, { acesas: opt.acesas ?? 0.3 }) });
         if (opt.cerca) for (let k = 0; k < wc * 2; k++) inst('n', 'fence_simple', x + 0.8 + k * R / 2, alt(x + k * R / 2, naFrente({ fz: l.fz, lado }, 2.4)), naFrente({ fz: l.fz, lado }, 2.4), 0, 0.5);
       }
       x += w + 2.5 + rnd() * (opt.espaco ?? 5);
@@ -1190,20 +1192,21 @@ function cidadeNova() {
     vagas.push({ x, z });
     inst('c', CARROS[i % CARROS.length], x, alt(x, z), z, lado < 0 ? Math.PI / 2 : -Math.PI / 2, 1);
   }
-  /* Casa de Augusto Lazzari (hoje do Osmar): o lote da quadra logo atrás da Delegacia, de frente para a Rua da Capela, com garagem separada.
-     O lote é achado sem sortear nada e a casa é feita com a semente guardada: o resto da cidade fica igual. */
-  const LZ = (() => { const w = 11.6, d = 2 * R, z0 = lote(S3, 1, 0, 2).z0; for (let k = 0; k <= 30; k++) for (const sg of k ? [-1, 1] : [1]) { const x0 = bri.cx - w / 2 + sg * k * 1.5; if (livre(x0, z0, w, d)) return { x0, z0, w, d }; } return null; })();
+  /* Casa de Augusto Lazzari (hoje do Osmar): a casa térrea da quadra logo atrás da Delegacia, de frente para a Rua da Capela, mais perto dela;
+     ganha uma garagem separada ao lado. Nada é sorteado aqui: o resto da cidade fica igual. */
+  const LZ = (() => { const cand = CASAS.filter(h => h.rz === S3 && h.lado === 1 && h.andares === 1).sort((a, b) => Math.abs(a.b.cx - bri.cx) - Math.abs(b.b.cx - bri.cx));
+    for (const h of cand) for (const sg of [1, -1]) { const gw = 4.6, gd = 5.6, gx0 = sg > 0 ? h.x0 + h.w + 0.6 : h.x0 - 0.6 - gw; if (livre(gx0, h.z0, gw, gd, 0.5)) return { h, gx0, gw, gz0: h.z0, gd }; }
+    return null; })();
   // árvores de quintal
   { const pinsU = [], folsU = [];
     for (let i = 0; i < 130; i++) { const x = -130 + rnd() * 220, z = -150 + rnd() * 88; if (!livre(x - 1.5, z - 1.5, 3, 3, 0.5)) continue; (rnd() < 0.4 ? pinsU : folsU).push([x, alt(x, z) - 0.1, z, 0.42 + rnd() * 0.22, rnd() * TAU]); }
-    const fora = a => !LZ || !(a[0] > LZ.x0 - 1 && a[0] < LZ.x0 + LZ.w + 1 && a[2] > LZ.z0 - 1 && a[2] < LZ.z0 + LZ.d + 1);
+    const fora = a => !LZ || !(a[0] > LZ.gx0 - 1 && a[0] < LZ.gx0 + LZ.gw + 1 && a[2] > LZ.gz0 - 1 && a[2] < LZ.gz0 + LZ.gd + 1);
     plantaArvores(scene, pinsU.filter(fora), folsU.filter(fora)); }
-  if (LZ) { const s0 = seed; reserva(LZ.x0, LZ.z0, LZ.w, LZ.d);
-    const casa = bloco(LZ.x0, LZ.z0, 2, 2, 1, 'a', '-z', { acesas: 0.5, semVaranda: true });
-    const gx = LZ.x0 + 2 * R + 0.3 + 2.3, gz = LZ.z0 + 2.8, gy = alt(gx, gz); // a garagem, separada da casa
-    caixa(gx, gy - 0.6, gz, 4.6, 3.3, 5.6, matConcreto); caixa(gx, gy + 2.7, gz, 4.9, 0.16, 5.9, matEscuro);
-    caixa(gx, gy, LZ.z0 - 0.03, 3.1, 2.4, 0.06, matMadeira);
-    L._osmar = { x: casa.cx, y: casa.y, z: LZ.z0 - 1.4 }; seed = s0; }
+  if (LZ) { reserva(LZ.gx0, LZ.gz0, LZ.gw, LZ.gd); // a garagem, separada da casa
+    const gx = LZ.gx0 + LZ.gw / 2, gz = LZ.gz0 + LZ.gd / 2, gy = alt(gx, gz);
+    caixa(gx, gy - 0.6, gz, LZ.gw, 3.3, LZ.gd, matConcreto); caixa(gx, gy + 2.7, gz, LZ.gw + 0.3, 0.16, LZ.gd + 0.3, matEscuro);
+    caixa(gx, gy, LZ.gz0 - 0.03, 3.1, 2.4, 0.06, matMadeira);
+    L._osmar = { x: LZ.h.b.cx, y: LZ.h.b.y, z: LZ.h.z0 - 1.4 }; }
 }
 
 function cemiterio() {
@@ -4396,13 +4399,15 @@ INT({
   },
 }); }
 
+/* câmeras de prédio pequeno: o corte de cada andar mais perto (de longe o telhado não some) */
+const camsPerto = (W, D, AND, extras = []) => [['Por fora', { pos: [W * 0.55, 6, D / 2 + 14], alvo: [0, 2, D / 2 + 1.5] }]].concat(AND.map(A => [A.nome, { pos: [0, A.y + 8.5, D * 0.42 + 2.5], alvo: [0, A.y + 1.2, -0.5], andar: A.y }]), extras);
 /* Casa de Augusto Lazzari (hoje do Osmar): térrea, na quadra atrás da Delegacia, com a garagem separada ao lado */
 { const AND = [AN('Térreo', 0, 2.9)];
 INT({
   id: 'c-lazzari', nome: 'Casa de Augusto Lazzari (atual residência de Osmar)', para: 'a casa de Augusto Lazzari', curto: 'Casa Lazzari', em: 'na casa de Augusto Lazzari', dica: 'térrea, garagem separada · atrás da Delegacia',
   nota: 'Casa térrea, entrada própria pela rua: sala, cozinha aberta, corredor, dois quartos e banheiro; a porta dos fundos dá para o quintal. Ao lado, separada da casa, a garagem, com prateleiras e caixas guardadas.',
   raio: 26,
-  cams: camsPredio(17, 9, AND, [['A garagem', { pos: [9.75, 2.6, 5.5], alvo: [9.75, 1, -2] }], ['O quintal', { pos: [0, 3, -7], alvo: [0, 0.5, -11] }]]),
+  cams: camsPerto(11, 9, AND, [['A garagem', { pos: [9.75, 2.6, 5.5], alvo: [9.75, 1, -2] }], ['O quintal', { pos: [0, 3, -7], alvo: [0, 0.5, -11] }]]),
   monta(c) {
     montaPredio(c, { w: 11, d: 9, raio: 26, venezianas: 0x5a4632, soco: 'concreto', socoCor: 0x9a958a, parede: CX.matTex('reboco_pintado', 3, 0.8, 0xe8e0cc), piso: CX.matTex('tabua', 4, 4, 0xa8865e), matRua: CX.matTex('calcamento', 10, 2), telhadoH: 1.7,
       andares: [Object.assign(AND[0], { comodos: [[-5.5, 0.5, 0.5, 4.5, 'sala'], [0.5, 0.5, 5.5, 4.5, 'cozinha', 'aberto'], [-5.5, -1, 5.5, 0.5, 'corredor'], [-5.5, -4.5, -1.2, -1, 'quarto'], [-1.2, -4.5, 2.8, -1, 'quarto'], [2.8, -4.5, 5.5, -1, 'banheiro', 'privado']],
@@ -4415,8 +4420,6 @@ INT({
   },
 }); }
 
-/* câmeras de prédio pequeno: o corte de cada andar mais perto (de longe o telhado não some) */
-const camsPerto = (W, D, AND, extras = []) => [['Por fora', { pos: [W * 0.55, 6, D / 2 + 14], alvo: [0, 2, D / 2 + 1.5] }]].concat(AND.map(A => [A.nome, { pos: [0, A.y + 8.5, D * 0.42 + 2.5], alvo: [0, A.y + 1.2, -0.5], andar: A.y }]), extras);
 /* ---------- os prédios de hoje que faltavam (Livro, Parte 5 §3.1 e §4): Bettin, padaria e rádio, bar e cancha, mercearia, casa do zelador ---------- */
 /* Casa dos Bettin: casa de colono, colada à pousada. Porão de pedra (adega), varanda na frente, galpão e parreira nos fundos */
 { const AND = [AN('Porão', -2.4, 2.3), AN('Térreo', 0, 3.0)];
