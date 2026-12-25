@@ -5219,7 +5219,7 @@ function colideCamera0(raiz) {
   COL.desejada.copy(camera.position); COL.tem = true;
   const d = COL.dir.subVectors(COL.desejada, alvo), dist = d.length();
   // parado e já assentado: não precisa testar de novo
-  if (COL.ultD && COL.ultD.equals(COL.desejada) && COL.ultA.equals(alvo) && COL.quer != null && Math.abs(COL.distMostrada - COL.quer) < 0.005 && !voo) { camera.position.copy(alvo).addScaledVector(d.divideScalar(dist || 1), COL.distMostrada); return; }
+  if (COL.ultD && COL.ultD.equals(COL.desejada) && COL.ultA.equals(alvo) && COL.quer != null && Math.abs(COL.distMostrada - COL.quer) < 0.005 && COL.lim === COL.quer && !voo) { camera.position.copy(alvo).addScaledVector(d.divideScalar(dist || 1), COL.distMostrada); return; }
   COL.ultD = (COL.ultD || new THREE.Vector3()).copy(COL.desejada); COL.ultA = (COL.ultA || new THREE.Vector3()).copy(alvo);
   if (dist < 0.4) { COL.distMostrada = dist; return; }
   d.divideScalar(dist);
@@ -5228,7 +5228,9 @@ function colideCamera0(raiz) {
      olhando a fachada. Puxar a câmera até o alvo a colocaria dentro da casa. */
   if (!COL.fA || COL.fA.p.distanceToSquared(alvo) > 0.01) COL.fA = { p: alvo.clone(), v: fechado(alvo, lista) };
   if (!COL.fD || COL.fD.p.distanceToSquared(COL.desejada) > 0.01) COL.fD = { p: COL.desejada.clone(), v: fechado(COL.desejada, lista) };
-  if (COL.fA.v && !COL.fD.v) { COL.distMostrada = dist; COL.quer = dist; return; }
+  const deFora = COL.fA.v && !COL.fD.v; // o alvo dentro da casa e a câmera fora: fica onde está (sem pular: passa pelo mesmo amaciamento)
+  let quer = dist;
+  if (!deFora) {
   /* a câmera desejada caiu dentro de uma casa e o alvo está fora: de dentro, as paredes não aparecem (só têm face para fora),
      então o teste "do que se vê" não pega. Aqui vale o teste físico: a primeira parede saindo do alvo. */
   let fisico = dist;
@@ -5246,13 +5248,19 @@ function colideCamera0(raiz) {
     const lo = livreAteCamera(COL.orig.clone(), d, dist, lista);
     if (lo >= livre0 - 1.5) livre = Math.min(livre, lo); // a borda da esfera só conta perto da câmera (não deixa a lente raspar a parede); uma lápide perto do alvo não puxa a câmera
   }
-  let quer = livre < dist ? Math.max(0.4, livre - r) : dist;
+  quer = livre < dist ? Math.max(0.4, livre - r) : dist;
   /* a câmera não fica dentro de uma casa (entrando por uma janela, por exemplo) quando o alvo está fora: chega mais perto até sair */
-  if (!COL.fA.v) { const pt = COL.orig; for (let i = 0; i < 24 && quer > 0.4; i++) { pt.copy(alvo).addScaledVector(d, quer); if (!fechado(pt, lista)) break; quer = Math.max(0.4, quer - 1); } }
+  if (!COL.fA.v) { const pt = COL.orig; for (let i = 0; i < 48 && quer > 0.4; i++) { pt.copy(alvo).addScaledVector(d, quer); if (!fechado(pt, lista)) break; quer = Math.max(0.4, quer - 0.5); } }
+  }
   COL.quer = quer;
-  // amaciar: aproxima na hora (para não mostrar o que está atrás da parede) e volta devagar
-  if (COL.distMostrada == null || voo) COL.distMostrada = quer;
-  else COL.distMostrada = quer < COL.distMostrada ? quer : COL.distMostrada + (quer - COL.distMostrada) * 0.12;
+  /* amaciar sem "pular": a câmera chega perto depressa, mas em poucos quadros (não num salto), e só volta a se afastar depois de
+     um instante livre (uma quina que o raio raspa não faz a câmera ir e voltar). Medido em tempo, não em quadros. */
+  const ag = performance.now(), dt = Math.min(0.1, Math.max(0.001, (ag - (COL.tq ?? ag - 16)) / 1000)); COL.tq = ag;
+  if (COL.lim == null || voo || quer <= COL.lim + 0.05) { COL.lim = quer; COL.limT = ag; } else if (ag - COL.limT > 250) COL.lim = quer;
+  const meta = Math.min(quer, COL.lim);
+  if (COL.distMostrada == null || voo) COL.distMostrada = meta;
+  else if (meta < COL.distMostrada) { const g = COL.distMostrada - meta; COL.distMostrada = g < 0.5 ? meta : COL.distMostrada - g * (1 - Math.exp(-dt * 22)); }
+  else COL.distMostrada += (meta - COL.distMostrada) * (1 - Math.exp(-dt * 6));
   camera.position.copy(alvo).addScaledVector(d, COL.distMostrada);
   // o chão debaixo da câmera mostrada (num morro entre o alvo e a câmera)
   const gm = chaoAqui(camera.position.x, camera.position.z); if (camera.position.y < gm + 0.45) camera.position.y = gm + 0.45;
