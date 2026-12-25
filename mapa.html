@@ -5015,7 +5015,7 @@ INT({
       for (const sx of [-1, 1]) { const b = pos.length / 3; for (let i = 0; i <= N; i++) { const z = ZA + (ZM - ZA) * i / N, h = hz(z), xt = sx * 4.5, xp = sx * (4.5 + 1.5 * h); pos.push(xt, h, z, xp, 0, z); uv.push(z / 3, h / 3, z / 3, -Math.hypot(1.5 * h, h) / 3 + h / 3); }
         for (let i = 0; i < N; i++) { const a = b + i * 2; if (sx > 0) idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); else idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
       const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gt.setIndex(idx); gt.computeVertexNormals();
-      const mt = CX.matTex('chao_terra', 1, 1, 0xb8a890); mt.side = THREE.DoubleSide; const tal = new THREE.Mesh(gt, mt); tal.receiveShadow = tal.castShadow = true; g.add(tal);
+      const mt = CX.matTex('barro_folhas', 1, 1, 0xc8c0b0); mt.side = THREE.DoubleSide; // talude de terra com mato ralo, como as manchas do chão em volta const tal = new THREE.Mesh(gt, mt); tal.receiveShadow = tal.castShadow = true; g.add(tal);
       /* o cascalho da rampa, emendado com o da estrada */
       const len = Math.hypot(ZA - ZB, H), rp = new THREE.Mesh(new THREE.PlaneGeometry(9, len), matCasc(4.5, len / 2)); rp.rotation.x = -Math.PI / 2 + Math.atan2(H, ZA - ZB); rp.position.set(0, H / 2 + 0.01, (ZA + ZB) / 2); rp.receiveShadow = true; g.add(rp);
       /* pedrinhas soltas no pé dos taludes */
@@ -5036,7 +5036,10 @@ INT({
     CX.caixa(g, 70, 26, 6, 0, -2, -58, CX.matTex('concreto', 18, 7, 0xbab6ab));
     { const jm = new THREE.MeshStandardMaterial({ color: 0x6e6a62, roughness: 1 }); for (let y = 1.5; y < 24; y += 2.5) { const j = CX.caixa(g, 70, 0.05, 0.04, 0, y, ZM + 0.02, jm, 0, false); j.receiveShadow = false; }
       for (let x = -30; x <= 30; x += 10) CX.caixa(g, 0.05, 26, 0.04, x, -2, ZM + 0.02, jm, 0, false);
-      CX.caixa(g, 1.4, 2.4, 0.08, -3.2, H, ZM + 0.04, new THREE.MeshStandardMaterial({ color: 0x3a3f42, metalness: 0.5, roughness: 0.6 }), 0, false);
+      { const bat = new THREE.MeshStandardMaterial({ color: 0x8e8a80, roughness: 0.9 }), porta = new THREE.MeshStandardMaterial({ color: 0x47524f, metalness: 0.55, roughness: 0.5 });
+        CX.caixa(g, 1.7, 0.12, 0.25, -3.2, H + 2.4, ZM + 0.12, bat, 0, false); for (const dx of [-0.79, 0.79]) CX.caixa(g, 0.12, 2.4, 0.25, -3.2 + dx, H, ZM + 0.12, bat, 0, false);
+        CX.caixa(g, 1.46, 2.38, 0.06, -3.2, H, ZM + 0.05, porta, 0, false); CX.caixa(g, 0.06, 0.06, 0.12, -2.75, H + 1.1, ZM + 0.12, new THREE.MeshStandardMaterial({ color: 0xc8c8c0, metalness: 0.8, roughness: 0.3 }), 0, false);
+        for (let k = 0; k < 4; k++) CX.caixa(g, 1.46, 0.02, 0.07, -3.2, H + 0.4 + k * 0.55, ZM + 0.06, new THREE.MeshStandardMaterial({ color: 0x3a4341, metalness: 0.5, roughness: 0.6 }), 0, false); }
       const pl = CX.texto(['GALERIA DE DRENAGEM'], 1.6, 0.26, { fundo: '#f0e8c8', cor: '#2a2a2a', borda: false, fonte: 40 }); pl.position.set(-3.2, H + 2.75, ZM + 0.06); g.add(pl); }
     /* a caixa do mecanismo da comporta: armário de aço, o volante e o fuso subindo pelo trilho na parede */
     { const verde = new THREE.MeshStandardMaterial({ color: 0x56664f, metalness: 0.45, roughness: 0.55 }), aco = new THREE.MeshStandardMaterial({ color: 0x8a8f92, metalness: 0.7, roughness: 0.35 });
