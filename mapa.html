@@ -1554,14 +1554,17 @@ function poeTex(s) {
   s.rot.position.y = s.deitado ? 0.6 : 0.08 + s.H + 0.12;
 }
 /* ---------- sigilos desenhados no mapa (mesa/sigilos): todos veem, no lugar, encostados na superfície mais perto ----------
-   (o significado fica na nota do mestre; aqui só o desenho, em traço de carvão: no escuro, só aparece com luz) */
+   (o significado fica na nota do mestre; aqui só o desenho, em giz com borda de fuligem) */
 const SIG = new Map(); // id -> { assin, mesh }
 const sigPronto = cn => ehCen(cn) ? !!(CEN[cn] && CEN[cn].pronto) : cn === 'mata' ? mataPronta : cn === 'estrada' ? estrPronta : cn !== 'sonho';
 function sigSuperficie(cn, p) {
   const raiz = grupoMarc(cn), topo = ehCen(cn) ? CEN[cn].cena : raiz; topo.updateMatrixWorld(true);
   /* todas as superfícies do cenário, até as do andar que o corte escondeu agora (o sigilo fica lá de qualquer jeito) */
   const lista = []; raiz.traverse(o => { if (!o.isMesh || o.userData.semColisao || o.userData.sigilo || o === agua || o === chao) return; for (let q = o; q; q = q.parent) if (q.userData && q.userData.standee) return;
-    const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m || m.visible === false || m.transparent || m.depthWrite === false || m.isSpriteMaterial) return; lista.push(o); });
+    const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m || m.visible === false || m.transparent || m.depthWrite === false || m.isSpriteMaterial) return;
+    /* maçaneta, parafuso, poste fino: pequeno demais para receber o desenho (o raio pegava a lateral e o sigilo ficava de perfil) */
+    if (!o.isInstancedMesh) { const b = new THREE.Box3().setFromObject(o), t = b.getSize(new THREE.Vector3()).toArray().sort((a, c) => c - a); if (t[1] < 0.4) return; }
+    lista.push(o); });
   const rc = new THREE.Raycaster(); let melhor = null, dirM = null;
   const tenta = (ds, lim, dy = 0) => { const o = p.clone(); o.y += dy; for (const d of ds) { const dv = new THREE.Vector3(...d).normalize(); rc.set(o, dv); rc.near = 0; rc.far = lim; const h = rc.intersectObjects(lista, false).find(x => x.face); if (h && (!melhor || h.distance < melhor.distance)) { melhor = h; dirM = dv; } } };
   /* parede, móvel ou porta mais perto (oito direções, um pouco acima e abaixo); se nada, o chão ou o teto */
