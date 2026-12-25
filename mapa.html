@@ -1553,11 +1553,52 @@ function poeTex(s) {
   s.mat.color.set(s.est === 'morto' && !propria ? 0x6e6e6e : s.est === 'ferido' && !propria ? 0xffbdb4 : s.est === 'pavor' && !propria ? 0xcdb9ff : 0xffffff);
   s.rot.position.y = s.deitado ? 0.6 : 0.08 + s.H + 0.12;
 }
+/* ---------- lanterna (item da ficha): o protagonista liga e um cone de luz sai da figura, para onde ela olha ---------- */
+const LANT = { cor: 0xfff0c8, ang: 0.42, alc: 15, h: 1.25 };
+let _lantTex = null;
+function lantTex() { // o feixe some na ponta: alfa forte perto da lanterna, nada no fim
+  if (_lantTex) return _lantTex;
+  const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#555'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
+  _lantTex = new THREE.CanvasTexture(c); return _lantTex;
+}
+function luzPeca(s, on) {
+  on = !!on; if (!!s.luz === on) return;
+  if (!on) { const g = s.luz; s.luz = null; g.parent && g.parent.remove(g); g.traverse(o => { if (o.isLight && o.shadow && o.shadow.map) o.shadow.map.dispose(); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); return; }
+  const g = new THREE.Group(); g.userData.semColisao = true;
+  const spot = new THREE.SpotLight(LANT.cor, 70, LANT.alc, LANT.ang, 0.45, 1.3); spot.position.set(0, LANT.h, 0.2);
+  const alvo = new THREE.Object3D(); alvo.position.set(0, 0.6, 6); g.add(alvo); spot.target = alvo;
+  spot.castShadow = !fraco; spot.shadow.mapSize.set(512, 512); spot.shadow.bias = -0.0008; spot.shadow.camera.near = 0.3; spot.shadow.camera.far = LANT.alc;
+  g.add(spot);
+  /* o feixe que se vê no ar: um cone translúcido com a ponta na lanterna, aberto para a frente (+z) e um pouco para baixo */
+  const L = 7, R = Math.tan(LANT.ang) * L, geo = new THREE.ConeGeometry(R, L, 28, 1, true); geo.translate(0, -L / 2, 0); geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ color: LANT.cor, alphaMap: lantTex(), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const feixe = new THREE.Mesh(geo, mat); feixe.position.set(0, LANT.h, 0.2); feixe.rotation.x = Math.atan2(LANT.h - 0.6, 6); feixe.renderOrder = 2; feixe.userData.semColisao = true; feixe.raycast = () => {};
+  const bulbo = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff6dd })); bulbo.position.set(0, LANT.h, 0.22); bulbo.raycast = () => {};
+  g.add(feixe, bulbo); g.rotation.y = s.face || 0; s.g.add(g); s.luz = g;
+}
+/* a ficha do protagonista tem lanterna no inventário? */
+function temLanterna(st) {
+  const S = window.parent.SV, fid = st.dados && st.dados.ficha, f = fid && S && S.F && S.F.lista().find(x => x && x.id === fid);
+  return !!(f && (f.itens || []).some(i => i && /lanterna/i.test(String(i.nome || '')) && (i.qtd ?? 1) > 0));
+}
+function cartaoLanterna(st) {
+  const on = !!(st.dados && st.dados.luz), tem = temLanterna(st), pode = PM.podeMover(st.id);
+  const d = abreCartao(`<div class="mk-t"><b>${esc(st.nome)}</b><span class="mk-dt">protagonista</span></div>
+    ${tem ? `<div class="mk-l">🔦 Lanterna ${on ? 'ligada' : 'desligada'}. O feixe sai da figura para onde ela olha: andar ou virar muda a direção.</div>` : '<div class="mk-l">Sem lanterna no inventário.</div>'}
+    ${tem && !pode ? '<div class="mk-d">O mestre travou esta peça: peça a ele para ligar.</div>' : ''}
+    <div class="lin">${tem && pode ? `<button class="btn" type="button" data-k="luz">${on ? 'Desligar a lanterna' : 'Ligar a lanterna'}</button><button class="btn" type="button" data-k="esq" title="Virar para a esquerda" aria-label="Virar para a esquerda">↺</button><button class="btn" type="button" data-k="dir" title="Virar para a direita" aria-label="Virar para a direita">↻</button>` : ''}<span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></div>`);
+  d.querySelector('[data-x]').onclick = fechaMarc;
+  d.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
+    if (k === 'luz') { fechaMarc(); const liga = !on; if (st.dados) st.dados.luz = liga ? 1 : undefined; luzPeca(st, liga); PM.editar(st.id, { luz: liga ? 1 : null }); }
+    else { st.face = (st.face || 0) + (k === 'esq' ? 1 : -1) * Math.PI / 4; st.rIn = Math.round(st.face * 100) / 100; PM.editar(st.id, { r: st.rIn }); } });
+}
 /* cada figura, a cada quadro: de pé, virada para a câmera, olhando para onde andou */
 function poseFigura(s, dx, dz) {
   const p = s.g.position;
   if (s.ult) { const mx = p.x - s.ult.x, mz = p.z - s.ult.z; if (mx * mx + mz * mz > 1e-5) s.face = Math.atan2(mx, mz); s.ult.x = p.x; s.ult.z = p.z; } else s.ult = { x: p.x, z: p.z };
   if (s.deitado) s.pivot.rotation.set(0, s.face, 0); else { s.pivot.rotation.set(0, Math.atan2(dx, dz), 0); s.card.rotation.x = 0; }
+  if (s.luz) s.luz.rotation.y = s.face || 0; // a lanterna aponta para onde a figura olha
   // respiração: o peito sobe e desce e o corpo balança de leve, com os pés no chão (cada figura no seu tempo; com medo, mais rápido)
   if (!s.deitado) {
     const t = performance.now() / 1000, f = s.fase ?? (s.fase = Math.random() * TAU), v = s.est === 'pavor' ? 2.6 : s.est === 'ferido' ? 2.1 : 1.5;
@@ -5109,7 +5150,7 @@ function loop() { if (!(PM && PM.pausado())) { frame(); soltaCamera(); } request
    Os sólidos usam uma árvore de colisão (three-mesh-bvh), então dá para testar as construções inteiras, inclusive as fundidas. */
 const COL = { ray: new THREE.Raycaster(), lista: new Map(), dir: new THREE.Vector3(), lado: new THREE.Vector3(), cima: new THREE.Vector3(), orig: new THREE.Vector3(),
   desejada: new THREE.Vector3(), tem: false, distMostrada: null, raio: 0.35, ligada: false /* o mestre não quer colisão da câmera com paredes (25/12); true religa */, caixa: new THREE.Box3(), tam: new THREE.Vector3() };
-if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { arrastaRaio(s, o, d) { ray.ray.origin.set(...o); ray.ray.direction.set(...d).normalize(); arrasto = s; arrastaNoCen(null); arrasto = null; return { x: s.g.position.x, y: s.g.position.y - 0.13, z: s.g.position.z, local: CEN[modoCen].andarLocal }; }, figura: (n, x, z, cn) => figura(n, '#c33', x, z, cn), encaixa: s => { encaixaNaJanela(s); return [+s.g.position.x.toFixed(2), +s.g.position.z.toFixed(2)]; }, camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
+if (/[?&]local\b/.test(location.search)) window.__mapaTeste = { arrastaRaio(s, o, d) { ray.ray.origin.set(...o); ray.ray.direction.set(...d).normalize(); arrasto = s; arrastaNoCen(null); arrasto = null; return { x: s.g.position.x, y: s.g.position.y - 0.13, z: s.g.position.z, local: CEN[modoCen].andarLocal }; }, figura: (n, x, z, cn) => figura(n, '#c33', x, z, cn), encaixa: s => { encaixaNaJanela(s); return [+s.g.position.x.toFixed(2), +s.g.position.z.toFixed(2)]; }, camera, controls, COL, solidosDa: r => solidosDa(r), colide: r => colideCamera(r), raiz: () => cenaAtiva(), CEN, constroiCen: id => constroiCen(id), entrar: id => entrarCen(id), conferePortas: id => liberaPortas(CEN[id], CEN[id]._livres, CEN[id].pegada), chao: (x, z) => chaoAqui(x, z), THREE, lanterna: { porId: () => porId, cartao: id => cartaoLanterna(porId.get(id)), luz: (id, on) => luzPeca(porId.get(id), on), tem: id => temLanterna(porId.get(id)) }, pistasCodigo: () => [...marcadores.map(m => ['remanso', m]), ...marcadoresM.map(m => ['mata', m])].map(([c, m]) => ({ cena: c, x: +m.position.x.toFixed(2), y: +(m.userData.y0 ?? m.position.y).toFixed(2), z: +m.position.z.toFixed(2), titulo: m.userData.titulo, texto: m.userData.texto })) }; // só no modo de teste local
 const cenaAtiva = () => (modoCen ? CEN[modoCen].cena : modoEstr ? estrCena : modoMata ? mataCena : modoRem ? remCena : modoSonho ? sonho : scene);
 function chaoAqui(x, z, yh) {
   if (modoCen) return CEN[modoCen].alt(x, z, yh ?? camera.position.y - 1.0);
@@ -5330,6 +5371,7 @@ function sincPecas(ps) {
     estadoFig(s, p.estado);
     if (!!p.costas !== !!s.costas && Date.now() - (s.viradoEm || 0) > 1500) s.costas = !!p.costas; // de costas ou de frente: quem virou foi a rodinha
     s.dados = p;
+    luzPeca(s, !!p.luz);
     s.mat.opacity = p.visivel === false ? 0.5 : 1;
     /* marcador do mestre: o NPC está dentro de um prédio, fora da cidade ou numa casa sem ponto no mapa */
     const mk = p.dentro ? '⌂ ' : p.ausente ? '✈ ' : p.semPonto ? '? ' : '';
@@ -5780,7 +5822,7 @@ function iniciaMarcadores(gm) {
       MARC.modo = null; MARC.alvoMover = null; avisoMarc(null); return;
     }
     const h = marcadorClicado(e);
-    if (!h) { if (gm) { const st = pegar(e); if (st && st.dados && st.dados.tipo !== 'pj') { cartaoNPC(st); return; } } if (gm && cenaAqui() === 'vale') { const pt = pontoClicado(e), pr = pt && portaPerto(pt.x, pt.z); if (pr) cartaoPorta(pr); } return; }
+    if (!h) { { const st = pegar(e), eu = window.parent.SV && window.parent.SV.me && window.parent.SV.me.uid; if (st && st.dados && st.dados.tipo === 'pj' && (gm || (eu && st.dados.dono === eu))) { cartaoLanterna(st); return; } } if (gm) { const st = pegar(e); if (st && st.dados && st.dados.tipo !== 'pj') { cartaoNPC(st); return; } } if (gm && cenaAqui() === 'vale') { const pt = pontoClicado(e), pr = pt && portaPerto(pt.x, pt.z); if (pr) cartaoPorta(pr); } return; }
     if (h.tipo === 'pista' && gm) dlgPista(h.id);
     else if (h.tipo === 'objeto' && gm) dlgObjetoGM(h.id);
   });
