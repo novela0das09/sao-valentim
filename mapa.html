@@ -5259,7 +5259,7 @@ function colideCamera0(raiz) {
   if (COL.lim == null || voo || quer <= COL.lim + 0.05) { COL.lim = quer; COL.limT = ag; } else if (ag - COL.limT > 250) COL.lim = quer;
   const meta = Math.min(quer, COL.lim);
   if (COL.distMostrada == null || voo) COL.distMostrada = meta;
-  else if (meta < COL.distMostrada) { const g = COL.distMostrada - meta; COL.distMostrada = g < 0.5 ? meta : COL.distMostrada - g * (1 - Math.exp(-dt * 22)); }
+  else if (meta < COL.distMostrada) { const g = COL.distMostrada - meta; COL.distMostrada = g < 0.5 ? meta : COL.distMostrada - g * (1 - Math.exp(-dt * 16)); }
   else COL.distMostrada += (meta - COL.distMostrada) * (1 - Math.exp(-dt * 6));
   camera.position.copy(alvo).addScaledVector(d, COL.distMostrada);
   // o chão debaixo da câmera mostrada (num morro entre o alvo e a câmera)
