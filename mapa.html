@@ -1560,8 +1560,10 @@ const sigPronto = cn => ehCen(cn) ? !!(CEN[cn] && CEN[cn].pronto) : cn === 'mata
 function sigSuperficie(cn, p) {
   const raiz = grupoMarc(cn), topo = ehCen(cn) ? CEN[cn].cena : raiz; topo.updateMatrixWorld(true);
   const lista = solidosDa(raiz), rc = new THREE.Raycaster(); let melhor = null, dirM = null;
-  const tenta = (ds, lim) => { for (const d of ds) { const dv = new THREE.Vector3(...d); rc.set(p, dv); rc.near = 0; rc.far = lim; const h = rc.intersectObjects(lista, false).find(x => x.face); if (h && (!melhor || h.distance < melhor.distance)) { melhor = h; dirM = dv; } } };
-  tenta([[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]], 1.4); if (!melhor) tenta([[0, -1, 0], [0, 1, 0]], 1.2);
+  const tenta = (ds, lim, dy = 0) => { const o = p.clone(); o.y += dy; for (const d of ds) { const dv = new THREE.Vector3(...d).normalize(); rc.set(o, dv); rc.near = 0; rc.far = lim; const h = rc.intersectObjects(lista, false).find(x => x.face); if (h && (!melhor || h.distance < melhor.distance)) { melhor = h; dirM = dv; } } };
+  /* parede, móvel ou porta mais perto (oito direções, um pouco acima e abaixo); se nada, o chão ou o teto */
+  const H = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [1, 0, 1], [1, 0, -1], [-1, 0, 1], [-1, 0, -1]];
+  tenta(H, 1.4); if (!melhor) for (const dy of [0.4, -0.4]) tenta(H, 1.4, dy); if (!melhor) tenta(H, 2.6); if (!melhor) tenta([[0, -1, 0], [0, 1, 0]], 1.2);
   if (!melhor) return null;
   const m = new THREE.Matrix4(); if (melhor.object.isInstancedMesh && melhor.instanceId != null) { melhor.object.getMatrixAt(melhor.instanceId, m); m.premultiply(melhor.object.matrixWorld); } else m.copy(melhor.object.matrixWorld);
   const n = melhor.face.normal.clone().transformDirection(m); if (n.dot(dirM) > 0) n.negate(); // a face de trás: vira para o lado de onde o raio veio
