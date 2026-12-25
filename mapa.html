@@ -1573,7 +1573,7 @@ function sigSuperficie(cn, p) {
   if (!melhor) return null;
   const m = new THREE.Matrix4(); if (melhor.object.isInstancedMesh && melhor.instanceId != null) { melhor.object.getMatrixAt(melhor.instanceId, m); m.premultiply(melhor.object.matrixWorld); } else m.copy(melhor.object.matrixWorld);
   const n = melhor.face.normal.clone().transformDirection(m); if (n.dot(dirM) > 0) n.negate(); // a face de trás: vira para o lado de onde o raio veio
-  return { p: melhor.point.clone(), n };
+  return { p: melhor.point.clone(), n, obj: melhor.object };
 }
 function colocaSigilo(id, d) {
   const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = Math.max(+d.tam || 0, 0.65);
@@ -1596,7 +1596,10 @@ function colocaSigilo(id, d) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(tam * 512 / 432, tam * 512 / 432), mat); // a margem da borda não encolhe o desenho
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), sup.n); mesh.position.copy(sup.p).addScaledVector(sup.n, 0.012);
   mesh.renderOrder = 1; mesh.userData.semColisao = true; mesh.userData.sigilo = id; mesh.raycast = () => {};
-  grupoMarc(cn).add(mesh); return mesh;
+  grupoMarc(cn).add(mesh);
+  /* preso à parede onde foi desenhado: some junto com o andar que o corte esconde, em vez de ficar boiando */
+  if (sup.obj) { const alvo = sup.obj.isInstancedMesh ? sup.obj.parent : sup.obj; if (alvo) { mesh.updateMatrixWorld(true); alvo.updateMatrixWorld(true); alvo.attach(mesh); } }
+  return mesh;
 }
 function tiraSigilo(r) { if (r && r.mesh) { r.mesh.parent && r.mesh.parent.remove(r.mesh); r.mesh.geometry.dispose(); if (r.mesh.material.map) r.mesh.material.map.dispose(); r.mesh.material.dispose(); r.mesh = null; } }
 function colocaSigilos() { for (const [id, r] of SIG) if (!r.mesh && r.d && r.d.img && sigPronto(r.d.cena || 'vale')) { try { r.mesh = colocaSigilo(id, r.d); } catch (e) { console.warn('[sigilo ' + id + ']', e); r.d = null; } } }
