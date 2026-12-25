@@ -4971,7 +4971,20 @@ INT({
   cams: [['Portaria', { pos: [8, 5, 44], alvo: [0, 1, 30] }], ['Escritório técnico', { pos: [-16, 2, 18], alvo: [-16, 1, 12] }], ['Pátio de máquinas', { pos: [20, 12, 10], alvo: [6, 0, -10] }], ['Acesso à barragem', { pos: [0, 8, -20], alvo: [0, 6, -45] }]],
   monta(c) {
     const g = c.g; CX.nevoaEmVolta(c, g, 62, { mat: CX.matTex('chao_terra', 28, 28, 0xc8bcae) });
-    const pt = new THREE.Mesh(new THREE.PlaneGeometry(10, 110), CX.matTex('concreto', 3, 30, 0x8a8a82)); pt.rotation.x = -Math.PI / 2; pt.position.set(0, 0.008, -5); g.add(pt);
+    /* a estrada do canteiro: cascalho batido sobre a mesma terra do chão, com as bordas se desfazendo nela e as marcas dos pneus */
+    const TCasc = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 512; const k = cv.getContext('2d');
+      k.fillStyle = '#b3a690'; k.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 2200; i++) { k.fillStyle = `rgba(${90 + rnd() * 40},${80 + rnd() * 30},${64 + rnd() * 26},${0.06 + rnd() * 0.1})`; const x = rnd() * 512, y = rnd() * 512, r = 6 + rnd() * 26; k.beginPath(); k.ellipse(x, y, r, r * (0.5 + rnd() * 0.5), rnd() * 3, 0, TAU); k.fill(); }
+      const pedra = (x, y, r, a, cl) => { k.save(); k.translate(x, y); k.rotate(a); k.fillStyle = 'rgba(40,32,24,0.35)'; k.beginPath(); k.ellipse(r * 0.25, r * 0.3, r, r * 0.72, 0, 0, TAU); k.fill(); k.fillStyle = `rgb(${cl},${cl - 6},${cl - 16})`; k.beginPath(); k.ellipse(0, 0, r, r * 0.72, 0, 0, TAU); k.fill(); k.fillStyle = 'rgba(255,250,235,0.22)'; k.beginPath(); k.ellipse(-r * 0.25, -r * 0.25, r * 0.45, r * 0.28, 0, 0, TAU); k.fill(); k.restore(); };
+      for (let i = 0; i < 5200; i++) { const r = 1.2 + rnd() ** 2 * 4.5, x = rnd() * 512, y = rnd() * 512, a = rnd() * 3, cl = 118 + rnd() * 70 | 0; for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) if (x + dx > -10 && x + dx < 522 && y + dy > -10 && y + dy < 522) pedra(x + dx, y + dy, r, a, cl); }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })();
+    const borda = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 4; const k = cv.getContext('2d'), gr = k.createLinearGradient(0, 0, 128, 0);
+      gr.addColorStop(0, '#000'); gr.addColorStop(0.12, '#555'); gr.addColorStop(0.22, '#fff'); gr.addColorStop(0.78, '#fff'); gr.addColorStop(0.88, '#555'); gr.addColorStop(1, '#000'); k.fillStyle = gr; k.fillRect(0, 0, 128, 4); return new THREE.CanvasTexture(cv); })();
+    const matCasc = (rx, ry) => { const t = TCasc.clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, roughness: 1 }); };
+    { const m = matCasc(5.5, 40); m.alphaMap = borda; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2;
+      const pt = new THREE.Mesh(new THREE.PlaneGeometry(11, 80), m); pt.rotation.x = -Math.PI / 2; pt.position.set(0, 0.01, 10); pt.receiveShadow = true; pt.renderOrder = 1; g.add(pt);
+      const mr = CX.matTex('lama', 1, 24, 0x7a6e5e); mr.alphaMap = borda; mr.transparent = true; mr.opacity = 0.5; mr.depthWrite = false; mr.polygonOffset = true; mr.polygonOffsetFactor = -3;
+      for (const x of [-1.35, 1.35]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 80), mr); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.012, 10); r.receiveShadow = true; r.renderOrder = 2; g.add(r); } }
     const am = new THREE.MeshStandardMaterial({ color: 0xd8b020, roughness: 0.6 });
     // a portaria
     CX.anexo(c, g, -6.5, 29, 3, 3, { h: 2.7, parede: CX.matTex('reboco', 1, 1, 0xe0dcd0), portas: [{ lado: 'l', pos: 1.5, l: 0.9, h: 2.1 }], janelas: [{ lado: 's', pos: 1.5, l: 1.6 }, { lado: 'n', pos: 1.5, l: 1.6 }], tipo: 'vazio', placa: 'PORTARIA' }); CX.mesa(g, -5, 0, 30.5, 1.2, 0.5); CX.cadeira(g, -5, 0, 31.1, Math.PI);
@@ -4990,13 +5003,58 @@ INT({
     for (let i = 0; i < 16; i++) CX.caixa(g, 0.7, 0.25, 0.45, -6 + (i % 4) * 0.75, Math.floor(i / 4) * 0.25, -10, new THREE.MeshStandardMaterial({ color: 0xd8d0b8, roughness: 1 })); CX.tabuas(g, 1, 0, -11, 0, 14); for (let i = 0; i < 20; i++) { const v = CX.cil(g, 0.02, 0.02, 6, -6, 0.05 + (i % 4) * 0.05, -15 - Math.floor(i / 4) * 0.08, new THREE.MeshStandardMaterial({ color: 0x6a3a2a, metalness: 0.6 }), 4); v.rotation.x = Math.PI / 2; }
     // o pátio de máquinas e as estruturas de concreto
     CX.modelo(g, 'u', 'truck-grey', 14, 0, -10, 0.4, 1.2); CX.modelo(g, 'u', 'truck-green-cargo', 22, 0, -16, -0.3, 1.2); CX.modelo(g, 'c', 'truck', 26, 0, -6, Math.PI / 2, 1.3);
-    for (let i = 0; i < 6; i++) CX.caixa(g, 3, 2 + rnd() * 3, 3, -30 + i * 4.5, 0, -30, CX.matTex('concreto', 1, 1, 0xa8a49a)); for (let i = 0; i < 4; i++) { const t = CX.cil(g, 0.8, 0.8, 3, 16 + i * 2, 0, -26, CX.matTex('concreto', 1, 1, 0x9a9a92), 16); t.rotation.z = Math.PI / 2; t.position.y = 0.8; }
+    for (let i = 0; i < 6; i++) CX.caixa(g, 3, 2 + rnd() * 3, 3, -30 + i * 4.5, 0, -30, CX.matTex('concreto', 1, 1, 0xc9c5ba)); for (let i = 0; i < 4; i++) { const t = CX.cil(g, 0.8, 0.8, 3, 16 + i * 2, 0, -26, CX.matTex('concreto', 1, 1, 0x9a9a92), 16); t.rotation.z = Math.PI / 2; t.position.y = 0.8; }
     const guind = (x, z, ry, H = 26) => { const gg = new THREE.Group(); gg.position.set(x, 0, z); gg.rotation.y = ry; g.add(gg); CX.caixa(gg, 2.4, 0.8, 2.4, 0, 0, 0, CX.matTex('concreto', 1, 1, 0x9a9a92)); for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) CX.caixa(gg, 0.12, H, 0.12, dx, 0.8, dz, am); for (let k = 1; k < H / 2; k++) for (const r of [0, Math.PI / 2]) { const t = CX.caixa(gg, 1.7, 0.06, 0.06, 0, 0.8 + k * 2, 0, am, r, false); t.rotation.z = 0.9; }
       CX.caixa(gg, 22, 0.8, 0.8, 5, H + 0.8, 0, am); CX.caixa(gg, 2.4, 1.8, 1.4, -5, H - 0.6, 0, new THREE.MeshStandardMaterial({ color: 0x5a5e60, metalness: 0.4 })); CX.cil(gg, 0.02, 0.02, H - 6, 12, 6, 0, new THREE.MeshStandardMaterial({ color: 0x2a2a2a }), 4); CX.caixa(gg, 1.4, 1.2, 1.4, 12, 5, 0, CX.matTex('concreto', 1, 1, 0x9a9a92)); };
     guind(6, -20, 0.4); guind(-20, -28, -1.1, 30);
     // a estrada sobe para a barragem e some na névoa
-    const est = CX.caixa(g, 9, 0.4, 30, 0, 0, -45, CX.matTex('concreto', 3, 10, 0x8a8a82)); est.rotation.x = 0.14; est.position.y = 1.8; CX.caixa(g, 70, 26, 6, 0, -2, -58, CX.matTex('concreto', 20, 6, 0x9a9a92));
-    c.alt = (x, z) => (Math.abs(x) < 4.5 && z < -30 ? Math.min(7, (-30 - z) * 0.14) : 0);
+    /* o acesso à barragem: um aterro de terra com taludes de 1:1,5, o cascalho por cima, defensas metálicas dos dois lados
+       e, no pé da barragem, a plataforma de concreto com a caixa do mecanismo da comporta */
+    const H = 4.2, ZA = -30, ZB = -50, ZM = -55, hz = z => z >= ZA ? 0 : z <= ZB ? H : (ZA - z) / (ZA - ZB) * H;
+    { const pos = [], uv = [], idx = [], N = 26; // os dois taludes, com a textura no tamanho do mundo (sem esticar)
+      for (const sx of [-1, 1]) { const b = pos.length / 3; for (let i = 0; i <= N; i++) { const z = ZA + (ZM - ZA) * i / N, h = hz(z), xt = sx * 4.5, xp = sx * (4.5 + 1.5 * h); pos.push(xt, h, z, xp, 0, z); uv.push(z / 3, h / 3, z / 3, -Math.hypot(1.5 * h, h) / 3 + h / 3); }
+        for (let i = 0; i < N; i++) { const a = b + i * 2; if (sx > 0) idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); else idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gt.setIndex(idx); gt.computeVertexNormals();
+      const mt = CX.matTex('chao_terra', 1, 1, 0xb8a890); mt.side = THREE.DoubleSide; const tal = new THREE.Mesh(gt, mt); tal.receiveShadow = tal.castShadow = true; g.add(tal);
+      /* o cascalho da rampa, emendado com o da estrada */
+      const len = Math.hypot(ZA - ZB, H), rp = new THREE.Mesh(new THREE.PlaneGeometry(9, len), matCasc(4.5, len / 2)); rp.rotation.x = -Math.PI / 2 + Math.atan2(H, ZA - ZB); rp.position.set(0, H / 2 + 0.01, (ZA + ZB) / 2); rp.receiveShadow = true; g.add(rp);
+      /* pedrinhas soltas no pé dos taludes */
+      const pd = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.14, 0), new THREE.MeshStandardMaterial({ color: 0x8e8778, roughness: 1, flatShading: true }), 90), q = new THREE.Object3D();
+      for (let i = 0; i < 90; i++) { const z = ZA - 2 - rnd() * 23, h = hz(z), sx = rnd() < 0.5 ? -1 : 1, x = sx * (4.5 + 1.5 * h + rnd() * 1.6); q.position.set(x, 0.05, z); q.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); q.scale.setScalar(0.5 + rnd() * 1.3); q.updateMatrix(); pd.setMatrixAt(i, q.matrix); }
+      pd.receiveShadow = true; g.add(pd); }
+    /* a plataforma no pé da barragem */
+    const conc = CX.matTex('concreto', 3, 2, 0xc9c5ba);
+    CX.caixa(g, 14, H, ZB - ZM, 0, 0, (ZB + ZM) / 2, conc);
+    { const t = CX.caixa(g, 14.4, 0.18, ZB - ZM + 0.2, 0, H - 0.12, (ZB + ZM) / 2 + 0.1, CX.matTex('concreto', 4, 2, 0xb5b1a6)); t.receiveShadow = true; }
+    /* defensas: postes a cada 2 m e a lâmina acompanhando a subida */
+    const galv = new THREE.MeshStandardMaterial({ color: 0xb9bdbf, metalness: 0.65, roughness: 0.38 });
+    const defensa = (pts) => { for (let i = 0; i < pts.length; i++) { const [x, y, z] = pts[i]; CX.caixa(g, 0.12, 0.85, 0.12, x, y, z, galv);
+      if (i) { const [x0, y0, z0] = pts[i - 1], dx = x - x0, dy = y - y0, dz = z - z0, L = Math.hypot(dx, dy, dz), b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, L), galv);
+        b.position.set((x + x0) / 2, (y + y0) / 2 + 0.62, (z + z0) / 2); b.rotation.order = 'YXZ'; b.rotation.y = Math.atan2(dx, dz); b.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz)); b.castShadow = true; g.add(b); } } };
+    for (const sx of [-1, 1]) { const pts = []; for (let z = ZA - 1; z >= ZB - 0.01; z -= 2) pts.push([sx * 4.3, hz(z), z]); pts.push([sx * 4.3, H, ZB]); defensa(pts); defensa([[sx * 4.6, H, ZB + 0.15], [sx * 6.85, H, ZB + 0.15], [sx * 6.85, H, ZM + 0.3]]); }
+    /* a barragem: concreto com as juntas de concretagem e a porta da galeria */
+    CX.caixa(g, 70, 26, 6, 0, -2, -58, CX.matTex('concreto', 18, 7, 0xbab6ab));
+    { const jm = new THREE.MeshStandardMaterial({ color: 0x6e6a62, roughness: 1 }); for (let y = 1.5; y < 24; y += 2.5) { const j = CX.caixa(g, 70, 0.05, 0.04, 0, y, ZM + 0.02, jm, 0, false); j.receiveShadow = false; }
+      for (let x = -30; x <= 30; x += 10) CX.caixa(g, 0.05, 26, 0.04, x, -2, ZM + 0.02, jm, 0, false);
+      CX.caixa(g, 1.4, 2.4, 0.08, -3.2, H, ZM + 0.04, new THREE.MeshStandardMaterial({ color: 0x3a3f42, metalness: 0.5, roughness: 0.6 }), 0, false);
+      const pl = CX.texto(['GALERIA DE DRENAGEM'], 1.6, 0.26, { fundo: '#f0e8c8', cor: '#2a2a2a', borda: false, fonte: 40 }); pl.position.set(-3.2, H + 2.75, ZM + 0.06); g.add(pl); }
+    /* a caixa do mecanismo da comporta: armário de aço, o volante e o fuso subindo pelo trilho na parede */
+    { const verde = new THREE.MeshStandardMaterial({ color: 0x56664f, metalness: 0.45, roughness: 0.55 }), aco = new THREE.MeshStandardMaterial({ color: 0x8a8f92, metalness: 0.7, roughness: 0.35 });
+      CX.caixa(g, 1.9, 1.55, 1.0, 3.3, H, ZM + 0.5, verde);
+      CX.caixa(g, 0.8, 1.2, 0.03, 2.85, H + 0.18, ZM + 1.02, new THREE.MeshStandardMaterial({ color: 0x4c5a46, metalness: 0.45, roughness: 0.6 }), 0, false); CX.caixa(g, 0.8, 1.2, 0.03, 3.75, H + 0.18, ZM + 1.02, new THREE.MeshStandardMaterial({ color: 0x4c5a46, metalness: 0.45, roughness: 0.6 }), 0, false);
+      CX.caixa(g, 0.05, 0.22, 0.05, 3.22, H + 0.75, ZM + 1.05, aco, 0, false); CX.caixa(g, 0.05, 0.22, 0.05, 3.38, H + 0.75, ZM + 1.05, aco, 0, false);
+      CX.cil(g, 0.09, 0.09, 0.5, 3.3, H + 1.55, ZM + 0.5, aco, 10);
+      { const v = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 28), new THREE.MeshStandardMaterial({ color: 0xb8312a, metalness: 0.3, roughness: 0.5 })); v.rotation.x = Math.PI / 2; v.position.set(3.3, H + 2.08, ZM + 0.5); v.castShadow = true; g.add(v);
+        for (const a of [0, Math.PI / 3, 2 * Math.PI / 3]) { const r = CX.caixa(g, 0.84, 0.03, 0.03, 3.3, H + 2.065, ZM + 0.5, aco, a, false); } }
+      CX.cil(g, 0.06, 0.06, 9, 3.3, H + 2.1, ZM + 0.25, aco, 8);
+      for (const x of [2.55, 4.05]) CX.caixa(g, 0.14, 12, 0.12, x, H, ZM + 0.07, aco);
+      const fx = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.16), new THREE.MeshStandardMaterial({ map: (() => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 24; const k = cv.getContext('2d'); for (let i = -2; i < 20; i++) { k.fillStyle = i % 2 ? '#111' : '#e8c21c'; k.beginPath(); k.moveTo(i * 16, 24); k.lineTo(i * 16 + 12, 0); k.lineTo(i * 16 + 28, 0); k.lineTo(i * 16 + 16, 24); k.fill(); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })(), roughness: 0.7 }));
+      fx.position.set(3.3, H + 1.42, ZM + 1.035); g.add(fx);
+      const pl = CX.texto(['COMPORTA 1'], 0.9, 0.2, { fundo: '#f2f2ee', cor: '#1a1a1a', borda: false, fonte: 44 }); pl.position.set(3.3, H + 1.22, ZM + 1.04); g.add(pl); }
+    c.alt = (x, z) => { const ax = Math.abs(x);
+      if (z <= ZB && z >= ZM && ax < 7) return H;
+      if (z < ZA && z > ZM) { const h = hz(z); if (ax <= 4.5) return h; const t = h - (ax - 4.5) / 1.5; if (t > 0) return t; }
+      return 0; };
   },
 });
 
