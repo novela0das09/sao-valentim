@@ -1576,7 +1576,7 @@ function sigSuperficie(cn, p) {
   return { p: melhor.point.clone(), n, obj: melhor.object };
 }
 function colocaSigilo(id, d) {
-  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = Math.max(+d.tam || 0, 1.0);
+  const cn = d.cena || 'vale', x = +d.x, z = +d.z, tam = Math.max(+d.tam || 0, 1.2);
   const y = d.y != null ? +d.y : altC(cn, x, z) + (cn === 'mata' || cn === 'vale' || cn === 'remanso' ? 1.0 : 0.05);
   let sup = null;
   if (d.nx != null) sup = { p: new THREE.Vector3(x, y, z), n: new THREE.Vector3(+d.nx, +d.ny || 0, +d.nz || 0).normalize() };
