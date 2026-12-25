@@ -5537,7 +5537,7 @@ function aplicaCena(c) {
    (nem no código público, nem no banco). AZUL (objeto consumível): também só o mestre, em mestre/objetos. Quando um
    personagem acha e pega, o mestre entrega: uma troca atômica no banco garante que só uma ficha leva, e o item entra
    no inventário dela. */
-const MARC = { pistas: new Map(), objs: new Map(), verP: true, verO: true, modo: null, dlg: null, alvoMover: null };
+const MARC = { pistas: new Map(), objs: new Map(), verP: true, verO: true, verD: false, modo: null, dlg: null, alvoMover: null };
 const cenaMarc = () => modoCen ? modoCen : modoRem ? 'remanso' : modoSonho ? 'sonho' : cenaAqui();
 const grupoMarc = cn => cn === 'remanso' ? gRemanso : cn === 'sonho' ? gSonho : grupoCena(cn);
 const CAT_OBJ = { medicina: 'Medicina', utilidades: 'Utilidades', investigacao: 'Investigação', sobrevivencia: 'Sobrevivência', equipamentos: 'Equipamentos', municao: 'Munição', narrativo: 'Objeto narrativo', especial: 'Componente especial' };
@@ -5591,7 +5591,9 @@ function sincMarcadores() {
   for (const [id, o] of Object.entries(ps)) poeMarcador(MARC.pistas, id, o, e => {
     const k = (o.estado || 'escondida');
     if (e.k !== k) { e.g.clear(); e.g.add(pontoMarc(COR_P[k] || COR_P.escondida, 0.09)); e.g.children[0].position.y = 0.25; e.k = k; }
-    e.g.visible = MARC.verP;
+    /* já descoberta (ela ou outra versão do mesmo papel, meta.mesmo): some do mapa, salvo se o mestre pedir para ver */
+    const Dc = SVp() && SVp().docs, ach = Dc && Dc.descoberta ? !!Dc.descoberta(id) : k === 'descoberta';
+    e.g.visible = MARC.verP && (MARC.verD || !ach);
   });
   const os = Object.fromEntries(Object.entries(PM.objetos ? PM.objetos() : {}).filter(([, o]) => !naoPronto(o)));
   for (const [id, e] of [...MARC.objs]) if (!os[id]) { e.g.parent && e.g.parent.remove(e.g); MARC.objs.delete(id); }
@@ -5745,13 +5747,14 @@ function iniciaMarcadores(gm) {
       pn = document.createElement('div'); pn.className = 'marc-painel marc-dlg'; pn.style.top = '72px';
       pn.innerHTML = `<h3>Marcadores<span style="flex:1"></span><button class="btn" data-x type="button">Fechar</button></h3>
         <label><input type="checkbox" id="mk-p"${MARC.verP ? ' checked' : ''}> <span class="ponto" style="background:#ffc040;width:10px;height:10px;border-radius:50%"></span> Pistas (só você vê)</label>
+        <label style="margin-left:18px"><input type="checkbox" id="mk-d"${MARC.verD ? ' checked' : ''}> <span class="ponto" style="background:#8ad06a;width:10px;height:10px;border-radius:50%"></span> Já descobertas (e as outras versões do mesmo papel)</label>
         <label><input type="checkbox" id="mk-o"${MARC.verO ? ' checked' : ''}> <span class="ponto" style="background:#4aa3ff;width:10px;height:10px;border-radius:50%"></span> Objetos</label>
         <div class="lin"><button class="btn" id="mk-todos" type="button">Mostrar todos</button><button class="btn" id="mk-nenhum" type="button">Ocultar todos</button></div>
         <div class="lin"><button class="btn red" id="mk-np" type="button">+ Pista aqui</button><button class="btn red" id="mk-no" type="button">+ Objeto aqui</button></div>
         <p class="nota">Clique no botão e depois no lugar do cenário (chão, mesa, prateleira, gaveta). Clique num ponto para editar. Os jogadores só veem objetos "disponíveis"; pistas, nunca.</p>`;
       document.body.append(pn);
-      const aplica = () => { MARC.verP = pn.querySelector('#mk-p').checked; MARC.verO = pn.querySelector('#mk-o').checked; sincMarcadores(); };
-      pn.querySelector('#mk-p').onchange = aplica; pn.querySelector('#mk-o').onchange = aplica;
+      const aplica = () => { MARC.verP = pn.querySelector('#mk-p').checked; MARC.verD = pn.querySelector('#mk-d').checked; MARC.verO = pn.querySelector('#mk-o').checked; sincMarcadores(); };
+      pn.querySelector('#mk-p').onchange = aplica; pn.querySelector('#mk-d').onchange = aplica; pn.querySelector('#mk-o').onchange = aplica;
       pn.querySelector('#mk-todos').onclick = () => { pn.querySelector('#mk-p').checked = pn.querySelector('#mk-o').checked = true; aplica(); };
       pn.querySelector('#mk-nenhum').onclick = () => { pn.querySelector('#mk-p').checked = pn.querySelector('#mk-o').checked = false; aplica(); };
       pn.querySelector('#mk-np').onclick = () => { MARC.modo = 'pista'; avisoMarc('Clique onde fica a pista'); pn.remove(); };

@@ -300,6 +300,17 @@
      leitores, posse ou trechos já liberados. */
   /* sem nada para o jogador ler: nem texto, nem imagem, nem nota à mão (só o título e a nota do mestre) */
   function semTexto(p) { const d = obj(p && p.doc); return !(String(d.corpo || '').trim() || d.imagem || String(d.anotacoes || '').trim()); }
+  /* MESMO DOCUMENTO: pistas com o mesmo código em meta.mesmo (ex.: "PI-10") são um papel só (leitura rápida e atenta,
+     o mesmo objeto cadastrado duas vezes). Quando a mesa acha uma delas, nenhuma volta a aparecer: o mapa esconde o
+     marcador, a lista do mestre manda para "Já descobertos" e entregar outra do grupo não cria documento novo (o que ela
+     tem de diferente entra como trecho do documento que a mesa já tem). */
+  const codMesmo = p => String(obj(obj(p).meta).mesmo || '').trim().toUpperCase().replace(/\s+/g, '');
+  function irmas(pid) { const ps = pistas(), c = codMesmo(ps[pid]); return c ? Object.keys(ps).filter(k => k !== pid && codMesmo(ps[k]) === c) : []; }
+  const achadaSo = p => !!p && (p.estado === 'descoberta' || !!p.docId || !!p.revelada);
+  /* devolve o id da pista do grupo que já foi achada (ela mesma ou uma irmã), ou '' */
+  function descoberta(pid) { const ps = pistas(); if (achadaSo(ps[pid])) return pid; return irmas(pid).find(k => achadaSo(ps[k])) || ''; }
+  function docDoGrupo(pid) { const ps = pistas(); for (const k of [pid, ...irmas(pid)]) if (ps[k] && ps[k].docId) return ps[k].docId; return ''; }
+  const norm = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
   async function entregar(pid, o) {
     o = o || {};
     if (!SV.isGM) return null;
@@ -311,9 +322,10 @@
     if (res === 'falha' && !(essencial && m.falhaEntrega !== false)) { await registra(pid, '', 'encontrar', res, o.quem); SV.toast('Falhou: nada entregue.' + (p.resultados && p.resultados.falha ? ' Nota: ' + p.resultados.falha : '')); return null; }
     const ps = pjs(), quem = o.quem && ps.some(f => f.id === o.quem) ? o.quem : '';
     if (!o.grupo && !quem) { SV.toast('Escolha a personagem que recebe (ou marque o grupo todo).', 'err'); return null; }
-    const did = p.docId || SV.db.key(), t = Date.now();
+    const herdado = !p.docId ? docDoGrupo(pid) : '';
+    const did = p.docId || herdado || SV.db.key(), t = Date.now();
     let atual = null;
-    if (p.docId) { try { atual = await SV.db.get('docs/' + did); } catch (e) { SV.toast('Não deu para ler o documento já entregue (' + (e.code || e.message) + '). Nada foi gravado.', 'err'); return null; } }
+    if (p.docId || herdado) { try { atual = await SV.db.get('docs/' + did); } catch (e) { SV.toast('Não deu para ler o documento já entregue (' + (e.code || e.message) + '). Nada foi gravado.', 'err'); return null; } }
     let receb = {}; try { receb = obj(await SV.db.get('mestre/docs_receb/' + did)); } catch (e) {}
     const alvos = o.grupo ? ps.map(f => f.id) : [quem];
     const semJog = alvos.filter(fid => !(ps.find(f => f.id === fid) || {}).dono);
@@ -332,8 +344,14 @@
     up['mestre/pistas3d/' + pid + '/docId'] = did; up['mestre/pistas3d/' + pid + '/estado'] = 'descoberta';
     /* camadas que o sucesso alto ao encontrar já libera */
     const ja = obj(atual && atual.camadas);
+    /* outra pista do mesmo papel já foi entregue: o que esta tem de diferente vira um trecho do mesmo documento */
+    let trechoNovo = false;
+    if (herdado && atual) {
+      const c = String(obj(p.doc).corpo || '').trim(), cid = 'mesmo_' + pid;
+      if (c && !ja[cid] && !norm(atual.corpo).includes(norm(c))) { up['docs/' + did + '/camadas/' + cid] = { texto: c.slice(0, 4000), t }; trechoNovo = true; }
+    }
     if (res === 'alto') for (const [cid, c] of Object.entries(obj(p.camadas))) if (c && c.libera === 'alto' && !ja[cid]) { const cam = { texto: String(c.texto || '').slice(0, 4000), t }; if (nova) (nova.camadas ||= {})[cid] = cam; else up['docs/' + did + '/camadas/' + cid] = cam; }
-    if (atual && (novos.length || res === 'alto')) up['docs/' + did + '/mudou'] = t;
+    if (atual && (novos.length || res === 'alto' || trechoNovo)) up['docs/' + did + '/mudou'] = t;
     up['mestre/pistas_log/' + SV.db.key()] = { pid, did, etapa: 'encontrar', resultado: res, fid: quem, leitores: alvos.length, novos: novos.length, t };
     try { await SV.db.update('/', up); }
     catch (e) { const c = e.code || e.message; SV.toast('Não deu para entregar: ' + (/PERMISSION/i.test(c) ? 'o banco recusou a gravação (regras do Firebase).' : c) + ' Nada foi gravado.', 'err'); console.warn('[docs] entrega recusada', c); return null; }
@@ -341,6 +359,7 @@
     try { const v = obj(await SV.db.get('docs/' + did + '/leitores')); const falta = lu.filter(u => !v[u]); if (falta.length) { SV.toast('A entrega não ficou gravada para ' + falta.length + ' jogador(es). Tente de novo.', 'err'); return null; } } catch (e) {}
     const nomes = novos.map(nomeFicha).filter(Boolean);
     if (res === 'falha') SV.toast('Pista essencial: entregue mesmo com a falha. Cobre o custo' + (p.resultados && p.resultados.falhaConseq ? ': ' + p.resultados.falhaConseq : ' (tempo, PD ou atenção).'));
+    else if (herdado && atual) SV.toast('Já descoberto como "' + (atual.titulo || 'documento') + '": nada duplicado.' + (trechoNovo ? ' O que esta pista tem de diferente entrou como trecho do mesmo documento.' : '') + (nomes.length ? ' Agora também com ' + nomes.join(', ') + '.' : ''));
     else if (!novos.length) SV.toast('Já estava com ' + (alvos.length === 1 ? nomeFicha(alvos[0]) : 'todos') + '. Nada duplicado.');
     else SV.toast('Entregue: ' + instancia(p).titulo + ' → ' + nomes.join(', ') + '.');
     if (semJog.length) SV.toast(semJog.map(nomeFicha).join(', ') + ' ainda não tem jogador ligado à ficha: o recibo ficou, mas ninguém lê até ligar.', 'err');
@@ -420,7 +439,8 @@
       const rc = Object.entries(obj(p.docId && X.receb[p.docId])).sort((a, b) => a[1].t - b[1].t);
       const leit = inst ? Object.keys(obj(inst.leitores)).length : rc.length;
       const recibos = rc.length ? `<div class="dg-rec">Recebido por: ${rc.map(([fid, r]) => `<span title="${esc(VIA[r.via] || r.via || '')}">${esc(nomeFicha(fid) || r.nome || fid)} <time>${new Date(r.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time></span>`).join(' · ')}</div>` : '';
-      return `<div class="dg-p"><div class="dg-l"><b>${esc(resolve(p.titulo) || pid)}</b>
+      const ach = descoberta(pid), irm = codMesmo(p) ? irmas(pid) : [];
+      return `<div class="dg-p${ach ? ' dg-achada' : ''}"><div class="dg-l"><b>${esc(resolve(p.titulo) || pid)}</b>${irm.length ? `<span class="q-tag" title="${esc(irm.map(k => resolve((pistas()[k] || {}).titulo) || k).join(' · '))}">mesmo papel: ${esc(codMesmo(p))}</span>` : ''}${ach && ach !== pid ? `<span class="q-tag">já achado como ${esc(resolve((pistas()[ach] || {}).titulo) || ach)}</span>` : ''}
         <span class="q-tag">${esc(MODELOS[d.modelo] || (d.corpo ? 'documento' : 'sem documento'))}</span>${semTexto(p) ? '<span class="q-tag dg-branco" title="Sem texto para o jogador: não dá para entregar">em branco</span>' : ''}${m.classe ? `<span class="q-tag dg-${esc(m.classe)}">${esc(CLASSES[m.classe])}</span>` : ''}
         ${m.dt && (m.dt.encontrar || m.dt.interpretar) ? `<span class="q-tag">DT ${esc([m.dt.encontrar ? 'achar ' + m.dt.encontrar : '', m.dt.interpretar ? 'interpretar ' + m.dt.interpretar : '', m.dt.conhecimento ? 'conhecer ' + m.dt.conhecimento : ''].filter(Boolean).join(' · '))}</span>` : ''}
         <span class="q-tag">${esc(p.cena || 'vale')}</span><span class="q-tag">${inst || rc.length ? 'entregue · ' + leit + ' leitor(es)' : esc(p.estado || 'escondida')}</span></div>
@@ -435,7 +455,9 @@
       <div class="dg-topo"><button class="btn sm red" type="button" data-c="dg-nova">Nova pista com documento</button><button class="btn sm" type="button" data-c="dg-ex">${X.vista.ex ? 'Fechar exemplos' : 'Ver modelos (exemplos fora do cânone)'}</button></div>
       ${X.vista.ex ? `<div class="dg-ex">${EXEMPLOS.map((e, i) => `<button class="btn sm" type="button" data-c="dg-exv" data-i="${i}">${esc(MODELOS[e.modelo])}</button>`).join('')}</div>` : ''}
       ${ed === '__nova' ? editor('__nova', {}) : ''}
-      <div class="dg-lista">${ps.map(linha).join('') || '<p class="vazio">Nenhuma pista no mapa ainda.</p>'}</div>
+      ${(() => { const novas = ps.filter(([k]) => !descoberta(k)), achadas = ps.filter(([k]) => descoberta(k)), aberta = [X.vista.edit, X.vista.ent, X.vista.int].some(k => k && achadas.some(([a]) => a === k));
+        return `<div class="dg-lista">${novas.map(linha).join('') || '<p class="vazio">Nenhuma pista a descobrir.</p>'}</div>
+        ${achadas.length ? `<details class="dg-achadas"${aberta ? ' open' : ''}><summary>Já descobertos (${achadas.length}) <small>não aparecem de novo no mapa; contam também as outras versões do mesmo papel</small></summary><div class="dg-lista">${achadas.map(linha).join('')}</div></details>` : ''}`; })()}
       <details><summary>Registro de descobertas (${Object.keys(X.log).length})</summary><ol class="el-hist">${Object.values(X.log).sort((a, b) => b.t - a.t).slice(0, 40).map(l => `<li><time>${new Date(l.t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time> ${esc(resolve((pistas()[l.pid] || {}).titulo) || l.did || '')} · ${esc(l.etapa)} · <b>${esc(NOME_RES[l.resultado] || l.resultado)}</b>${l.fid ? ' · ' + esc(nomeFicha(l.fid)) : ''}${l.camadas ? ' · ' + l.camadas + ' trecho(s)' : ''}</li>`).join('')}</ol></details>
     </section>`;
   }
@@ -474,6 +496,7 @@
         <label>Classe (o jogador nunca vê)${sel('classe', Object.assign({ '': '—' }, CLASSES), m.classe || '')}</label>
         <label>Importância${sel('importancia', { '': '—', 1: 'Baixa', 2: 'Média', 3: 'Alta' }, String(m.importancia || ''))}</label>
         <label>Categoria investigativa<input name="categoria" value="${esc(m.categoria || '')}" placeholder="Ex.: 1979, a lista, o rádio"></label>
+        <label>Mesmo documento que <small>(código igual = um papel só; ex.: PI-10)</small><input name="mesmo" value="${esc(m.mesmo || '')}" placeholder="vazio = documento único"></label>
         <label>Estado${sel('estado', { escondida: 'Escondida', disponivel: 'Disponível', descoberta: 'Descoberta', indisponivel: 'Indisponível' }, p.estado || 'escondida')}</label>
         <label>Condições para encontrar<textarea name="condicoes" rows="2">${esc(m.condicoes || '')}</textarea></label>
         <label>Caminhos alternativos<textarea name="alternativas" rows="2">${esc(m.alternativas || '')}</textarea></label>
@@ -523,7 +546,7 @@
     if (arqF) { if (arqF.size > 200 * 1024) { SV.toast('Textura maior que 200 KB: reduza antes.', 'err'); return; } doc.fundo = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(arqF); }); }
     const arq = F.img && F.img.files && F.img.files[0];
     if (arq) { if (arq.size > 200 * 1024) { SV.toast('Imagem maior que 200 KB: reduza antes.', 'err'); return; } doc.imagem = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(arq); }); }
-    const meta = Object.assign({}, obj(p0.meta), { classe: v('classe'), importancia: n('importancia'), categoria: v('categoria'), condicoes: v('condicoes'), alternativas: v('alternativas'), codigos: v('codigos'), origem: v('origem'),
+    const meta = Object.assign({}, obj(p0.meta), { classe: v('classe'), importancia: n('importancia'), categoria: v('categoria'), condicoes: v('condicoes'), alternativas: v('alternativas'), codigos: v('codigos'), origem: v('origem'), mesmo: v('mesmo').toUpperCase(),
       depende: F.depende ? [...F.depende.selectedOptions].map(o => o.value) : [], guardavel: !!F.guardavel.checked, compartilhavel: !!F.compartilhavel.checked, removivel: !!F.removivel.checked, observacao: !!F.observacao.checked, falhaEntrega: !!F.falhaEntrega.checked,
       dt: { encontrar: n('dtE'), interpretar: n('dtI'), conhecimento: n('dtC'), pericia: v('pericia') } });
     const camadas = {};
@@ -599,6 +622,6 @@
   function gerir(pid, modo) { try { document.activeElement && document.activeElement.blur(); } catch (e) {} X.vista.edit = modo === 'ed' ? pid : ''; X.vista.ent = modo === 'ent' ? pid : ''; X.vista.int = modo === 'int' ? pid : ''; if (SV._) SV._.irAba('central'); if (SV.central && SV.central.ver) SV.central.ver('docs'); muda(); }
   SV.docs = { liga, gerir, abrir, entregarA, fechar, montaInvestigacao, desenhaInv, vistaGM, cliqueGM, mudaGM, entregar, interpretar, liberarCamada, aprovarPedido, importar, htmlDoc, MODELOS, CLASSES,
     /* para o cartão do marcador no mapa: entregar sem sair da cena */
-    pjs, ultimaRolagem, sugere, semTexto, recebidoPor: pid => { const p = pistas()[pid]; return Object.keys(obj(p && p.docId && X.receb[p.docId])); },
+    pjs, ultimaRolagem, sugere, semTexto, descoberta, irmas, docDoGrupo, recebidoPor: pid => { const p = pistas()[pid]; return Object.keys(obj(p && p.docId && X.receb[p.docId])); },
     daFicha: fid => Object.entries(X.docs).filter(([, d]) => tem(d, fid)).map(([did, d]) => ({ did, titulo: d.titulo, modelo: d.modelo, compartilhavel: d.compartilhavel, novo: !lido(did) })), _X: X };
 })();

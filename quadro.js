@@ -21,7 +21,7 @@
   /* todas as pistas: as do mapa e as soltas, com o que o quadro sabe delas */
   function pistas() {
     const out = [];
-    for (const [id, o] of Object.entries(SV.M.pistas3d ? SV.M.pistas3d() : {})) if (o) out.push({ id, onde: 'mapa', tit: titulo(o.titulo || o.texto), txt: resolve(o.texto), desc: o.estado === 'descoberta' || !!o.revelada, o });
+    for (const [id, o] of Object.entries(SV.M.pistas3d ? SV.M.pistas3d() : {})) if (o) out.push({ id, onde: 'mapa', tit: titulo(o.titulo || o.texto), txt: resolve(o.texto), desc: o.estado === 'descoberta' || !!o.revelada || !!(SV.docs && SV.docs.descoberta && SV.docs.descoberta(id)), o });
     for (const [id, o] of Object.entries(Q.d.soltas)) if (o) out.push({ id, onde: 'solta', tit: String(o.titulo || 'Pista sem título').slice(0, 90), txt: String(o.texto || ''), desc: !!o.revelada, o });
     for (const p of out) { const m = obj(Q.d.p[p.id]); p.conc = obj(m.conc); p.sabem = obj(m.sabem); p.falsa = !!m.falsa; p.nota = String(m.nota || ''); }
     return out.sort((a, b) => a.tit.localeCompare(b.tit));
