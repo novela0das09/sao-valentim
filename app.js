@@ -465,7 +465,7 @@
     onMuda(cb) { return ouve('fichas', () => cb(lista())); },
     jogadores() { return Object.entries(D.users).filter(([u]) => !ehGM(u)).map(([uid, x]) => ({ uid, nome: x.nome || 'Sem nome' })); },
     nomeDe,
-    salvar(fs) {
+    salvar(fs, apagadas) {
       const me = SV.me.uid, vistos = new Set();
       for (const f of fs) {
         if (!f || !f.id) continue;
@@ -473,8 +473,10 @@
         grava(f);
       }
       setTimeout(publicaPerfis, 0); setTimeout(avisaHabPerfil, 0);
-      for (const id of Object.keys(D.fichas)) {
-        if (vistos.has(id)) continue;
+      /* só apaga o que a página das fichas mandou apagar (botão "Apagar ficha"). Antes, toda ficha que faltasse na lista era
+         apagada: uma página antiga ou ainda carregando (noutra aba, noutro aparelho) levava junto as fichas que não conhecia. */
+      for (const id of Array.isArray(apagadas) ? apagadas : []) {
+        if (vistos.has(id) || !D.fichas[id]) continue;
         const f = D.fichas[id].f;
         if (!SV.isGM && f.dono !== me) continue;
         delete D.fichas[id]; delete enviado[id];
@@ -765,7 +767,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=94' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=52' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=53' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();

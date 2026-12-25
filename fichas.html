@@ -1830,6 +1830,7 @@ if (PONTE) { ritualDoMestre(); if (PONTE.onSegredos) PONTE.onSegredos(() => { if
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { S = null; }
 if (!S || !Array.isArray(S.fichas) || !S.fichas.length) S = { fichas: EXEMPLOS(), sel: null, hist: [], cena: { rodada: 0, sobre: false, fase: 0 } };
+const APAGADAS = new Set(); // fichas que o botão apagou: só estas o site apaga do banco
 if (PONTE) { S.fichas = JSON.parse(JSON.stringify(PONTE.lista())); S.hist = (S.hist || []).slice(0, 60); }
 S.sel ||= S.fichas[0]?.id;
 const UIS = { edit: false, aba: 'ficha', roll: null, res: null, apagar: null, mg: {}, modo: 'mesa', cr: null };
@@ -2463,7 +2464,7 @@ function renderFicha() {
           UIS.edit ? h('button', { class: 'mini', type: 'button', 'aria-label': 'Recarregar', onclick: () => { f.ferr[k] = max; salvar(); renderFicha(); } }, '↺') : null)
           : h('span', { style: { fontSize: '12px', color: 'var(--muted)' } }, 'uso livre'))))] : null);
   const notas = h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Anotações'), h('textarea', { class: 'notas', id: 'f-notas', 'aria-label': 'Anotações', placeholder: 'História, contatos, pistas, medos…', oninput: e => { f.notas = e.target.value; salvar(); } }, f.notas || ''));
-  const apagar = UIS.edit ? h('div', { class: 'row' }, h('button', { class: 'btn sm ghost', type: 'button', style: UIS.apagar === f.id ? { borderColor: 'var(--red)', color: 'var(--red)' } : null, onclick: () => { if (UIS.apagar === f.id) { S.fichas = S.fichas.filter(x => x.id !== f.id); if (!S.fichas.length && !PONTE) S.fichas = EXEMPLOS(); S.sel = S.fichas[0]?.id || null; UIS.apagar = null; UIS.edit = false; salvar(); renderTudo(); toast('Ficha apagada.'); } else { UIS.apagar = f.id; renderFicha(); setTimeout(() => { if (UIS.apagar === f.id) { UIS.apagar = null; renderFicha(); } }, 3000); } } }, UIS.apagar === f.id ? 'Toque de novo para apagar' : 'Apagar esta ficha')) : null;
+  const apagar = UIS.edit ? h('div', { class: 'row' }, h('button', { class: 'btn sm ghost', type: 'button', style: UIS.apagar === f.id ? { borderColor: 'var(--red)', color: 'var(--red)' } : null, onclick: () => { if (UIS.apagar === f.id) { APAGADAS.add(f.id); S.fichas = S.fichas.filter(x => x.id !== f.id); if (!S.fichas.length && !PONTE) S.fichas = EXEMPLOS(); S.sel = S.fichas[0]?.id || null; UIS.apagar = null; UIS.edit = false; salvar(); renderTudo(); toast('Ficha apagada.'); } else { UIS.apagar = f.id; renderFicha(); setTimeout(() => { if (UIS.apagar === f.id) { UIS.apagar = null; renderFicha(); } }, 3000); } } }, UIS.apagar === f.id ? 'Toque de novo para apagar' : 'Apagar esta ficha')) : null;
   // cada aba mostra só o que faz sentido junto; as mesmas peças de antes, organizadas
   const sec = SECOES.some(x => x[0] === UIS.sec) ? UIS.sec : 'personagem';
   const recursos = h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'PV, PD e medo'), h('div', { class: 'recursos' }, blocoRecurso(f, 'pv'), blocoRecurso(f, 'pd')), blocoDescanso(f));
@@ -4313,7 +4314,7 @@ function ponteSalvar(ja) {
       for (const e of novas) { if (!e.fid) { const q = S.fichas.find(f => f.nome === e.quem); if (q) e.fid = q.id; } PONTE.rolou(e); }
       /* o estado em palavras (morto, pavor, passos...) vai junto, para a central do mestre não precisar recalcular */
       for (const f of S.fichas) { try { f._cond = condicoes(f).map(c => c[0]); f._habN = (f.hab || []).map(k => (HAB[k] && HAB[k].nome) || k); f._ritN = (f.rit || []).map(k => (RITUAIS[k] && RITUAIS[k].nome) || k); f._est = estados(f).map(e => ({ n: e.nome, t: e.tom, c: e.curto, e: e.efeito, d: e.dura || '' })); } catch (e) {} }
-      PONTE.salvar(S.fichas);
+      PONTE.salvar(S.fichas, [...APAGADAS]); APAGADAS.clear();
       for (const f of S.fichas) sincronizado[f.id] = JSON.stringify(f);
       if (PONTE.isGM()) { const r = JSON.stringify({ regras: S.regras, habCustom: S.habCustom, vocCustom: S.vocCustom || {} }); if (r !== ultimaRegra) { ultimaRegra = r; PONTE.salvarRegras(r); } }
     } catch (e) { console.warn('[fichas] ponte', e); }
@@ -4665,7 +4666,7 @@ if (PONTE) {
         if (!confirmando) { UIS.apagarP = f.id; renderFicha(); setTimeout(() => { if (UIS.apagarP === f.id) { UIS.apagarP = null; renderFicha(); } }, 5000); return; }
         const nome = f.nome || 'Sem nome';
         UIS.apagarP = null; UIS.edit = false; UIS.roll = null; UIS.res = null;
-        S.fichas = S.fichas.filter(x => x.id !== f.id);
+        APAGADAS.add(f.id); S.fichas = S.fichas.filter(x => x.id !== f.id);
         S.sel = S.fichas[0]?.id || null;
         salvar(); ponteSalvar(true); renderTudo(); toast(nome + ' foi apagada.');
       } }, confirmando ? 'Confirmar: apagar ' + (f.nome || 'esta ficha') + '?' : 'Apagar ficha');
