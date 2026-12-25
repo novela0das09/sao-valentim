@@ -3508,12 +3508,15 @@ const relUsoLivre = f => (f.rel || []).reduce((a, r) => a + Math.max(0, (+r.pts 
 const relLivres = f => Math.max(0, (f.relBase ?? 3) - relUsoLivre(f));
 function relSessao() { const P = PTR(); try { return P && P.sessao ? P.sessao() : null; } catch (e) { return null; } }
 const relJaNaSessao = r => { const s = relSessao(); return s != null && (r.evo || []).some(e => e.por === 'gm' && e.d > 0 && e.s === s); };
+const NA_MESA = new Set(); // ids das fichas que a mesa mandou por último
 function pessoasRel(f) {
   const P = PTR(), gm = relMestre();
   let pjs = [], npcs = [];
   if (P && !gm) {
     pjs = (P.outros ? P.outros() : []).map(x => ({ id: x.id, nome: x.nome, sub: x.jogador }));
-    for (const x of S.fichas) if ((x.papel || 'pj') === 'pj' && (!f || x.id !== f.id)) pjs.push({ id: x.id, nome: x.nome, sub: 'também seu' });
+    /* só as outras fichas suas que estão na mesa: rascunho velho guardado só neste navegador ("Novo", "teste") não vira vínculo */
+    const ja = new Set(pjs.map(p => p.id));
+    for (const x of S.fichas) if ((x.papel || 'pj') === 'pj' && (!f || x.id !== f.id) && NA_MESA.has(x.id) && !ja.has(x.id)) pjs.push({ id: x.id, nome: x.nome, sub: 'também seu' });
     npcs = (P.npcsConhecidos ? P.npcsConhecidos() : []).map(x => ({ id: x.id, nome: x.nome, sub: x.ocupacao }));
   } else {
     pjs = S.fichas.filter(x => (x.papel || 'pj') === 'pj' && (!f || x.id !== f.id)).map(x => ({ id: x.id, nome: x.nome, sub: P && x.dono ? String(P.nomeDe(x.dono)).split(' ')[0] : '' }));
@@ -4333,6 +4336,7 @@ function ponteSalvar(ja) {
 function recebe(l) {
   l = JSON.parse(JSON.stringify(l || []));
   const ids = new Set(l.map(f => f.id));
+  NA_MESA.clear(); for (const id of ids) NA_MESA.add(id);
   let mudou = false;
   for (const nf of l) {
     const js = JSON.stringify(nf), atual = S.fichas.find(f => f.id === nf.id);
