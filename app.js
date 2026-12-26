@@ -774,7 +774,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=115' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=55' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=56' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
@@ -813,7 +813,20 @@
         else if (k === 'ficha') SV.F.abrir(b.dataset.id);
         else if (k === 'doc') SV.F.abrirDoc(b.dataset.id);
         else if (k === 'per') { SV.ls.set('bf.todas', !SV.ls.get('bf.todas', false)); barraFicha(); }
+        else if (k === 'modo') { if (b.dataset.m !== 'notas') bfLargaNota(); SV.ls.set('bf.modo', b.dataset.m === 'notas' ? 'notas' : 'ficha'); barraFicha(); }
+        else if (k === 'nnova') { const id = novaN({ cat: '' }); SV.ls.set('bf.nota', id); barraFicha(); const t = $('#bf-ntit'); if (t) t.focus(); }
+        else if (k === 'nabre') { SV.ls.set('bf.nota', b.dataset.id); barraFicha(); const t = $('#bf-ntxt'); if (t) { t.focus(); t.selectionStart = t.selectionEnd = t.value.length; } }
+        else if (k === 'nvolta') { bfLargaNota(); barraFicha(); }
+        else if (k === 'ncaderno') { const id = SV.ls.get('bf.nota', null); descarregaN(); irAba('notas'); if (id && N.lista[id]) abreN(id); }
       });
+      bf.addEventListener('input', e => {
+        const id = SV.ls.get('bf.nota', null); if (!id || !N.lista[id]) return;
+        if (e.target.id === 'bf-ntit') mexeN(id, { titulo: e.target.value });
+        else if (e.target.id === 'bf-ntxt') mexeN(id, { texto: e.target.value });
+        else return;
+        if (aba === 'notas') desenhaListaN();
+      });
+      bf.addEventListener('focusout', () => setTimeout(() => { if (!bf.contains(document.activeElement)) descarregaN(); }, 0));
       bf.addEventListener('change', e => { if (e.target.id === 'bf-sel') { SV.ls.set('bf.sel', e.target.value); barraFicha(); } });
     }
     tg.hidden = false;
@@ -822,6 +835,15 @@
     sec.classList.toggle('bf-aberta', aberta); bf.hidden = !aberta;
     if (!aberta) return;
     const f = fs.find(x => x.id === SV.ls.get('bf.sel', '')) || fs[0];
+    const modo = SV.ls.get('bf.modo', 'ficha') === 'notas' ? 'notas' : 'ficha';
+    const abasBf = `<div class="bf-abas" role="tablist" aria-label="O que ver na barra">${[['ficha', 'Ficha'], ['notas', 'Anotações']].map(([m, n]) => `<button type="button" role="tab" data-bf="modo" data-m="${m}" aria-selected="${modo === m}" class="${modo === m ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    if (modo === 'notas') {
+      /* escrevendo na barra: o desenho espera, para não perder o cursor nem o que acabou de digitar */
+      const ae = document.activeElement;
+      if (ae && bf.contains(ae) && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && bf.querySelector('.bf-n')) return;
+      bf.innerHTML = `<div class="bf-cab"><div class="bf-nm"><b>Anotações</b><small>Seu caderno, o mesmo da aba Anotações. Só você vê.</small></div><button type="button" class="bf-x" data-bf="fechar" aria-label="Fechar a barra">×</button></div>${abasBf}<div class="bf-c bf-n">${bfNotas()}</div>`;
+      statusN(); return;
+    }
     const dado = d => `<span class="bf-d">${esc(d || 'd4')}</span>`;
     const barra = (n, o, cls) => { const v = +((o || {}).v) || 0, m = Math.max(1, +((o || {}).m) || 0); return `<div class="bf-bar ${cls}"><div class="bf-bar-t"><b>${n}</b><span>${v} / ${m}</span></div><div class="bf-bar-f"><i style="width:${Math.max(0, Math.min(100, v / m * 100))}%"></i></div></div>`; };
     const todas = !!SV.ls.get('bf.todas', false);
@@ -844,6 +866,7 @@
         <div class="bf-nm">${fs.length > 1 ? `<select id="bf-sel" aria-label="Personagem">${fs.map(x => `<option value="${esc(x.id)}"${x.id === f.id ? ' selected' : ''}>${esc(x.nome || 'Sem nome')}</option>`).join('')}</select>` : `<b>${esc(f.nome || 'Sem nome')}</b>`}<small>${esc(sub)}</small></div>
         <button type="button" class="bf-x" data-bf="fechar" aria-label="Fechar o resumo">×</button>
       </div>
+      ${abasBf}
       <div class="bf-c">
         ${barra('PV', f.pv, 'pv')}${barra('PD', f.pd, 'pd')}
         ${cond.length ? `<div class="bf-cond">${cond.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
@@ -862,6 +885,22 @@
         <button type="button" class="ic bf-abrir" data-bf="ficha" data-id="${esc(f.id)}">Abrir a ficha completa</button>
       </div>`;
     const c = bf.querySelector('.bf-c'); if (c && rolou) c.scrollTop = rolou;
+  }
+  /* caderno na barra: lista e editor simples, gravando pelo mesmo caminho da aba Anotações (mexeN / novaN) */
+  function bfLargaNota() {
+    const id = SV.ls.get('bf.nota', null);
+    if (id && N.lista[id] && vaziaN(N.lista[id])) apagaN(id); else descarregaN();
+    SV.ls.set('bf.nota', null);
+  }
+  function bfNotas() {
+    const id = SV.ls.get('bf.nota', null), n = id && N.lista[id];
+    if (n) return `<div class="bf-nbar"><button type="button" class="bf-mais" data-bf="nvolta">← Todas</button><span class="n-status" id="bf-nstatus" aria-live="polite"></span></div>
+      <input class="bf-ntit" id="bf-ntit" placeholder="Título" aria-label="Título da anotação" autocomplete="off" value="${esc(n.titulo || '')}">
+      <textarea class="bf-ntxt" id="bf-ntxt" placeholder="Escreva aqui: pistas, nomes, lugares, teorias, o que o mestre contou…" aria-label="Texto da anotação">${esc(n.texto || '')}</textarea>
+      <button type="button" class="bf-mais" data-bf="ncaderno">Abrir na aba Anotações</button>`;
+    const ns = Object.entries(N.lista).filter(([, x]) => x && !vaziaN(x)).sort((a, b) => (!!b[1].fixa - !!a[1].fixa) || (b[1].t || 0) - (a[1].t || 0));
+    return `<button type="button" class="btn red sm bf-nnova" data-bf="nnova">+ Nova anotação</button>
+      ${ns.length ? `<ul class="bf-l bf-nl">${ns.map(([k, x]) => `<li><button type="button" data-bf="nabre" data-id="${esc(k)}"><b>${esc(x.titulo || String(x.texto || '').trim().split(/\n/)[0].slice(0, 60) || 'Sem título')}</b><small>${esc([x.fixa ? 'fixada' : '', x.cat, dataHora(x.t)].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul>` : '<p class="bf-v">Nenhuma anotação ainda. O que escrever aqui também aparece na aba Anotações.</p>'}`;
   }
   ouve('fichas', () => barraFicha()); ouve('docs', () => barraFicha()); ouve('arquivo', () => barraFicha());
 
@@ -1254,6 +1293,7 @@
     }
     N.lista = out; guardaN();
     desenhaNotas(); desenhaRapida();
+    if (SV.ls.get('bf.modo', 'ficha') === 'notas') barraFicha();
   }
   const agendaN = (id, ms = 700) => { clearTimeout(N.timers[id]); N.timers[id] = setTimeout(() => enviaN(id), ms); };
   function enviaN(id) {
@@ -1282,7 +1322,7 @@
   function statusN(erro) {
     const pend = Object.keys(N.timers).length || Object.keys(N.voo).length;
     const txt = N.acesso === false ? 'Salva neste navegador' : erro ? 'Sem conexão: guardada neste navegador' : pend ? 'Salvando…' : 'Salva';
-    for (const el of [$('#n-status'), $('#nr-status')]) { if (!el) continue; el.textContent = txt; el.classList.toggle('ok', !pend && N.acesso !== false && !erro); }
+    for (const el of [$('#n-status'), $('#nr-status'), $('#bf-nstatus')]) { if (!el) continue; el.textContent = txt; el.classList.toggle('ok', !pend && N.acesso !== false && !erro); }
   }
   function apagaN(id) {
     clearTimeout(N.timers[id]); delete N.timers[id];

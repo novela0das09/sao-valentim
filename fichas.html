@@ -557,6 +557,10 @@ button.pill:hover { border-color: var(--red); }
 .tf-trilha .seg i { width: 12px; height: 8px; transform: skewX(-22deg); border: 1px solid var(--gold); }
 .tf-trilha .seg i.on { background: var(--gold); box-shadow: 0 0 5px color-mix(in srgb, var(--gold) 70%, transparent); }
 .tf-trilha.arm .seg i { border-color: #7fa7c9; } .tf-trilha.arm .seg i.on { background: #7fa7c9; box-shadow: none; }
+.tf-trilha-g { display: inline-flex; align-items: center; gap: 6px; }
+.tf-mx { display: inline-flex; gap: 2px; }
+.tf-mx .mini { width: 20px; height: 20px; font-size: 13px; line-height: 1; padding: 0; }
+.tf-mx .mini:disabled { opacity: .35; cursor: default; }
 .cond { animation: condEntra .3s ease-out; display: inline-flex; align-items: center; gap: 5px; }
 .cond::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .cond.pavor { box-shadow: 0 0 8px rgba(142, 107, 191, .35); }
@@ -2305,8 +2309,20 @@ function topoFicha(f, nomeRow) {
 function trilhasTopo(f) {
   const out = [], tr = (rot, v, m, cls, tit) => h('span', { class: 'tf-trilha ' + cls, title: tit || rot + ': ' + v + ' de ' + m, role: 'meter', 'aria-label': rot, 'aria-valuemin': 0, 'aria-valuemax': m, 'aria-valuenow': v }, rot, h('span', { class: 'seg' }, Array.from({ length: m }, (_, i) => h('i', { class: i < v ? 'on' : '' }))));
   if (f.armadura && +f.armadura.m) out.push(tr('Armadura', +f.armadura.v || 0, Math.min(10, +f.armadura.m), 'arm'));
-  if (temHab(f, 'impeto') && RG.impetoMax) out.push(tr('Ímpeto', f.impeto || 0, RG.impetoMax, 'imp'));
-  if (temHab(f, 'avaliacao')) out.push(tr('Análise', f.banco || 0, 4, 'ana', 'Marcadores de análise: ' + (f.banco || 0) + ' de 4'));
+  /* o jogador acerta à mão: o teste pode não ter passado pela mesa de dados (outra DT, pedido do mestre) */
+  const mx = (rot, menos, mais, t1, t2) => h('span', { class: 'tf-mx' },
+    h('button', { class: 'mini', type: 'button', 'aria-label': t1, title: t1, disabled: menos ? null : true, onclick: menos || null }, '−'),
+    h('button', { class: 'mini', type: 'button', 'aria-label': t2, title: t2, disabled: mais ? null : true, onclick: mais || null }, '+'));
+  if (temHab(f, 'impeto') && RG.impetoMax) { const v = f.impeto || 0;
+    out.push(h('span', { class: 'tf-trilha-g' }, tr('Ímpeto', v, RG.impetoMax, 'imp'), mx('Ímpeto',
+      v > 0 ? () => { f.impeto = Math.max(0, v - 1); salvar(); renderTudo(); } : null,
+      v < RG.impetoMax ? () => { f.impeto = Math.min(RG.impetoMax, v + 1); salvar(); renderTudo(); toast('Ímpeto: ' + f.impeto + ' de ' + RG.impetoMax + '.'); } : null,
+      'Tirar 1 espaço de Ímpeto', 'Encher 1 espaço de Ímpeto (falhou num teste)'))); }
+  if (temHab(f, 'avaliacao')) { const v = f.banco || 0, alpha = RG.hab === 'alpha', mxA = alpha ? 2 : 4;
+    out.push(h('span', { class: 'tf-trilha-g' }, tr('Análise', v, mxA, 'ana', 'Marcadores de análise: ' + v + ' de ' + mxA), alpha ? null : mx('Análise',
+      v > 0 ? () => { f.banco = Math.max(0, v - 1); salvar(); renderTudo(); } : null,
+      v < 4 ? () => { f.banco = Math.min(4, v + 2); salvar(); renderTudo(); toast('Análise: +2 marcadores (' + f.banco + '/4).'); } : null,
+      'Tirar 1 marcador de análise', 'Analisar (1 ação): +2 marcadores'))); }
   return out;
 }
 const ICO_SEC = { personagem: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', combate: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/>', habilidades: '<path d="M12 3l2.2 5.6L20 9l-4.5 3.8L17 19l-5-3.2L7 19l1.5-6.2L4 9l5.8-.4z"/>', inventario: '<path d="M4 8h16v12H4zM9 8V5h6v3"/>', relacoes: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5M11 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5"/>', historico: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>' };

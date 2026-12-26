@@ -151,6 +151,20 @@ main { position: relative; min-height: 0; }
 .bf-mais { margin-top: 5px; background: none; border: 0; padding: 0; color: var(--paper-2); font-size: 12px; text-decoration: underline; cursor: pointer; }
 .bf-rb { display: inline-flex; gap: 4px; } .bf-rb i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #4a8fe0; } .bf-rb i.on { background: #4a8fe0; }
 .bf-abrir { width: 100%; margin-top: 16px; }
+.bf-abas { display: flex; border-bottom: 1px solid var(--line); }
+.bf-abas button { flex: 1; padding: 8px 6px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--paper-2); font: 600 12.5px var(--f-body); letter-spacing: .03em; cursor: pointer; }
+.bf-abas button.on { color: var(--paper); border-bottom-color: var(--red); }
+.bf-abas button:hover { color: var(--paper); }
+.bf-n { display: flex; flex-direction: column; gap: 8px; }
+.bf-nnova { align-self: flex-start; }
+.bf-nl li button { display: flex; flex-direction: column; gap: 2px; width: 100%; text-decoration: none; cursor: pointer; }
+.bf-nl li button b { font-weight: 600; font-size: 13px; }
+.bf-nl li button small { font-size: 11px; color: var(--muted); }
+.bf-nl li button:hover b { text-decoration: underline; }
+.bf-nbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bf-nbar .n-status { font-size: 11px; color: var(--muted); }
+.bf-ntit { width: 100%; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line-2); color: var(--paper); font: 600 14px var(--f-body); }
+.bf-ntxt { width: 100%; flex: 1; min-height: 260px; padding: 8px; background: var(--panel); border: 1px solid var(--line-2); color: var(--paper); font: 13.5px/1.5 var(--f-body); resize: none; }
 @media (max-width: 720px) {
   #p-mapa.bf-aberta #f-mapa { left: 0; width: 100%; }
   .bf { width: min(86vw, 320px); box-shadow: 8px 0 30px rgba(0,0,0,.6); }
@@ -852,7 +866,7 @@ main { position: relative; min-height: 0; }
 <script src="voz.js?v=4"></script>
 <script src="sons.js?v=15"></script>
 <script src="progressao.js?v=1"></script>
-<script src="app.js?v=140"></script>
+<script src="app.js?v=142"></script>
 <script src="elenco.js?v=7"></script>
 <script src="docs.js?v=10"></script>
 <script src="quadro.js?v=7"></script>
