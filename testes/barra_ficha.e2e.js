@@ -38,7 +38,7 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   ok('Abrir a ficha completa vai para a aba Fichas', await p.evaluate(() => document.querySelector('#p-fichas').classList.contains('ativo')));
   await p.evaluate(() => SV.irAba('mapa')); await sleep(300);
   await p.screenshot({ path: '/tmp/bf.png' });
-  ok('O mestre não vê a barra', await gm.evaluate(() => !document.querySelector('#bf-tg') || document.querySelector('#bf-tg').hidden));
+  ok('O mestre vê a aba Fichas (a dele, com todos os jogadores)', await gm.evaluate(() => { const t = document.querySelector('#bf-tg'); return !!t && !t.hidden && t.classList.contains('gm'); }));
   ok('sem erros de página', errs.length === 0, errs.join(' | '));
   for (const [x, n, d] of R) console.log(x, n, d ? '· ' + d : '');
   console.log(R.filter(r => r[0].startsWith('OK')).length + '/' + R.length);

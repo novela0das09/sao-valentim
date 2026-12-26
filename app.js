@@ -797,15 +797,17 @@
   const faceDe = d => parseInt(String(d || 'd4').replace(/\D/g, ''), 10) || 4;
   const nomeChave = k => { const s = String(k || '').replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
   const minhasPJ = () => { const arq = arquivados(); return Object.values(D.fichas || {}).map(x => x && x.f).filter(f => f && f.dono === SV.me.uid && (f.papel || 'pj') === 'pj' && !arq.has(f.id)); };
+  /* o mestre: os personagens dos jogadores (não os do mestre nem os arquivados), em ordem de jogador */
+  const pjsDaMesa = () => { const arq = arquivados(); return Object.values(D.fichas || {}).map(x => x && x.f).filter(f => f && f.dono && !ehGM(f.dono) && (f.papel || 'pj') === 'pj' && !arq.has(f.id)).sort((a, b) => nomeDe(a.dono).localeCompare(nomeDe(b.dono)) || String(a.nome).localeCompare(String(b.nome))); };
   function barraFicha() {
     const sec = $('#p-mapa'); if (!sec) return;
     let tg = $('#bf-tg'), bf = $('#bf');
-    const fs = SV.isGM ? [] : minhasPJ();
+    const fs = SV.isGM ? pjsDaMesa() : minhasPJ();
     if (!fs.length) { if (tg) tg.hidden = true; if (bf) bf.hidden = true; sec.classList.remove('bf-aberta'); return; }
     if (!tg) {
       sec.insertAdjacentHTML('beforeend', '<button type="button" id="bf-tg" class="bf-tg" aria-controls="bf" aria-expanded="false" title="Abrir o resumo da sua ficha sem sair do mapa"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><circle cx="12" cy="9" r="2.6"/><path d="M8 16.5c.8-2 2.2-3 4-3s3.2 1 4 3"/></svg><span>Ficha</span></button><aside id="bf" class="bf" aria-label="Resumo da sua ficha" hidden></aside>');
       tg = $('#bf-tg'); bf = $('#bf');
-      tg.onclick = () => { SV.ls.set('bf.aberta', !SV.ls.get('bf.aberta', false)); barraFicha(); };
+      tg.onclick = () => { const abrir = !SV.ls.get('bf.aberta', false); if (abrir && SV.trilha && SV.trilha.abre) SV.trilha.abre(false); SV.ls.set('bf.aberta', abrir); barraFicha(); };
       bf.addEventListener('click', e => {
         const b = e.target.closest('[data-bf]'); if (!b) return;
         const k = b.dataset.bf;
@@ -829,7 +831,9 @@
       bf.addEventListener('focusout', () => setTimeout(() => { if (!bf.contains(document.activeElement)) descarregaN(); }, 0));
       bf.addEventListener('change', e => { if (e.target.id === 'bf-sel') { SV.ls.set('bf.sel', e.target.value); barraFicha(); } });
     }
-    tg.hidden = false;
+    tg.hidden = false; tg.classList.toggle('gm', !!SV.isGM);
+    tg.title = SV.isGM ? 'Ver a ficha de cada jogador sem sair do mapa' : 'Abrir o resumo da sua ficha sem sair do mapa';
+    if (SV.isGM) tg.querySelector('span').textContent = 'Fichas';
     const aberta = !!SV.ls.get('bf.aberta', false);
     tg.setAttribute('aria-expanded', String(aberta)); tg.classList.toggle('on', aberta);
     sec.classList.toggle('bf-aberta', aberta); bf.hidden = !aberta;
@@ -863,7 +867,7 @@
     bf.innerHTML = `
       <div class="bf-cab">
         <div class="bf-ft"${f.retrato ? ` style="background-image:url('${esc(f.retrato)}')"` : (f.cor ? ` style="background:${esc(f.cor)}"` : '')}>${f.retrato ? '' : esc(String(f.nome || '?').charAt(0))}</div>
-        <div class="bf-nm">${fs.length > 1 ? `<select id="bf-sel" aria-label="Personagem">${fs.map(x => `<option value="${esc(x.id)}"${x.id === f.id ? ' selected' : ''}>${esc(x.nome || 'Sem nome')}</option>`).join('')}</select>` : `<b>${esc(f.nome || 'Sem nome')}</b>`}<small>${esc(sub)}</small></div>
+        <div class="bf-nm">${SV.isGM || fs.length > 1 ? `<select id="bf-sel" aria-label="${SV.isGM ? 'Jogador' : 'Personagem'}">${fs.map(x => `<option value="${esc(x.id)}"${x.id === f.id ? ' selected' : ''}>${esc((x.nome || 'Sem nome') + (SV.isGM ? ' · ' + nomeDe(x.dono) : ''))}</option>`).join('')}</select>` : `<b>${esc(f.nome || 'Sem nome')}</b>`}<small>${esc(sub)}</small></div>
         <button type="button" class="bf-x" data-bf="fechar" aria-label="Fechar o resumo">×</button>
       </div>
       ${abasBf}
@@ -902,6 +906,7 @@
     return `<button type="button" class="btn red sm bf-nnova" data-bf="nnova">+ Nova anotação</button>
       ${ns.length ? `<ul class="bf-l bf-nl">${ns.map(([k, x]) => `<li><button type="button" data-bf="nabre" data-id="${esc(k)}"><b>${esc(x.titulo || String(x.texto || '').trim().split(/\n/)[0].slice(0, 60) || 'Sem título')}</b><small>${esc([x.fixa ? 'fixada' : '', x.cat, dataHora(x.t)].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul>` : '<p class="bf-v">Nenhuma anotação ainda. O que escrever aqui também aparece na aba Anotações.</p>'}`;
   }
+  SV.barraFicha = () => barraFicha();
   ouve('fichas', () => barraFicha()); ouve('docs', () => barraFicha()); ouve('arquivo', () => barraFicha());
 
   /* contador de dias até a cheia: o mestre ajusta na Mesa; todos veem no topo */

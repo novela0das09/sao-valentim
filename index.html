@@ -151,6 +151,10 @@ main { position: relative; min-height: 0; }
 .bf-mais { margin-top: 5px; background: none; border: 0; padding: 0; color: var(--paper-2); font-size: 12px; text-decoration: underline; cursor: pointer; }
 .bf-rb { display: inline-flex; gap: 4px; } .bf-rb i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #4a8fe0; } .bf-rb i.on { background: #4a8fe0; }
 .bf-abrir { width: 100%; margin-top: 16px; }
+/* mestre: a aba Fichas fica em cima da aba da Trilha */
+.bf-tg.gm { top: calc(50% - 58px); transform: translateY(-100%); }
+#p-mapa.bf-aberta .trilha-aba { left: 300px; }
+#p-mapa:has(.trilha:not([hidden])) .bf-tg { left: min(340px, calc(100% - 44px)); }
 .bf-abas { display: flex; border-bottom: 1px solid var(--line); }
 .bf-abas button { flex: 1; padding: 8px 6px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--paper-2); font: 600 12.5px var(--f-body); letter-spacing: .03em; cursor: pointer; }
 .bf-abas button.on { color: var(--paper); border-bottom-color: var(--red); }
@@ -866,13 +870,13 @@ main { position: relative; min-height: 0; }
 <script src="voz.js?v=4"></script>
 <script src="sons.js?v=15"></script>
 <script src="progressao.js?v=1"></script>
-<script src="app.js?v=142"></script>
+<script src="app.js?v=143"></script>
 <script src="elenco.js?v=7"></script>
 <script src="docs.js?v=10"></script>
 <script src="quadro.js?v=7"></script>
 <script src="lab.js?v=3"></script>
 <script src="central.js?v=8"></script>
-<script src="trilha.js?v=5"></script>
+<script src="trilha.js?v=6"></script>
 <script src="siglas.js?v=2"></script>
 </body>
 </html>

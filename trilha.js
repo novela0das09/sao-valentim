@@ -192,9 +192,11 @@
 
   function abre(on) {
     const box = $('#trilha'), bt = $('#trilha-aba'); if (!box) return;
+    if (on && SV.ls.get('bf.aberta', false)) { SV.ls.set('bf.aberta', false); if (SV.barraFicha) SV.barraFicha(); } // a barra de fichas e a trilha ocupam o mesmo lado
     box.hidden = !on; bt.setAttribute('aria-expanded', on); bt.classList.toggle('on', on); SV.ls.set('trAberto', on);
     if (on) render();
   }
+  T.abre = on => abre(!!on);
   T.render = () => render();
   T.inicia = function () {
     if (!SV.isGM || T.ok) return; T.ok = true;
