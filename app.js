@@ -161,7 +161,9 @@
   /* a parte mecânica da ficha que o jogador não muda sozinho: vai no registro como texto (mec) */
   /* Máscara do Ponto no rosto: +5 no máximo de PV e PD enquanto estiver vestida (o registro guarda o máximo sem ela) */
   const mascBonus = f => (f && f.mascara && f.mascara.ativa && (f.itens || []).some(i => i && i.nome === 'Máscara do Ponto')) ? 5 : 0;
-  const mecDe = f => JSON.stringify({ atr: f.atr || {}, per: f.per || {}, apt: f.apt || {}, pvm: Math.max(0, (+(f.pv && f.pv.m) || 0) - mascBonus(f)), pdm: Math.max(0, (+(f.pd && f.pd.m) || 0) - mascBonus(f)), hab: (f.hab || []).filter(k => !ehHabPerfil(k)) });
+  /* exceções de carga do mestre (espaço de um item, espaços extras): vão no registro travado, que o jogador não muda */
+  const cargaGMDe = f => { const g = f && f.cargaGM; if (!g || typeof g !== 'object') return null; const esp = {}; for (const [k, v] of Object.entries(g.esp || {})) if (k && isFinite(+v)) esp[String(k).slice(0, 80)] = Math.max(0, Math.min(5, Math.floor(+v))); const extra = Math.max(0, Math.min(20, Math.floor(+g.extra || 0))); const log = Array.isArray(g.log) ? g.log.slice(0, 30).map(x => ({ t: +x.t || 0, txt: String(x.txt || '').slice(0, 160) })) : []; return Object.keys(esp).length || extra || log.length ? { esp, extra, motivo: String(g.motivo || '').slice(0, 80), log } : null; };
+  const mecDe = f => { const o = { atr: f.atr || {}, per: f.per || {}, apt: f.apt || {}, pvm: Math.max(0, (+(f.pv && f.pv.m) || 0) - mascBonus(f)), pdm: Math.max(0, (+(f.pd && f.pd.m) || 0) - mascBonus(f)), hab: (f.hab || []).filter(k => !ehHabPerfil(k)) }; const cg = cargaGMDe(f); if (cg) o.carga = cg; return JSON.stringify(o); };
   function aplicaMec(f, x) {
     if (typeof x.mec === 'string') {
       try {
@@ -170,6 +172,7 @@
         if (f.pv && m.pvm) { f.pv.m = m.pvm + mascBonus(f); f.pv.v = Math.min(f.pv.v, f.pv.m); }
         if (f.pd && m.pdm) { f.pd.m = m.pdm + mascBonus(f); f.pd.v = Math.min(f.pd.v, f.pd.m); }
         if (Array.isArray(m.hab)) f.hab = [...m.hab, ...(f.hab || []).filter(ehHabPerfil)];
+        f.cargaGM = m.carga && typeof m.carga === 'object' ? m.carga : null; // o que o json do jogador disser não vale
       } catch {}
     }
     if (x.habPerfil && typeof x.habPerfil === 'object') {
@@ -262,6 +265,11 @@
     if (f.pavorD || pd <= 0.25) return 'pavor';
     return pv <= 0.5 ? 'ferido' : 'normal';
   }
+  /* a regra da mesa (Regras complementares da ficha) chega como texto JSON: { regras: { casa: { carga } } } */
+  let regrasTxt = null, regrasObj = null;
+  const regrasMesa = () => { const r = D.regras; if (r !== regrasTxt) { regrasTxt = r; try { regrasObj = typeof r === 'string' ? JSON.parse(r) : r; } catch (e) { regrasObj = null; } } return regrasObj || {}; };
+  const cargaLigada = () => { if (!window.SVCarga) return false; const g = regrasMesa(), casa = (g.regras && g.regras.casa) || g.casa; return !(casa && casa.carga === false); };
+  const cargaDe = f => (cargaLigada() && f && (f.papel || 'pj') === 'pj') ? SVCarga.calc(f) : null;
   let perfisEnviados = null;
   function publicaPerfis() {
     const me = SV.me && SV.me.uid; if (!me) return;
@@ -270,6 +278,7 @@
       if (!f || f.dono !== me || (f.papel || 'pj') !== 'pj') continue;
       out[f.id] = { nome: String(f.nome || 'Sem nome'), idade: String(f.idade || ''), aparencia: String(f.aparencia || ''),
         resumo: String(f.resumo || ''), retrato: f.retrato || '', cor: f.cor || '', criado: f.criado || 0 };
+      if (cargaLigada()) out[f.id].carga = SVCarga.resumo(f); // os outros conferem se um item cabe antes de dar
     }
     const j = JSON.stringify(out);
     if (j === perfisEnviados) return;
@@ -396,9 +405,11 @@
         const fx = D.fichas[e.para]; if (!fx || !fx.f || fx.f.dono !== me) continue; // a ficha ainda não chegou: tenta de novo depois
         recebendo.add(chave);
         const f = fx.f, n = Math.max(1, Math.floor(+e.qtd || 1)); f.itens ||= [];
-        const ex = f.itens.find(i => i && i.nome === e.nome); if (ex) ex.qtd = (ex.qtd ?? 1) + n; else f.itens.push({ nome: String(e.nome).slice(0, 80), qtd: n });
+        const ex = f.itens.find(i => i && i.nome === e.nome && !i.guardado); if (ex) ex.qtd = (ex.qtd ?? 1) + n; else f.itens.push({ nome: String(e.nome).slice(0, 80), qtd: n });
         if (e.arma && typeof e.arma === 'object' && e.arma.nome && !(f.armas ||= []).some(a => a && a.nome === e.arma.nome)) f.armas.push(e.arma);
         grava(f); avisa('fichas');
+        const cg = cargaDe(f);
+        if (cg && cg.estado === 'excedida') { SV.toast(String(f.nome || '').split(' ')[0] + ' passou do limite de carga (' + cg.usados + '/' + cg.cap + '). Guarde, largue ou dê alguma coisa.', 'err'); SV.db.push('pedidos/' + me, { texto: String(f.nome || 'Alguém') + ' recebeu ' + e.nome + ' e passou do limite de carga (' + cg.usados + '/' + cg.cap + ', limite ' + cg.max + ').', t: Date.now(), tipo: 'carga' }).catch(() => {}); }
         SV.db.set('users/' + me + '/recebidos/' + chave, Date.now()).catch(() => recebendo.delete(chave));
         SV.toast((String(e.deNome || '').split(' ')[0] || 'Alguém') + ' deu ' + (n > 1 ? n + '× ' : '') + e.nome + ' a ' + String(f.nome || '').split(' ')[0] + '.');
       }
@@ -421,7 +432,7 @@
       const arq = arquivados(), out = [], vistos = new Set();
       for (const [u, x] of Object.entries(D.users || {})) {
         if (ehGM(u) || !x || !x.pj || typeof x.pj !== 'object') continue;
-        for (const [id, p] of Object.entries(x.pj)) if (p && p.nome && id !== fid && !arq.has(id) && !vistos.has(id)) { vistos.add(id); out.push({ id, nome: String(p.nome), dono: u }); }
+        for (const [id, p] of Object.entries(x.pj)) if (p && p.nome && id !== fid && !arq.has(id) && !vistos.has(id)) { vistos.add(id); const fx = SV.isGM && D.fichas[id] && D.fichas[id].f; out.push({ id, nome: String(p.nome), dono: u, carga: fx && cargaLigada() ? SVCarga.resumo(fx) : (p.carga || null) }); }
       }
       return out.sort((a, b) => a.nome.localeCompare(b.nome));
     },
@@ -700,6 +711,9 @@
       if (!SV.isGM) return false;
       const f = fid && D.fichas[fid] && D.fichas[fid].f;
       if (!f) { SV.toast('Escolha a ficha que recebe o objeto.'); return false; }
+      { const it0 = itemDoObjeto(D.objPriv[id] || D.objetos[id] || {}), cg0 = cargaDe(f);
+        if (cg0 && it0.nome) { const sm = SVCarga.simula(f, SVCarga.comMais(f.itens, it0.nome, it0.qtd || 1));
+          if (!sm.ok && !confirm(String(f.nome || '') + ' ficaria com ' + sm.c.usados + '/' + sm.c.cap + ' espaços (limite ' + sm.c.max + '). Entregar assim mesmo, como exceção do mestre?')) return false; } }
       const quem = { fid, nome: String(f.nome || ''), t: Date.now() };
       let r;
       try { r = await SV.db.transacao('mestre/objetos/' + id, cur => { if (cur == null) return cur; if (cur.estado === 'recolhido') return; return Object.assign({}, cur, { estado: 'recolhido', recolhidoPor: quem }); }); }
@@ -712,8 +726,9 @@
     darItem(fid, nome, qtd = 1) {
       const x = D.fichas[fid]; if (!x || !x.f) return;
       const f = x.f; f.itens ||= [];
-      const ex = f.itens.find(i => i && i.nome === nome); if (ex) ex.qtd = (ex.qtd ?? 1) + qtd; else f.itens.push({ nome, qtd });
+      const ex = f.itens.find(i => i && i.nome === nome && !i.guardado); if (ex) ex.qtd = (ex.qtd ?? 1) + qtd; else f.itens.push({ nome, qtd });
       grava(f); avisa('fichas');
+      const cg = cargaDe(f); if (cg && cg.estado !== 'normal') SV.toast(String(f.nome || '') + ': ' + SVCarga.rotulo(cg) + (cg.estado === 'excedida' ? ' (exceção do mestre)' : '') + '.', cg.estado === 'excedida' ? 'err' : undefined);
     },
     remover(id) {
       const p = D.pecas[id] || D.pecasGM[id];
@@ -774,7 +789,7 @@
     }
     for (const b of $('#abas').children) b.setAttribute('aria-selected', String(b.dataset.aba === a));
     if (a === 'mapa' && !carregado.mapa) { carregado.mapa = true; $('#f-mapa').src = 'mapa.html?v=115' + location.search.replace('?', '&'); }
-    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=56' + location.search.replace('?', '&'); }
+    if (a === 'fichas' && !carregado.fichas) { carregado.fichas = true; $('#f-fichas').src = 'fichas.html?v=57' + location.search.replace('?', '&'); }
     if (a === 'mesa') { SV.ls.set('visto.mesa', Date.now()); badges(); }
     if (a === 'sons') render.sons();
     if (a === 'notas') abaNotas();
@@ -815,6 +830,7 @@
         else if (k === 'ficha') SV.F.abrir(b.dataset.id);
         else if (k === 'doc') SV.F.abrirDoc(b.dataset.id);
         else if (k === 'per') { SV.ls.set('bf.todas', !SV.ls.get('bf.todas', false)); barraFicha(); }
+        else if (k === 'sub') { SV.ls.set('bf.sub', b.dataset.s === 'inv' ? 'inv' : 'atr'); barraFicha(); }
         else if (k === 'modo') { if (b.dataset.m !== 'notas') bfLargaNota(); SV.ls.set('bf.modo', b.dataset.m === 'notas' ? 'notas' : 'ficha'); barraFicha(); }
         else if (k === 'nnova') { const id = novaN({ cat: '' }); SV.ls.set('bf.nota', id); barraFicha(); const t = $('#bf-ntit'); if (t) t.focus(); }
         else if (k === 'nabre') { SV.ls.set('bf.nota', b.dataset.id); barraFicha(); const t = $('#bf-ntxt'); if (t) { t.focus(); t.selectionStart = t.selectionEnd = t.value.length; } }
@@ -857,6 +873,8 @@
     const habs = (Array.isArray(f._habN) && f._habN.length === (f.hab || []).length ? f._habN : (f.hab || []).map(nomeChave));
     const rits = (Array.isArray(f._ritN) && f._ritN.length === (f.rit || []).length ? f._ritN : (f.rit || []).map(nomeChave));
     const itens = (f.itens || []).filter(i => i && i.nome && (i.qtd ?? 1) > 0);
+    const carregados = itens.filter(i => !i.guardado), guardados = itens.filter(i => i.guardado);
+    const cg = cargaDe(f), subv = SV.ls.get('bf.sub', 'atr') === 'inv' ? 'inv' : 'atr';
     const armas = (f.armas || []).filter(a => a && a.nome);
     const docs = (SV.F.docsDaFicha ? SV.F.docsDaFicha(f.id) : []) || [];
     const rels = (f.rel || []).filter(r => r && (+r.pts || 0) > 0);
@@ -867,29 +885,40 @@
     bf.innerHTML = `
       <div class="bf-cab">
         <div class="bf-ft"${f.retrato ? ` style="background-image:url('${esc(f.retrato)}')"` : (f.cor ? ` style="background:${esc(f.cor)}"` : '')}>${f.retrato ? '' : esc(String(f.nome || '?').charAt(0))}</div>
-        <div class="bf-nm">${SV.isGM || fs.length > 1 ? `<select id="bf-sel" aria-label="${SV.isGM ? 'Jogador' : 'Personagem'}">${fs.map(x => `<option value="${esc(x.id)}"${x.id === f.id ? ' selected' : ''}>${esc((x.nome || 'Sem nome') + (SV.isGM ? ' · ' + nomeDe(x.dono) : ''))}</option>`).join('')}</select>` : `<b>${esc(f.nome || 'Sem nome')}</b>`}<small>${esc(sub)}</small></div>
+        <div class="bf-nm">${SV.isGM || fs.length > 1 ? `<select id="bf-sel" aria-label="${SV.isGM ? 'Jogador' : 'Personagem'}">${fs.map(x => `<option value="${esc(x.id)}"${x.id === f.id ? ' selected' : ''}>${esc((SV.isGM && cargaDe(x) && cargaDe(x).estado !== 'normal' ? '⚠ ' : '') + (x.nome || 'Sem nome') + (SV.isGM ? ' · ' + nomeDe(x.dono) + (cargaDe(x) ? ' · ' + cargaDe(x).usados + '/' + cargaDe(x).cap : '') : ''))}</option>`).join('')}</select>` : `<b>${esc(f.nome || 'Sem nome')}</b>`}<small>${esc(sub)}</small></div>
         <button type="button" class="bf-x" data-bf="fechar" aria-label="Fechar o resumo">×</button>
       </div>
       ${abasBf}
       <div class="bf-c">
         ${barra('PV', f.pv, 'pv')}${barra('PD', f.pd, 'pd')}
         ${cond.length ? `<div class="bf-cond">${cond.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
+        ${cg ? `<div class="bf-carga ${cg.estado}" role="status"><div class="bf-bar-t"><b>Carga</b><span>${cg.usados} / ${cg.cap} espaços</span></div><div class="bf-bar-f"><i style="width:${Math.min(100, cg.usados / Math.max(1, cg.max) * 100)}%"></i><em style="left:${cg.cap / Math.max(1, cg.max) * 100}%"></em></div><small>${esc(SVCarga.TXT[cg.estado])}${cg.estado !== 'normal' ? ' · Físico rola ' + esc(passoAbaixo(cg.fis)) : ''}</small></div>` : ''}
+        <div class="bf-sub" role="tablist" aria-label="O que ver da ficha">${[['atr', 'Atributos e perícias'], ['inv', 'Inventário']].map(([k2, n]) => `<button type="button" role="tab" data-bf="sub" data-s="${k2}" aria-selected="${subv === k2}" class="${subv === k2 ? 'on' : ''}">${n}</button>`).join('')}</div>
+        ${subv === 'inv' ? `
+        ${cg ? `<p class="bf-v bf-conta">${esc(SVCarga.conta(cg))} = ${cg.cap}${cg.estado === 'normal' ? ' · ' + cg.livres + (cg.livres === 1 ? ' livre' : ' livres') : cg.estado === 'sobre' ? ' · tire ' + cg.acima + ' para voltar ao normal' : ' · passou do limite (' + cg.max + ')'}</p>` : ''}
+        <h4>Na mochila</h4>
+        ${lista(armas.filter(a => !armaGuardadaBf(f, a) && !itens.some(i => i.nome === a.nome)).map(a => `<li><span>${esc(a.nome)}</span><em>arma</em></li>`).concat(carregados.map(i => `<li><span>${esc(i.nome)}${(i.qtd ?? 1) > 1 ? ` <em>×${+i.qtd}</em>` : ''}${armas.some(a => a.nome === i.nome) ? ' <em>· arma</em>' : ''}</span>${cg ? `<em class="bf-esp">${i.nome === SVCarga.MOCHILA ? '+3' : SVCarga.espDe(i, f) + ' esp.'}</em>` : ''}</li>`)), 'Nada na mochila.')}
+        ${guardados.length ? `<h4>Guardado</h4>${lista(guardados.map(i => `<li class="fraca"><span>${esc(i.nome)}${(i.qtd ?? 1) > 1 ? ` <em>×${+i.qtd}</em>` : ''}</span><em>${esc(i.guardado)}</em></li>`), '')}` : ''}
+        ${docs.length ? `<h4>Documentos</h4><ul class="bf-l">${docs.map(d => `<li><button type="button" data-bf="doc" data-id="${esc(d.did)}">${esc(d.titulo || 'Documento')}</button></li>`).join('')}</ul>` : ''}
+        ` : `
         <h4>Atributos</h4>
-        <div class="bf-atr">${BF_ATR.map(([k, n]) => `<div><small>${n}</small>${dado((f.atr || {})[k])}</div>`).join('')}</div>
+        <div class="bf-atr">${BF_ATR.map(([k, n]) => `<div><small>${n}</small>${dado((f.atr || {})[k])}${k === 'fisico' && cg && cg.penal ? `<small class="bf-pen">rola ${esc(passoAbaixo((f.atr || {})[k]))}</small>` : ''}</div>`).join('')}</div>
         <h4>Perícias</h4>
         ${lista((todas ? per : treinadas).map(([n, d]) => `<li class="${faceDe(d) > 4 ? '' : 'fraca'}"><span>${esc(n)}</span>${dado(d)}</li>`), 'Nenhuma acima de d4.')}
         ${resto ? `<button type="button" class="bf-mais" data-bf="per">${todas ? 'Mostrar só as treinadas' : 'Ver as outras ' + resto + ' (d4)'}</button>` : ''}
         ${apt.length ? `<h4>Aptidões</h4>${lista(apt.map(([n, d]) => `<li><span>${esc(n)}</span>${dado(d)}</li>`), '')}` : ''}
         <h4>Habilidades${rits.length ? ' e rituais' : ''}</h4>
         ${lista(habs.map(n => `<li><span>${esc(n)}</span></li>`).concat(rits.map(n => `<li class="rit"><span>${esc(n)}</span><em>ritual</em></li>`)), 'Nenhuma ainda.')}
-        <h4>Inventário</h4>
-        ${lista(armas.map(a => `<li><span>${esc(a.nome)}</span><em>arma</em></li>`).concat(itens.map(i => `<li><span>${esc(i.nome)}</span>${(i.qtd ?? 1) > 1 ? `<em>×${+i.qtd}</em>` : ''}</li>`)), 'Nada no inventário.')}
-        ${docs.length ? `<h4>Documentos</h4><ul class="bf-l">${docs.map(d => `<li><button type="button" data-bf="doc" data-id="${esc(d.did)}">${esc(d.titulo || 'Documento')}</button></li>`).join('')}</ul>` : ''}
         ${rels.length ? `<h4>Relações</h4><ul class="bf-l">${rels.map(r => `<li><span>${esc(r.nome || 'alguém')}</span><span class="bf-rb" aria-label="${+r.pts} de 3">${[0, 1, 2].map(j => `<i class="${j < +r.pts ? 'on' : ''}"></i>`).join('')}</span></li>`).join('')}</ul>` : ''}
+        `}
         <button type="button" class="ic bf-abrir" data-bf="ficha" data-id="${esc(f.id)}">Abrir a ficha completa</button>
       </div>`;
     const c = bf.querySelector('.bf-c'); if (c && rolou) c.scrollTop = rolou;
   }
+  const ESCADA_BF = ['d4', 'd6', 'd8', 'd10', 'd12'];
+  const passoAbaixo = d => ESCADA_BF[Math.max(0, ESCADA_BF.indexOf(String(d || 'd4')) - 1)] || 'd4';
+  /* arma cuja única cópia no inventário está guardada (a mesma conta da ficha) */
+  const armaGuardadaBf = (f, a) => { const its = (f.itens || []).filter(it => it && it.nome === a.nome && (it.qtd ?? 1) > 0); return its.length > 0 && its.every(it => it.guardado); };
   /* caderno na barra: lista e editor simples, gravando pelo mesmo caminho da aba Anotações (mexeN / novaN) */
   function bfLargaNota() {
     const id = SV.ls.get('bf.nota', null);
@@ -907,7 +936,7 @@
       ${ns.length ? `<ul class="bf-l bf-nl">${ns.map(([k, x]) => `<li><button type="button" data-bf="nabre" data-id="${esc(k)}"><b>${esc(x.titulo || String(x.texto || '').trim().split(/\n/)[0].slice(0, 60) || 'Sem título')}</b><small>${esc([x.fixa ? 'fixada' : '', x.cat, dataHora(x.t)].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul>` : '<p class="bf-v">Nenhuma anotação ainda. O que escrever aqui também aparece na aba Anotações.</p>'}`;
   }
   SV.barraFicha = () => barraFicha();
-  ouve('fichas', () => barraFicha()); ouve('docs', () => barraFicha()); ouve('arquivo', () => barraFicha());
+  ouve('fichas', () => barraFicha()); ouve('docs', () => barraFicha()); ouve('arquivo', () => barraFicha()); ouve('regras', () => barraFicha());
 
   /* contador de dias até a cheia: o mestre ajusta na Mesa; todos veem no topo */
   function desenhaCheia() {

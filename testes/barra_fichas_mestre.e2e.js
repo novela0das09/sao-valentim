@@ -26,7 +26,7 @@ async function criaFicha(p, dados) {
   ok('A aba Fichas fica em cima da aba da Trilha, na mesma borda', pos && pos.aBot <= pos.bTop && pos.aBot > pos.bTop - 40 && pos.aL === pos.bL, JSON.stringify(pos));
   await gm.click('#bf-tg'); await sleep(400);
   const op = await gm.evaluate(() => [...document.querySelectorAll('#bf-sel option')].map(o => o.textContent));
-  ok('No topo, a lista dos jogadores (personagem · jogador)', op.length === 2 && op.includes('Helena Santana · Ana') && op.includes('Ronaldo Neto · Caio'), JSON.stringify(op));
+  ok('No topo, a lista dos jogadores (personagem · jogador)', op.length === 2 && op.some(o => o.startsWith('Helena Santana · Ana')) && op.some(o => o.startsWith('Ronaldo Neto · Caio')), JSON.stringify(op));
   const t1 = await gm.evaluate(() => document.querySelector('#bf .bf-c').textContent);
   ok('Mostra a ficha no mesmo estilo (PV, PD, atributos)', /PV/.test(t1) && /Atributos/.test(t1) && /Perícias/.test(t1));
   await gm.selectOption('#bf-sel', 'fcaio'); await sleep(300);

@@ -26,7 +26,10 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   ok('Mostra as perícias treinadas (Percepção d8 antes de Tecnologia d6)', v.tx.indexOf('Percepção') > -1 && v.tx.indexOf('Percepção') < v.tx.indexOf('Tecnologia'));
   ok('Mostra a aptidão acima de d4', /Artes\s*d6/.test(v.tx));
   ok('Mostra as habilidades pelo nome', /Olho de Lente/.test(v.tx), (v.tx.match(/Habilidades[\s\S]{0,80}/) || [''])[0]);
-  ok('Mostra o inventário com quantidade', /Câmera fotográfica/.test(v.tx) && /Lanterna\s*×2/.test(v.tx));
+  await p.click('[data-bf="sub"][data-s="inv"]'); await sleep(300);
+  const tinv = await p.evaluate(() => document.querySelector('#bf .bf-c').textContent);
+  ok('Mostra o inventário com quantidade (na aba Inventário da barra)', /Câmera fotográfica/.test(tinv) && /Lanterna\s*×2/.test(tinv), tinv.slice(0, 200));
+  await p.click('[data-bf="sub"][data-s="atr"]'); await sleep(300);
   ok('Mostra a relação com bolinhas', /Helena Santana/.test(v.tx) && await p.evaluate(() => document.querySelectorAll('#bf .bf-rb i.on').length === 2));
   await p.click('[data-bf="per"]'); await sleep(200);
   ok('Ver as outras perícias mostra as 21', await p.evaluate(() => document.querySelectorAll('#bf .bf-l')[0].children.length === 21));

@@ -161,6 +161,33 @@ button { cursor: pointer; }
 .item:last-child { border-bottom: 0; }
 .item input.nm { background: none; border: 0; border-bottom: 1px solid transparent; color: var(--paper); min-width: 0; width: 100%; padding: 2px 0; }
 .item input.nm:focus { border-bottom-color: var(--line-2); outline: none; }
+/* capacidade do inventário */
+.fita-l { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; }
+.fita-l .fita { margin-bottom: 6px; }
+.carga { flex: 1 1 230px; max-width: 360px; margin: 0 0 8px auto; padding: 6px 9px; border: 1px solid var(--line, #3a2f2f); border-radius: 4px; background: rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 3px; }
+.carga-t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.carga-t b { font-size: 13px; }
+.carga small { font-size: 11.5px; opacity: .8; line-height: 1.35; }
+.carga-barra { position: relative; flex: 1 1 70px; min-width: 60px; height: 6px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: visible; }
+.carga-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: #6f9b6a; border-radius: 3px; }
+.carga-barra em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: rgba(255,255,255,.5); }
+.carga.sobre { border-color: #c79a3a; } .carga.sobre .carga-barra i { background: #c79a3a; } .carga.sobre b { color: #e0b452; }
+.carga.excedida { border-color: var(--red, #c0392b); background: rgba(160,30,30,.14); } .carga.excedida .carga-barra i { background: var(--red, #c0392b); } .carga.excedida b { color: var(--red, #e05050); }
+.carga-s { opacity: 1 !important; }
+.esp { flex: none; align-self: center; font: 600 10.5px/1 var(--f-type, monospace); padding: 3px 5px; border: 1px solid var(--line, #3a2f2f); border-radius: 3px; color: var(--paper-2, #cfc4b4); white-space: nowrap; margin-right: 4px; }
+.esp.fix { border-color: #c79a3a; color: #e0b452; }
+.esp-gm { font-size: 11px; padding: 2px; max-width: 92px; }
+.nm-w { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.carga-bloq { position: relative; margin: 0 0 8px; padding: 8px 28px 8px 10px; border: 1px solid var(--red, #c0392b); border-radius: 4px; background: rgba(160,30,30,.12); font-size: 13px; line-height: 1.45; }
+.carga-bloq .mini { position: absolute; top: 4px; right: 4px; }
+.carga-novo { margin: 8px 0; padding: 10px 12px; border: 1px solid #c79a3a; border-radius: 4px; background: rgba(199,154,58,.1); font-size: 13.5px; line-height: 1.5; display: flex; flex-direction: column; }
+.carga-gm { margin: 0 0 8px; font-size: 13px; } .carga-gm summary { cursor: pointer; color: var(--paper-2, #cfc4b4); } .carga-gm .row { margin-top: 6px; } .carga-log { margin: 4px 0 0; padding-left: 18px; font-size: 12px; opacity: .8; }
+.guardados { margin-top: 8px; border-top: 1px dashed var(--line, #3a2f2f); padding-top: 6px; }
+.guardados-t { font-size: 12px; letter-spacing: .04em; opacity: .75; margin-bottom: 4px; }
+.item.guardado { opacity: .85; } .item.guardado small { opacity: .75; }
+.arma.guardada { opacity: .7; } .arma.guardada small { font-weight: 400; }
+@media (max-width: 600px) { .carga { max-width: none; margin-left: 0; flex-basis: 100%; } .esp-gm { max-width: 80px; }
+  .card > .item:not(.relv) { grid-template-columns: minmax(0, 1fr); gap: 4px; } .card > .item:not(.relv) > .row { flex-wrap: wrap; justify-content: flex-start; } }
 .cargas { display: inline-flex; gap: 3px; }
 .cargas i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--gold); }
 .cargas i.on { background: var(--gold); }
@@ -1024,6 +1051,7 @@ button.cond.nova { animation: condNova 1.4s ease-out; }
 <script src="siglas.js?v=2"></script>
 <script src="progressao.js?v=1"></script>
 <script src="habilidades-perfil.js?v=2"></script>
+<script src="carga.js?v=1"></script>
 <script>
 /* ===================== regras de Ordem Paranormal 2 (playtest beta 1.1, com os nomes modernos do alpha) ===================== */
 const ESCADA = ['d4', 'd6', 'd8', 'd10', 'd12'];
@@ -1750,7 +1778,106 @@ function tipoMunicao(a) {
   return '';
 }
 const ehMunicao = nome => !!ITEM_CAT[nome]?.municao;
-const reservaDe = (f, tipo) => (f.itens || []).filter(it => tipo && ITEM_CAT[it.nome]?.municao === tipo).reduce((t, it) => t + Math.max(0, it.qtd ?? 1), 0);
+const reservaDe = (f, tipo) => (f.itens || []).filter(it => tipo && !it.guardado && ITEM_CAT[it.nome]?.municao === tipo).reduce((t, it) => t + Math.max(0, it.qtd ?? 1), 0);
+/* ===================== carga: capacidade do inventário pelo Físico =====================
+   A conta é do carga.js (a mesma da barra do mapa e das trocas). Aqui: ligar com a regra da mesa,
+   perguntar antes de passar do normal, impedir que o excesso cresça e registrar as exceções do mestre. */
+const CG = window.SVCarga;
+const cargaLigada = () => !!CG && S.regras?.casa?.carga !== false;
+const usaCarga = f => cargaLigada() && !!f && (f.papel || 'pj') === 'pj';
+const cargaDe = f => CG.calc(f);
+const penalCarga = f => usaCarga(f) ? CG.calc(f).penal : 0;
+const temCarregado = (f, nome) => (f.itens || []).some(it => it && it.nome === nome && !it.guardado && (it.qtd ?? 1) > 0);
+/* arma do catálogo cuja única cópia está guardada: continua na lista de armas (com a munição), mas não dá para usar */
+function armaGuardada(f, a) {
+  if (!a || !a.nome) return null;
+  const its = (f.itens || []).filter(it => it && ITEM_CAT[it.nome]?.arma?.nome === a.nome && (it.qtd ?? 1) > 0);
+  if (!its.length || its.some(it => !it.guardado)) return null;
+  return its[0];
+}
+function logCarga(f, txt) { S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: txt, tot: '', v: '' }); }
+/* pode a lista do personagem ficar assim? Pergunta antes de sobrecarregar; impede que o excesso cresça.
+   O mestre pode passar por cima, e isso fica registrado no histórico da ficha. */
+function cargaPode(f, novaLista, oque) {
+  if (!usaCarga(f)) return true;
+  const sm = CG.simula(f, novaLista);
+  if (!sm.ok) {
+    if (ehMestre()) {
+      if (!confirm(oque + ': ' + f.nome + ' ficaria com ' + sm.c.usados + '/' + sm.c.cap + ' espaços (limite ' + sm.c.max + ').\n\nVocê é o mestre: fazer assim mesmo, como exceção?')) return false;
+      logCarga(f, 'Exceção do mestre: ' + oque + ' acima do limite (' + sm.c.usados + '/' + sm.c.cap + ')'); return true;
+    }
+    UIS.cargaBloq = { fid: f.id, txt: oque + '. ' + sm.aviso };
+    toast('Não cabe na mochila: ' + sm.c.usados + '/' + sm.c.cap + ' espaços (limite ' + sm.c.max + ').');
+    renderFicha(); return false;
+  }
+  if (sm.aviso && !confirm(sm.aviso + '\n\nConfirmar?')) return false;
+  if (UIS.cargaBloq && UIS.cargaBloq.fid === f.id) UIS.cargaBloq = null;
+  return true;
+}
+const copiaItens = f => (f.itens || []).map(x => Object.assign({}, x));
+function comQtd(f, i, q) { const l = copiaItens(f); if (l[i]) l[i].qtd = q; return l; }
+/* indicador no canto do inventário: "6/9 espaços — Capacidade normal", de onde vem o número e como sair da sobrecarga */
+function indicadorCarga(f, compacto) {
+  if (!usaCarga(f)) return null;
+  const c = cargaDe(f), cls = 'carga ' + c.estado;
+  const sobra = c.estado === 'normal' ? (c.livres ? c.livres + (c.livres > 1 ? ' espaços livres' : ' espaço livre') : 'Sem espaço livre') + ' · até ' + c.max + ' com sobrecarga'
+    : c.estado === 'sobre' ? 'Físico ' + c.fis + ' rola ' + passo(c.fis, -1) + ' enquanto isso. Tire ' + c.acima + (c.acima > 1 ? ' espaços' : ' espaço') + ' para voltar ao normal.'
+    : 'Passou do limite (' + c.max + '). Físico ' + c.fis + ' rola ' + passo(c.fis, -1) + '. Guarde, largue ou dê ' + (c.usados - c.max) + (c.usados - c.max > 1 ? ' espaços' : ' espaço') + ' para poder pegar coisas de novo.';
+  return h('div', { class: cls, id: compacto ? null : 'f-carga', role: 'status', 'aria-live': 'polite' },
+    h('div', { class: 'carga-t' }, h('b', null, CG.rotulo(c)), h('span', { class: 'carga-barra', 'aria-hidden': 'true' }, h('i', { style: { width: Math.min(100, c.usados / Math.max(1, c.max) * 100) + '%' } }), h('em', { style: { left: (c.cap / Math.max(1, c.max) * 100) + '%' } }))),
+    compacto ? null : h('small', null, CG.conta(c) + ' = ' + c.cap + (c.extra && f.cargaGM?.motivo ? ' (' + f.cargaGM.motivo + ')' : '')),
+    compacto ? null : h('small', { class: 'carga-s' }, sobra));
+}
+/* selo do espaço de cada item ("1 esp."), com a mochila explicada */
+function seloEsp(f, it) {
+  if (!usaCarga(f)) return null;
+  const e = CG.espDe(it, f), fix = CG.fixadoPeloMestre(it, f);
+  let txt = e + ' esp.', tip = e === 0 ? 'Não ocupa espaço' : 'Ocupa ' + e + (e > 1 ? ' espaços' : ' espaço') + ' por unidade';
+  if (it.nome === CG.MOCHILA) { txt = (it.qtd ?? 1) > 1 ? '+3 · as outras 1 esp.' : '+3 espaços'; tip = 'A mochila nas costas dá 3 espaços e não ocupa nenhum. Outra mochila não soma: ocupa 1.'; }
+  if (it.guardado) { txt = 'guardado'; tip = 'Fora da mochila: não conta'; }
+  return h('span', { class: 'esp' + (fix ? ' fix' : ''), title: tip + (fix ? ' (definido pelo mestre)' : '') }, txt);
+}
+/* guardar: o item sai da mochila e fica num lugar do mundo (o local é obrigatório) */
+function guardarItem(f, i, n, local) {
+  const it = f.itens[i]; if (!it) return;
+  local = String(local || '').trim().slice(0, 60);
+  if (!local) { toast('Diga onde fica guardado (ex.: no carro, no quarto da pousada).'); return; }
+  const max = it.qtd ?? 1; n = Math.max(1, Math.min(max, Math.floor(+n || max)));
+  const l = copiaItens(f), alvo = l[i];
+  if (max - n > 0) alvo.qtd = max - n; else l.splice(i, 1);
+  const ex = l.find(x => x.nome === it.nome && x.guardado === local); if (ex) ex.qtd = (ex.qtd ?? 1) + n; else l.push({ nome: it.nome, qtd: n, guardado: local });
+  if (it.nome === MASC && f.mascara && f.mascara.ativa && !l.some(x => x.nome === MASC && !x.guardado)) { toast('Tire a máscara do rosto antes de guardar.'); return; }
+  if (!cargaPode(f, l, 'Guardar ' + it.nome)) return;
+  f.itens = l; UIS.guardar = null;
+  logCarga(f, 'Guardou ' + (n > 1 ? n + '× ' : '') + it.nome + ' (' + local + ')');
+  salvar(); renderFicha(); toast(it.nome + ' guardado: ' + local + '.');
+}
+function pegarDeVolta(f, i) {
+  const it = f.itens[i]; if (!it || !it.guardado) return;
+  const n = it.qtd ?? 1, l = copiaItens(f); l.splice(i, 1);
+  const ex = l.find(x => x.nome === it.nome && !x.guardado); if (ex) ex.qtd = (ex.qtd ?? 1) + n; else l.push({ nome: it.nome, qtd: n });
+  if (!cargaPode(f, l, 'Pegar ' + it.nome + ' de volta')) return;
+  f.itens = l; logCarga(f, 'Pegou de volta ' + (n > 1 ? n + '× ' : '') + it.nome + ' (' + it.guardado + ')');
+  salvar(); renderFicha(); toast(it.nome + ' de volta na mochila.');
+}
+/* exceções do mestre: espaço de um item e espaços extras. Vão no registro travado (mec) da ficha. */
+function mestreEsp(f, it, v) {
+  const g = f.cargaGM = Object.assign({}, f.cargaGM || {}); g.esp = Object.assign({}, g.esp || {});
+  const antes = CG.espDe(it, f);
+  if (v === '' || v == null) delete g.esp[it.nome]; else g.esp[it.nome] = Math.max(0, Math.min(CG.MAX_ESP, Math.floor(+v) || 0));
+  g.log = [{ t: Date.now(), txt: it.nome + ': ' + antes + ' → ' + CG.espDe(it, f) + ' esp.' }, ...(g.log || [])].slice(0, 30);
+  logCarga(f, 'Mestre: ' + it.nome + ' ocupa ' + CG.espDe(it, f) + ' espaço(s)' + (v === '' ? ' (volta ao padrão)' : ''));
+  salvar(); renderFicha();
+}
+function mestreExtra(f, n, motivo) {
+  n = Math.max(0, Math.min(20, Math.floor(+n) || 0)); motivo = String(motivo || '').trim().slice(0, 80);
+  if (n && !motivo) { toast('Escreva o motivo dos espaços extras.'); return; }
+  const g = f.cargaGM = Object.assign({}, f.cargaGM || {});
+  g.extra = n; g.motivo = n ? motivo : '';
+  g.log = [{ t: Date.now(), txt: n ? '+' + n + ' espaços: ' + motivo : 'sem espaços extras' }, ...(g.log || [])].slice(0, 30);
+  logCarga(f, n ? 'Mestre: +' + n + ' espaços de carga (' + motivo + ')' : 'Mestre: tirou os espaços extras de carga');
+  salvar(); renderFicha(); toast(n ? '+' + n + ' espaços para ' + f.nome + '.' : 'Espaços extras tirados.');
+}
 /* recarregar: tira munição COMPATÍVEL da mochila; nunca passa da capacidade; sem munição, não recarrega */
 function recarregar(f, i) {
   const a = (f.armas || [])[i]; if (!a || a.tipo === 'corpo' || !a.munMax) return false;
@@ -1758,7 +1885,7 @@ function recarregar(f, i) {
   if (!tipo) { toast('A arma ' + a.nome + ' não tem tipo de munição. O mestre define na edição.'); return false; }
   if (falta <= 0) { toast(a.nome + ' já está carregada (' + atual + '/' + a.munMax + ').'); return false; }
   let pega = 0;
-  for (const it of f.itens) { if (pega >= falta) break; if (ITEM_CAT[it.nome]?.municao !== tipo) continue; const q = Math.min(Math.max(0, it.qtd ?? 1), falta - pega); it.qtd = Math.max(0, (it.qtd ?? 1) - q); pega += q; }
+  for (const it of f.itens) { if (pega >= falta) break; if (it.guardado || ITEM_CAT[it.nome]?.municao !== tipo) continue; const q = Math.min(Math.max(0, it.qtd ?? 1), falta - pega); it.qtd = Math.max(0, (it.qtd ?? 1) - q); pega += q; }
   if (!pega) { toast('Sem munição ' + tipo + ' na mochila.'); return false; }
   a.mun = atual + pega;
   S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Recarregou ' + a.nome, tot: '+' + pega, v: '', det: tipo + ' · ' + a.mun + '/' + a.munMax + ' · reserva ' + reservaDe(f, tipo) });
@@ -1963,7 +2090,7 @@ function cfgAnim() {
 const rolarExpr = e => { const m = /^(\d*)d(\d+)$/.exec(String(e)); if (!m) return +e || 0; let s = 0; for (let i = 0; i < (+m[1] || 1); i++) s += 1 + Math.floor(Math.random() * +m[2]); return s; };
 
 /* dado efetivo de um atributo: reduções da cena (falha crítica) e aumento do Ímpeto */
-const atrEf = (f, a) => passo(f.atr[a], (f.boost[a] || 0) - (f.red[a] || 0));
+const atrEf = (f, a) => passo(f.atr[a], (f.boost[a] || 0) - (f.red[a] || 0) - (a === 'fisico' ? penalCarga(f) : 0)); // a carga só pesa na rolagem: a ficha guarda o Físico de sempre
 const perDie = (f, k) => (k && k.startsWith('apt:') ? f.apt[k.slice(4)] : f.per[k]) || 'd4';
 const temHab = (f, k) => (f.hab || []).includes(k);
 
@@ -2105,6 +2232,7 @@ function condicoes(f) {
   if (f.pavorD && RG.pavor !== 'nenhum') out.push(['Pavor ' + f.pavorD, 'pavor']);
   for (const [a, n] of Object.entries(f.red || {})) if (n) out.push(['−' + n + ' passo em ' + ATR_N[a], 'mal']);
   for (const [a, n] of Object.entries(f.boost || {})) if (n) out.push(['+' + n + ' passo em ' + ATR_N[a], 'bem']);
+  if (penalCarga(f)) out.push([cargaDe(f).estado === 'excedida' ? 'Carga excedida' : 'Sobrecarregado', 'mal']);
   for (const x of f.insp || []) out.push(['Inspirado: ' + ATR_N[x.atr], 'bem']);
   for (const q of f.seq || []) out.push([q.nome, 'mal']);
   return out;
@@ -2143,6 +2271,8 @@ function estados(f) {
     completo: 'Redução de passo: o dado do atributo desce na escada d4 · d6 · d8 · d10 · d12, e vale para todo teste com ' + ATR_N[a] + '. Vem de uma falha crítica (Machucado, Desatenção, Irritação), de uma Contusão na tabela de lesões ou de outro efeito da cena. Zera quando o mestre encerra a cena.' });
   for (const [a, n] of Object.entries(f.boost || {})) if (n) add({ id: 'boost:' + a, nome: '+' + n + (n > 1 ? ' passos em ' : ' passo em ') + ATR_N[a], tom: 'bem', ico: 'cima', curto: ATR_N[a] + ' mais forte nesta cena.', efeito: atrEf(f, a) !== f.atr[a] ? ATR_N[a] + ' rola ' + atrEf(f, a) + ' em vez de ' + f.atr[a] + '.' : ATR_N[a] + ' rola ' + n + ' passo acima.', dura: 'Até o fim da cena',
     completo: 'Aumento de passo vindo do Ímpeto: o dado do atributo sobe na escada d4 · d6 · d8 · d10 · d12. Zera quando o mestre encerra a cena.' });
+  if (penalCarga(f)) { const c = cargaDe(f); add({ id: 'carga', nome: c.estado === 'excedida' ? 'Carga excedida' : 'Sobrecarregado', tom: 'mal', ico: 'baixo', curto: c.usados + '/' + c.cap + ' espaços na mochila.', efeito: 'Físico ' + c.fis + ' rola ' + passo(c.fis, -1) + ' em todo teste com Físico.', dura: 'Até tirar ' + c.acima + (c.acima > 1 ? ' espaços' : ' espaço') + ' da mochila (não some na nova cena)',
+    completo: 'A capacidade é o valor do Físico (' + CG.conta(c) + ' = ' + c.cap + '). Até 2 espaços acima, o personagem carrega com dificuldade: −1 passo em Físico nas rolagens, sem mudar a ficha. ' + (c.estado === 'excedida' ? 'Acima de ' + c.max + ' ninguém pega mais nada até abrir espaço.' : 'Acima de ' + c.max + ' não dá para pegar mais nada.') + ' Guarde, largue ou dê algum item no Inventário.' }); }
   (f.insp || []).forEach((x, i) => add({ id: 'insp:' + x.atr + ':' + i, nome: 'Inspirado: ' + ATR_N[x.atr], tom: 'bem', ico: 'brilho', curto: 'Um empurrão para o próximo teste.', efeito: '+1 passo no próximo teste de ' + ATR_N[x.atr] + '.', dura: 'Até o próximo teste de ' + ATR_N[x.atr],
     completo: 'Fonte: ' + (x.fonte || 'inspiração') + '. O aumento de passo é gasto sozinho no próximo teste que usar ' + ATR_N[x.atr] + '.' }));
   for (const q of f.seq || []) add({ id: 'seq:' + q.id, nome: q.nome, tom: 'mal', ico: q.tab === 'trauma' ? 'mente' : 'cicatriz', curto: q.tab === 'trauma' ? 'Sequela de trauma.' : 'Sequela de lesão.', efeito: q.txt,
@@ -2306,6 +2436,20 @@ function topoFicha(f, nomeRow) {
       blocoEstado(f),
       MODO.narr && ehMestre() && RG.pavor !== 'nenhum' ? h('div', { class: 'tf-pavor' }, seletorPavor(f, 'pav-topo')) : null));
 }
+/* a primeira vez que a ficha abre acima da capacidade: explica uma vez, com os números */
+const cargaVista = fid => { try { return (JSON.parse(localStorage.getItem('sv.cargaVisto') || '[]') || []).includes(fid); } catch (e) { return false; } };
+function avisoCargaNova(f) {
+  if (!usaCarga(f) || ehMestre() || cargaVista(f.id)) return null;
+  const c = cargaDe(f); if (c.estado === 'normal') return null;
+  const ok = () => { try { const l = JSON.parse(localStorage.getItem('sv.cargaVisto') || '[]') || []; l.push(f.id); localStorage.setItem('sv.cargaVisto', JSON.stringify(l.slice(-50))); } catch (e) {} };
+  return h('div', { class: 'carga-novo', role: 'alert', id: 'carga-novo' },
+    h('b', null, 'Novo: o quanto cada um carrega. '), 'A capacidade agora é o seu Físico (' + CG.conta(c) + ' = ' + c.cap + ' espaços). ' + (f.nome || 'Você') + ' está com ' + c.usados + '. ',
+    c.estado === 'sobre' ? 'Enquanto estiver assim, o Físico rola ' + passo(c.fis, -1) + ' em vez de ' + c.fis + '.' : 'Passou do limite: o Físico rola ' + passo(c.fis, -1) + ' e não dá para pegar mais nada até abrir espaço.',
+    ' Nada foi tirado da sua mochila: você escolhe o que guardar, largar ou dar.',
+    h('span', { class: 'row', style: { marginTop: '6px' } },
+      h('button', { class: 'btn sm red', type: 'button', onclick: () => { ok(); UIS.sec = 'inventario'; UIS.foco = ''; renderFicha(); } }, 'Ver o inventário'),
+      h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { ok(); renderFicha(); } }, 'Entendi')));
+}
 function trilhasTopo(f) {
   const out = [], tr = (rot, v, m, cls, tit) => h('span', { class: 'tf-trilha ' + cls, title: tit || rot + ': ' + v + ' de ' + m, role: 'meter', 'aria-label': rot, 'aria-valuemin': 0, 'aria-valuemax': m, 'aria-valuenow': v }, rot, h('span', { class: 'seg' }, Array.from({ length: m }, (_, i) => h('i', { class: i < v ? 'on' : '' }))));
   if (f.armadura && +f.armadura.m) out.push(tr('Armadura', +f.armadura.v || 0, Math.min(10, +f.armadura.m), 'arm'));
@@ -2357,7 +2501,7 @@ function optsAtaque(f, a) {
   const fogo = a.tipo === 'fogo', bonus = (+a.bonus || 0) + (fogo && temHab(f, 'para-bellum') ? 2 : 0);
   return { per: a.per || (fogo ? 'pontaria' : 'luta'), dt: RG.combate === 'alpha' && !fogo && a.tipo === 'corpo' ? 0 : 7, arma: Object.assign({}, a, { bonus }), semProf: fogo && casaAtiva() && !temHab(f, 'linha-de-tiro') && !temHab(f, 'para-bellum') };
 }
-const armasDe = f => [Object.assign({}, DESARMADO), ...(f.armas || []).map((a, i) => Object.assign({}, a, { idx: i }))];
+const armasDe = f => [Object.assign({}, DESARMADO), ...(f.armas || []).map((a, i) => Object.assign({}, a, { idx: i })).filter(a => !armaGuardada(f, a))];
 const semMunicao = a => a.tipo !== 'corpo' && a.munMax && !a.mun;
 function rolarComHab(f, k) {
   const x = HAB[k], d = x && x.dado; if (!d) return;
@@ -2450,6 +2594,7 @@ function renderFicha() {
     h('div', { class: 'atribs' }, ATR.map(([k, n]) => h('div', { class: 'atr', title: n + ': ' + NIVEL_ATR[f.atr[k]] },
       h('div', null, h('button', { class: 'nm', type: 'button', onclick: () => abrirRolagem(f, { atr: k, per: '' }) }, n),
         f.red[k] ? h('span', { class: 'red' }, '−' + f.red[k] + ' passo até o fim da cena') : null,
+        k === 'fisico' && penalCarga(f) ? h('span', { class: 'red' }, '−1 passo enquanto estiver carregando demais') : null,
         f.boost[k] ? h('span', { class: 'boost' }, '+' + f.boost[k] + ' passo (Ímpeto)') : null,
         (f.insp || []).some(x => x.atr === k) ? h('span', { class: 'boost' }, '+1 passo no próximo teste (' + f.insp.find(x => x.atr === k).fonte + ')') : null),
       h('span', { class: 'die-ctl' }, atrEf(f, k) !== f.atr[k] && !UIS.edit ? [dado(atrEf(f, k), null, 30, f.boost[k] ? 'var(--gold)' : 'var(--muted)')] : stepper(() => f.atr[k], v => { f.atr[k] = v; }, n))))),
@@ -2481,7 +2626,10 @@ function renderFicha() {
     RG.combate === 'alpha' ? h('p', { class: 'legenda' }, 'Combate: teste oposto de Luta; quem vence causa a RA armado ou a RB desarmado. Quem só se defende faz Acrobacia + d6 oposto e, vencendo, não sofre nem causa dano. Vários agressores: só um fica no oposto; os outros testam Luta DT 7.') :
     h('p', { class: 'legenda' }, 'Combate: acertar é DT 7 (+3 em alcance longo, +3 com cobertura leve). Se você e o inimigo se atacam no corpo a corpo, vira teste oposto. O dano é a RA mais o bônus da arma; desarmado, a RB. Atirar em quem está no corpo a corpo: duas reduções de passo.'));
   // itens e ferramentas
-  const itens = h('div', { class: 'bloco' }, h('div', { class: 'fita' }, 'Itens'), cardItens(f),
+  const itens = h('div', { class: 'bloco' }, h('div', { class: 'fita-l' }, h('div', { class: 'fita' }, 'Itens'), indicadorCarga(f)),
+    UIS.cargaBloq && UIS.cargaBloq.fid === f.id && usaCarga(f) ? h('div', { class: 'carga-bloq', role: 'alert' }, h('b', null, 'Não coube. '), UIS.cargaBloq.txt, h('br'), 'Para abrir espaço: ', h('b', null, 'Guardar'), ' (deixa num lugar, fora da mochila), ', h('b', null, 'Remover'), ' (larga) ou ', h('b', null, 'Dar'), ' (passa para alguém).', h('button', { class: 'mini', type: 'button', 'aria-label': 'Fechar o aviso', onclick: () => { UIS.cargaBloq = null; renderFicha(); } }, '×')) : null,
+    usaCarga(f) && ehMestre() ? blocoCargaGM(f) : null,
+    cardItens(f),
     f.tipo === 'agente' ? [h('div', { class: 'fita', style: { marginTop: '16px' } }, 'Ferramentas da Ordo Realitas'),
       h('div', { class: 'card' }, Object.entries(FERR).map(([k, [n, max]]) => h('div', { class: 'item' }, h('span', null, n),
         max ? h('span', { class: 'row' }, h('span', { class: 'cargas', title: (f.ferr[k] ?? max) + ' de ' + max + ' cargas' }, Array.from({ length: max }, (_, j) => h('i', { class: j < (f.ferr[k] ?? max) ? 'on' : '' }))),
@@ -2505,7 +2653,7 @@ function renderFicha() {
   const emFoco = !!UIS.foco && UIS.focoVer;
   const corpoV = emFoco ? [UIS.foco === 'combate' ? visaoCombate(f, { recursos, pericias }) : visaoInvest(f, { pericias, itens, notas })] : corpo;
   const elF = $('#ficha');
-  fill(elF, topoFicha(f, nomeRow), barraSecoes(f, emFoco ? '' : sec), h('div', { class: 'sec-corpo', 'data-sec': emFoco ? 'foco' : sec }, corpoV), apagar);
+  fill(elF, topoFicha(f, nomeRow), avisoCargaNova(f), barraSecoes(f, emFoco ? '' : sec), h('div', { class: 'sec-corpo', 'data-sec': emFoco ? 'foco' : sec }, corpoV), apagar);
   elF.dataset.atm = estadoGeral(f).n; elF.dataset.foco = emFoco ? UIS.foco : '';
   janelaEscolhaPerfil(f);
   document.body.classList.toggle('fx-off', !FX.intenso);
@@ -2727,7 +2875,8 @@ function cardHab(f, k) {
     h('div', { class: 'card-b' }, h('p', { html: x.txt }), h('p', { style: { fontSize: '11.5px', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--muted)' } }, x.origem), acoes));
 }
 function linhaArma(f, a, i) {
-  const fogo = a.tipo === 'fogo', bonus = (+a.bonus || 0) + (fogo && temHab(f, 'para-bellum') ? 2 : 0);
+  const fogo = a.tipo === 'fogo', bonus = (+a.bonus || 0) + (fogo && temHab(f, 'para-bellum') ? 2 : 0), gu = armaGuardada(f, a);
+  if (gu) return h('div', { class: 'arma guardada' }, h('span', null, h('b', null, a.nome || 'Arma'), h('small', null, ' · guardada: ' + gu.guardado + (a.munMax ? ' · ' + (a.mun ?? 0) + '/' + a.munMax + ' na arma' : ''))), h('span', { class: 'legenda' }, 'Pegue de volta no Inventário para usar.'));
   const kids = [h('span', null, h('b', null, a.nome || 'Arma')),
     h('span', { class: 'row' },
       a.tipo !== 'corpo' && a.munMax ? h('span', { style: { fontSize: '12.5px', color: a.mun ? 'var(--paper-2)' : 'var(--red)' }, title: 'Na arma / capacidade · reserva compatível na mochila' }, (a.mun ?? 0) + '/' + a.munMax + ' · reserva ' + reservaDe(f, tipoMunicao(a)) + (tipoMunicao(a) ? ' (' + tipoMunicao(a) + ')' : '')) : null,
@@ -3325,6 +3474,7 @@ function linhaMedo(f) {
 }
 function usarItem(f, i) {
   const it = f.itens[i], cat = it && ITEM_CAT[it.nome]; if (!cat) return;
+  if (it.guardado) { toast(it.nome + ' está guardado (' + it.guardado + '). Pegue de volta primeiro.'); return; }
   if (cat.usar === 'cura') { usarPreset(f, 'cura', { cura: cat.bonus, item: i }); return; }
   if (cat.usar === 'acalmar') { usarPreset(f, 'acalmar', { item: i }); return; }
   if (cat.usar === 'fumo') { f.usos ||= {}; if (f.usos.fumo) { toast('Só uma vez por cena.'); return; } f.usos.fumo = 1; it.qtd = Math.max(0, (it.qtd ?? 1) - 1); f.pd.v = Math.min(f.pd.m, f.pd.v + 1); S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Fumou (' + it.nome + ')', tot: '+1', v: 'ok', vt: 'PD' }); salvar(); toast(f.nome + ' recuperou 1 PD. Agora Vigor DT 7 para não tossir.'); usarPreset(f, 'tosse'); return; }
@@ -3435,36 +3585,75 @@ function blocoVisao(f) {
         h('button', { class: 'btn sm', type: 'button', id: 'visao-manda-sinal', disabled: !ps.length || null, onclick: () => mandarVisao(f, v.sinal ?? VISAO_SINAL[v.inf || ''], 'o sinal') }, 'Mandar o sinal ao portador'),
         h('button', { class: 'btn sm red', type: 'button', id: 'visao-manda-fraq', disabled: !ps.length || !v.fraq || null, onclick: () => mandarVisao(f, v.fraq, 'a fraqueza') }, 'Mandar a fraqueza'))));
 }
+/* mestre: espaços extras (com motivo) e o registro das exceções */
+function blocoCargaGM(f) {
+  const g = f.cargaGM || {};
+  return h('details', { class: 'carga-gm', open: UIS.cargaGM || null, ontoggle: e => { UIS.cargaGM = e.target.open; } }, h('summary', null, 'Mestre: exceções de carga' + (g.extra ? ' · +' + g.extra + ' espaços' : '')),
+    h('div', { class: 'row' }, h('label', null, 'Espaços extras ', h('input', { id: 'f-carga-extra', type: 'number', min: 0, max: 20, step: 1, value: g.extra || 0, style: { width: '56px', textAlign: 'center' } })),
+      h('input', { id: 'f-carga-motivo', placeholder: 'Motivo (ex.: carroça, cavalo, ajuda do grupo)', value: g.motivo || '', maxlength: 80, style: { flex: '1 1 200px' } }),
+      h('button', { class: 'btn sm', type: 'button', id: 'f-carga-ok', onclick: () => mestreExtra(f, $('#f-carga-extra').value, $('#f-carga-motivo').value) }, 'Salvar')),
+    h('p', { class: 'legenda' }, 'O espaço de cada item muda no seletor ao lado dele. Tudo fica no registro travado da ficha (o jogador não altera) e no histórico.'),
+    (g.log || []).length ? h('ul', { class: 'carga-log' }, g.log.slice(0, 6).map(x => h('li', null, new Date(x.t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' · ' + x.txt))) : null);
+}
 function cardItens(f) {
   sincMascara(f);
-  return h('div', { class: 'card' }, (f.itens || []).map((it, i) => { const cat = ITEM_CAT[it.nome]; return h('div', { class: 'item' },
-      h('input', { class: 'nm', id: 'f-it-' + i, value: it.nome, 'aria-label': 'Item', disabled: (!ehMestre() && ehMunicao(it.nome)) || null, oninput: e => { if (!ehMestre() && ehMunicao(e.target.value)) return; it.nome = e.target.value; if (String(e.target.value).trim()) salvar(); }, onchange: e => { if (!ehMestre() && ehMunicao(e.target.value)) toast('Munição só o mestre dá.'); if (!String(e.target.value).trim()) { salvar(); } renderFicha(); } }),
+  return h('div', { class: 'card' }, (f.itens || []).map((it, i) => { if (it.guardado) return null; const cat = ITEM_CAT[it.nome]; return h('div', { class: 'item' },
+      h('span', { class: 'nm-w' }, seloEsp(f, it),
+      h('input', { class: 'nm', id: 'f-it-' + i, value: it.nome, 'aria-label': 'Item', disabled: (!ehMestre() && ehMunicao(it.nome)) || null, oninput: e => { if (!ehMestre() && ehMunicao(e.target.value)) return; it.nome = e.target.value; if (String(e.target.value).trim()) salvar(); }, onchange: e => { if (!ehMestre() && ehMunicao(e.target.value)) toast('Munição só o mestre dá.'); if (!String(e.target.value).trim()) { salvar(); } renderFicha(); } })),
       h('span', { class: 'row' },
         cat?.usar && !MODO.narr ? h('button', { class: 'btn sm', type: 'button', disabled: !(it.qtd ?? 1) || null, onclick: () => usarItem(f, i) }, 'Usar') : null,
         cat?.masc ? botoesMascara(f) : null,
+        usaCarga(f) && podeGuardar(f) && (it.qtd ?? 1) > 0 && String(it.nome || '').trim() ? h('button', { class: 'btn sm ghost', type: 'button', 'aria-expanded': UIS.guardar && UIS.guardar.fid === f.id && UIS.guardar.i === i ? 'true' : 'false', title: 'Deixar num lugar, fora da mochila', onclick: () => { UIS.guardar = UIS.guardar && UIS.guardar.fid === f.id && UIS.guardar.i === i ? null : { fid: f.id, i }; UIS.dar = null; renderFicha(); setTimeout(() => $('#f-guardar-onde')?.focus(), 30); } }, 'Guardar') : null,
+        usaCarga(f) && ehMestre() ? h('select', { class: 'esp-gm', 'aria-label': 'Espaços que ' + (it.nome || 'o item') + ' ocupa (mestre)', title: 'Mestre: quantos espaços cada unidade ocupa', onchange: e => mestreEsp(f, it, e.target.value) },
+          h('option', { value: '', selected: !CG.fixadoPeloMestre(it, f) || null }, 'padrão (' + CG.espPadrao(it.nome) + ')'),
+          [0, 1, 2, 3, 4, 5].map(n => h('option', { value: n, selected: (CG.fixadoPeloMestre(it, f) && CG.espDe(it, f) === n) || null }, n + ' esp.'))) : null,
         podeDar(f) && (it.qtd ?? 1) > 0 && String(it.nome || '').trim() ? h('button', { class: 'btn sm ghost', type: 'button', 'aria-expanded': UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? 'true' : 'false', title: 'Dar a outro personagem', onclick: () => { UIS.dar = UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? null : { fid: f.id, i }; renderFicha(); } }, 'Dar') : null,
-        h('button', { class: 'mini', type: 'button', 'aria-label': 'Menos', onclick: () => { const q = (it.qtd ?? 1) - 1; if (q <= 0 && !confirm('Tirar ' + (it.nome || 'este item') + ' da mochila?')) return; it.qtd = Math.max(0, q); salvar(); renderFicha(); } }, '−'), h('input', { class: 'qtd', type: 'number', min: 0, step: 1, value: it.qtd ?? 1, 'aria-label': 'Quantidade de ' + (it.nome || 'item'), style: { width: '46px', textAlign: 'center' }, onchange: e => { let v = Math.floor(+e.target.value); if (!Number.isFinite(v) || v < 0) v = 0; if (!ehMestre() && ehMunicao(it.nome) && v > (it.qtd ?? 1)) { toast('Munição só o mestre dá.'); renderFicha(); return; } if (v === 0 && !confirm('Tirar ' + (it.nome || 'este item') + ' da mochila?')) { renderFicha(); return; } it.qtd = v; salvar(); renderFicha(); } }), h('button', { class: 'mini', type: 'button', 'aria-label': 'Mais', disabled: (!ehMestre() && ehMunicao(it.nome)) || null, onclick: () => { if (!ehMestre() && ehMunicao(it.nome)) { toast('Munição só o mestre dá.'); return; } it.qtd = (it.qtd ?? 1) + 1; salvar(); renderFicha(); } }, '+'),
-        h('button', { class: 'btn sm ghost', type: 'button', 'aria-label': 'Remover ' + (it.nome || 'item') + ' do inventário', title: 'Remover do inventário', onclick: () => { if (!confirm('Remover ' + (it.nome || 'este item') + ' do inventário?')) return; f.itens.splice(i, 1); const ar = ITEM_CAT[it.nome]?.arma; if (ar && !f.itens.some(x => x.nome === it.nome)) { const k = (f.armas || []).findIndex(a => a.nome === ar.nome); if (k >= 0) f.armas.splice(k, 1); } salvar(); renderFicha(); toast((it.nome || 'Item') + ' removido.'); } }, 'Remover')),
+        h('button', { class: 'mini', type: 'button', 'aria-label': 'Menos', onclick: () => { const q = (it.qtd ?? 1) - 1; if (q <= 0 && !confirm('Tirar ' + (it.nome || 'este item') + ' da mochila?')) return; if (it.nome === CG.MOCHILA && !cargaPode(f, comQtd(f, i, Math.max(0, q)), 'Tirar a mochila')) return; it.qtd = Math.max(0, q); salvar(); renderFicha(); } }, '−'), h('input', { class: 'qtd', type: 'number', min: 0, step: 1, value: it.qtd ?? 1, 'aria-label': 'Quantidade de ' + (it.nome || 'item'), style: { width: '46px', textAlign: 'center' }, onchange: e => { let v = Math.floor(+e.target.value); if (!Number.isFinite(v) || v < 0) v = 0; if (!ehMestre() && ehMunicao(it.nome) && v > (it.qtd ?? 1)) { toast('Munição só o mestre dá.'); renderFicha(); return; } if (v === 0 && !confirm('Tirar ' + (it.nome || 'este item') + ' da mochila?')) { renderFicha(); return; } if ((v > (it.qtd ?? 1) || it.nome === CG.MOCHILA) && !cargaPode(f, comQtd(f, i, v), (v > (it.qtd ?? 1) ? 'Pegar mais ' : 'Tirar ') + (it.nome || 'item'))) { renderFicha(); return; } it.qtd = v; salvar(); renderFicha(); } }), h('button', { class: 'mini', type: 'button', 'aria-label': 'Mais', disabled: (!ehMestre() && ehMunicao(it.nome)) || null, onclick: () => { if (!ehMestre() && ehMunicao(it.nome)) { toast('Munição só o mestre dá.'); return; } if (!cargaPode(f, comQtd(f, i, (it.qtd ?? 1) + 1), 'Pegar mais ' + (it.nome || 'um item'))) return; it.qtd = (it.qtd ?? 1) + 1; salvar(); renderFicha(); } }, '+'),
+        h('button', { class: 'btn sm ghost', type: 'button', 'aria-label': 'Remover ' + (it.nome || 'item') + ' do inventário', title: 'Remover do inventário', onclick: () => { if (!confirm('Remover ' + (it.nome || 'este item') + ' do inventário?')) return; if (it.nome === CG.MOCHILA) { const l = copiaItens(f); l.splice(i, 1); if (!cargaPode(f, l, 'Largar a mochila')) return; } f.itens.splice(i, 1); const ar = ITEM_CAT[it.nome]?.arma; if (ar && !f.itens.some(x => x.nome === it.nome)) { const k = (f.armas || []).findIndex(a => a.nome === ar.nome); if (k >= 0) f.armas.splice(k, 1); } salvar(); renderFicha(); toast((it.nome || 'Item') + ' removido.'); } }, 'Remover')),
       cat ? h('div', { class: 'desc' }, cat.txt, cat.masc && f.mascara && f.mascara.ativa ? h('div', { class: 'masc-cont' }, 'No rosto agora.') : null,
         cat.masc && f.mascara && f.mascara.ativa && !f.mascara.perguntou && (ehMestre() || (PONTE && PONTE.me && f.dono === PONTE.me().uid)) ? h('div', { class: 'row', style: { marginTop: '6px' } },
           h('input', { id: 'f-masc-perg', placeholder: 'Pergunta à máscara (uma por vez que vestir)', 'aria-label': 'Pergunta à máscara', style: { flex: '1 1 220px' }, onkeydown: e => { if (e.key === 'Enter') $('#f-masc-perg-ok')?.click(); } }),
           h('button', { class: 'btn sm', type: 'button', id: 'f-masc-perg-ok', onclick: () => perguntarMascara(f, $('#f-masc-perg')?.value) }, 'Perguntar')) : null) : null,
-      UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? formDar(f, i) : null); }),
+      UIS.dar && UIS.dar.fid === f.id && UIS.dar.i === i ? formDar(f, i) : null,
+      UIS.guardar && UIS.guardar.fid === f.id && UIS.guardar.i === i ? formGuardar(f, i) : null); }),
+    listaGuardados(f),
     h('div', { class: 'item' }, h('span', { class: 'row' },
       h('input', { id: 'f-novoit', placeholder: 'Novo item…', 'aria-label': 'Nome do novo item', style: { minWidth: '140px' }, onkeydown: e => { if (e.key === 'Enter') $('#f-addnovo')?.click(); } }),
-      h('button', { class: 'btn sm ghost', type: 'button', id: 'f-addnovo', onclick: () => { const v = String($('#f-novoit')?.value || '').trim(); if (!v) { toast('Escreva o nome do item.'); return; } if (!ehMestre() && ehMunicao(v)) { toast('Munição só o mestre dá.'); return; } const ex = f.itens.find(x => x.nome === v); if (ex) ex.qtd = (ex.qtd ?? 1) + 1; else f.itens.push({ nome: v, qtd: 1 }); salvar(); renderFicha(); toast(v + ' no inventário.'); } }, 'Adicionar'),
+      h('button', { class: 'btn sm ghost', type: 'button', id: 'f-addnovo', onclick: () => { const v = String($('#f-novoit')?.value || '').trim(); if (!v) { toast('Escreva o nome do item.'); return; } if (!ehMestre() && ehMunicao(v)) { toast('Munição só o mestre dá.'); return; } if (!cargaPode(f, CG.comMais(f.itens, v, 1), 'Pegar ' + v)) return; const ex = f.itens.find(x => x.nome === v && !x.guardado); if (ex) ex.qtd = (ex.qtd ?? 1) + 1; else f.itens.push({ nome: v, qtd: 1 }); salvar(); renderFicha(); toast(v + ' no inventário.'); } }, 'Adicionar'),
       h('button', { class: 'btn sm', type: 'button', id: 'f-catit', 'aria-expanded': UIS.catIt ? 'true' : 'false', onclick: () => { UIS.catIt = !UIS.catIt; renderFicha(); if (UIS.catIt) setTimeout(() => $('#cat-busca')?.focus(), 30); } }, UIS.catIt ? 'Fechar catálogo' : '+ Adicionar item do catálogo'))),
     UIS.catIt ? catalogoItens(f) : null);
 }
 /* dar um item a outro personagem: sai da sua mochila na hora (só a quantidade escolhida) e entra na do outro
    assim que o site dele estiver aberto; ninguém mexe na ficha do outro, e o mestre não precisa fazer nada */
+const podeGuardar = f => ehMestre() || !PONTE || (PONTE.me && f.dono === PONTE.me().uid);
+function formGuardar(f, i) {
+  const it = f.itens[i]; if (!it) return null;
+  const max = Math.max(1, it.qtd ?? 1), sug = [...new Set((f.itens || []).map(x => x.guardado).filter(Boolean))];
+  return h('div', { class: 'dar-it row', role: 'group', 'aria-label': 'Guardar ' + it.nome },
+    h('label', null, 'Onde ', h('input', { id: 'f-guardar-onde', list: 'f-guardar-sug', placeholder: 'no carro, no quarto da pousada…', maxlength: 60, style: { minWidth: '170px' }, onkeydown: e => { if (e.key === 'Enter') $('#f-guardar-ok')?.click(); } })),
+    h('datalist', { id: 'f-guardar-sug' }, sug.map(x => h('option', { value: x }))),
+    max > 1 ? h('label', null, 'Quantos ', h('input', { id: 'f-guardar-n', type: 'number', min: 1, max, step: 1, value: max, style: { width: '56px', textAlign: 'center' } }), ' de ' + max) : null,
+    h('button', { class: 'btn sm red', type: 'button', id: 'f-guardar-ok', onclick: () => guardarItem(f, i, max > 1 ? $('#f-guardar-n').value : 1, $('#f-guardar-onde').value) }, 'Guardar'),
+    h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { UIS.guardar = null; renderFicha(); } }, 'Cancelar'));
+}
+/* o que ficou guardado: fora da mochila, em algum lugar; o mestre decide se dá para ir buscar */
+function listaGuardados(f) {
+  const gs = (f.itens || []).map((it, i) => [it, i]).filter(([it]) => it && it.guardado && (it.qtd ?? 1) > 0);
+  if (!gs.length) return null;
+  return h('div', { class: 'guardados' }, h('div', { class: 'guardados-t' }, 'Guardado, fora da mochila (não conta espaço)'),
+    gs.map(([it, i]) => h('div', { class: 'item guardado' },
+      h('span', null, h('b', null, ((it.qtd ?? 1) > 1 ? (it.qtd) + '× ' : '') + it.nome), h('small', null, ' · ' + it.guardado)),
+      podeGuardar(f) ? h('span', { class: 'row' },
+        h('button', { class: 'btn sm', type: 'button', 'aria-label': 'Pegar ' + it.nome + ' de volta', onclick: () => pegarDeVolta(f, i) }, 'Pegar de volta'),
+        h('button', { class: 'btn sm ghost', type: 'button', 'aria-label': 'Largar ' + it.nome + ' de vez', onclick: () => { if (!confirm('Largar ' + it.nome + ' de vez? Sai do inventário.')) return; f.itens.splice(i, 1); const ar = ITEM_CAT[it.nome]?.arma; if (ar && !f.itens.some(x => x.nome === it.nome)) { const k = (f.armas || []).findIndex(a => a.nome === ar.nome); if (k >= 0) f.armas.splice(k, 1); } logCarga(f, 'Largou ' + it.nome + ' (estava guardado: ' + it.guardado + ')'); salvar(); renderFicha(); } }, 'Largar')) : null)));
+}
 const podeDar = f => !!(PONTE && PONTE.darItem && f && (f.papel || 'pj') === 'pj' && (PONTE.isGM() || f.dono === PONTE.me().uid));
 function formDar(f, i) {
   const it = f.itens[i]; if (!it) return null;
   const max = Math.max(1, it.qtd ?? 1), alvos = PONTE.alvosTroca ? PONTE.alvosTroca(f.id) : [];
   if (!alvos.length) return h('div', { class: 'desc' }, 'Ninguém para receber agora. Os outros personagens aparecem aqui quando os jogadores entram na mesa.');
   return h('div', { class: 'dar-it row', role: 'group', 'aria-label': 'Dar ' + it.nome },
-    h('label', null, 'Para ', h('select', { id: 'f-dar-para' }, alvos.map(a => h('option', { value: a.id }, a.nome)))),
+    h('label', null, 'Para ', h('select', { id: 'f-dar-para' }, alvos.map(a => h('option', { value: a.id }, a.nome + (usaCarga(f) && a.carga && isFinite(+a.carga.u) ? ' (' + a.carga.u + '/' + a.carga.c + ')' : ''))))),
     max > 1 ? h('label', null, 'Quantos ', h('input', { id: 'f-dar-n', type: 'number', min: 1, max, step: 1, value: 1, style: { width: '56px', textAlign: 'center' } }), ' de ' + max) : null,
     h('button', { class: 'btn sm red', type: 'button', id: 'f-dar-ok', onclick: () => darItem(f, i, $('#f-dar-para').value, max > 1 ? $('#f-dar-n').value : 1) }, 'Dar'),
     h('button', { class: 'btn sm ghost', type: 'button', onclick: () => { UIS.dar = null; renderFicha(); } }, 'Cancelar'));
@@ -3474,6 +3663,14 @@ function darItem(f, i, para, n) {
   const max = it.qtd ?? 1; n = Math.floor(+n || 0);
   if (n < 1 || n > max) { toast('Escolha de 1 a ' + max + '.'); return; }
   const alvo = (PONTE.alvosTroca(f.id) || []).find(a => a.id === para); if (!alvo) { toast('Escolha quem recebe.'); return; }
+  if (usaCarga(f)) {
+    /* quem recebe: confere o resumo que a ficha dele publica (o mestre também vê). Não cabe, não vai */
+    const cb = CG.cabeNoOutro(alvo.carga, f, it.nome, n);
+    if (cb.sabe && !cb.ok) { if (!ehMestre()) { toast('Não cabe na mochila de ' + alvo.nome.split(' ')[0] + ': ficaria com ' + cb.u + '/' + cb.c + ' (limite ' + cb.m + ').'); return; } if (!confirm('Na mochila de ' + alvo.nome + ' não cabe (' + cb.u + '/' + cb.c + ', limite ' + cb.m + '). Dar assim mesmo, como exceção do mestre?')) return; logCarga(f, 'Exceção do mestre: deu ' + it.nome + ' a ' + alvo.nome + ' acima do limite'); }
+    else if (cb.sabe && cb.sobre && !confirm(alvo.nome.split(' ')[0] + ' vai ficar sobrecarregado (' + cb.u + '/' + cb.c + ' espaços). Dar mesmo assim?')) return;
+    /* quem dá: dar a mochila tira os 3 espaços dela */
+    if (it.nome === CG.MOCHILA && !cargaPode(f, comQtd(f, i, Math.max(0, (it.qtd ?? 1) - n)), 'Dar a mochila')) return;
+  }
   const nome = it.nome, ar = ITEM_CAT[nome]?.arma, arma = ar ? clone(ar) : null;
   if (nome === MASC && f.mascara && f.mascara.ativa) tirarMascara(f, true);
   const tirarArma = () => { if (ar && !f.itens.some(x => x.nome === nome)) { const k = (f.armas || []).findIndex(a => a.nome === ar.nome); if (k >= 0) f.armas.splice(k, 1); } };
@@ -3482,14 +3679,15 @@ function darItem(f, i, para, n) {
   UIS.dar = null; salvar(); ponteSalvar(true); renderFicha(); // grava a saída antes do envio: fechar a página logo depois não duplica o item
   PONTE.darItem({ de: f.id, deNome: f.nome, para: alvo.id, paraUid: alvo.dono, nome, qtd: n, arma })
     .then(() => toast((n > 1 ? n + '× ' : '') + nome + ' foi para ' + alvo.nome.split(' ')[0] + '.'))
-    .catch(e => { const ex = f.itens.find(x => x.nome === nome); if (ex) ex.qtd = (ex.qtd ?? 1) + n; else f.itens.push({ nome, qtd: n }); if (ar && !(f.armas ||= []).some(a => a.nome === ar.nome)) f.armas.push(clone(ar)); salvar(); renderFicha(); toast('Não deu para dar (' + (e.code || e.message) + '). O item voltou para a sua mochila.'); });
+    .catch(e => { const ex = f.itens.find(x => x.nome === nome && !x.guardado); if (ex) ex.qtd = (ex.qtd ?? 1) + n; else f.itens.push({ nome, qtd: n }); if (ar && !(f.armas ||= []).some(a => a.nome === ar.nome)) f.armas.push(clone(ar)); salvar(); renderFicha(); toast('Não deu para dar (' + (e.code || e.message) + '). O item voltou para a sua mochila.'); });
 }
 /* catálogo de itens: o jogador adiciona o que encontrou (igual à escolha da criação, sem limite). Arma vai junto para a lista de armas */
 const grupoItem = x => x.municao ? 'Munição' : x.arma ? 'Armas' : x.mapa ? 'Mapas' : (x.usar === 'cura' || x.usar === 'pd' || x.usar === 'insp' || x.usar === 'acalmar' || /dor|curar|cura /i.test(x.txt)) ? 'Cura e fôlego' : 'Equipamento';
 const GRUPOS_IT = ['Todos', 'Armas', 'Cura e fôlego', 'Equipamento', 'Mapas', 'Munição'];
 function addItemCat(f, k) {
   const x = ITEM_CAT[k]; if (!x) return; if (!ehMestre() && x.municao) { toast('Munição só o mestre dá.'); return; }
-  const ex = f.itens.find(y => y.nome === k); if (ex) ex.qtd = (ex.qtd ?? 1) + 1; else f.itens.push({ nome: k, qtd: 1 });
+  if (!cargaPode(f, CG.comMais(f.itens, k, 1), 'Pegar ' + k)) return;
+  const ex = f.itens.find(y => y.nome === k && !y.guardado); if (ex) ex.qtd = (ex.qtd ?? 1) + 1; else f.itens.push({ nome: k, qtd: 1 });
   if (x.arma && !(f.armas ||= []).some(a => a.nome === x.arma.nome)) f.armas.push(clone(x.arma));
   S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Pegou ' + k, tot: '+1', v: '' });
   salvar(); renderFicha(); toast(k + (x.arma ? ' na mochila e nas armas.' : ' na mochila.'));
@@ -3502,7 +3700,7 @@ function catalogoItens(f) {
     h('div', { class: 'cat-topo' }, h('b', null, 'Catálogo de itens'), h('span', null, 'Achou alguma coisa? Toque para pôr na mochila.'),
       h('input', { id: 'cat-busca', type: 'search', placeholder: 'Procurar…', value: UIS.catQ || '', 'aria-label': 'Procurar item', oninput: e => { UIS.catQ = e.target.value; const pos = e.target.selectionStart; renderFicha(); const n = $('#cat-busca'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } })),
     h('div', { class: 'cat-abas', role: 'tablist' }, GRUPOS_IT.filter(n => n !== 'Munição' || ehMestre()).map(n => h('button', { type: 'button', role: 'tab', 'aria-selected': n === g ? 'true' : 'false', class: n === g ? 'on' : '', onclick: () => { UIS.catG = n; renderFicha(); } }, n))),
-    lista.length ? h('div', { class: 'opcoes cat-grade' }, lista.map(([k, x]) => { const tem = (f.itens.find(y => y.nome === k)?.qtd) || 0;
+    lista.length ? h('div', { class: 'opcoes cat-grade' }, lista.map(([k, x]) => { const tem = (f.itens.find(y => y.nome === k && !y.guardado)?.qtd) || 0;
       return opc(tem > 0, () => addItemCat(f, k), h('span', { class: 'cat-cab' }, h('b', null, k), tem ? h('span', { class: 'cat-qtd' }, '×' + tem) : null), h('span', { class: 'cat-tag' }, grupoItem(x) + (x.cidade ? ' · achado na cidade' : '')), det(x), h('span', null, x.txt)); }))
       : h('p', { class: 'cr-dica' }, 'Nenhum item com esse nome. Use “Novo item…” acima para escrever um item que não está aqui.'));
 }
@@ -3763,7 +3961,7 @@ function armaCorpo(f) { const i = (f.armas || []).findIndex(a => a.tipo === 'cor
 function GUIA(f) {
   const di = perDie(f, 'intuicao'), dp = perDie(f, 'percepcao'), q = UIS.queda ||= { alt: 10, ra: 0, rampa: false, base: 'RA' };
   const danoQ = Math.max(0, q.alt - q.ra), danoQueda = q.rampa ? Math.floor(danoQ / 2) : danoQ;
-  const pomada = (f.itens || []).findIndex(it => it.nome === 'Kit de primeiros socorros' && (it.qtd ?? 1) > 0);
+  const pomada = (f.itens || []).findIndex(it => it.nome === 'Kit de primeiros socorros' && !it.guardado && (it.qtd ?? 1) > 0);
   return [
     { t: 'O teste', c: [
       Pp('Você descreve o que o personagem faz. Quando o resultado é incerto, o mestre pede um teste: <strong>o dado do atributo + o dado da perícia</strong>. Some os dois e compare com a <strong>DT</strong>, que quase sempre é <strong>7</strong>. Igualou ou passou, deu certo.'),
@@ -3852,7 +4050,7 @@ function GUIA(f) {
       Pp('Cura: o <strong>Kit de primeiros socorros</strong> gasta uma ação e pede um teste de Medicina; cura a <strong>RA + 3</strong> PV, mesmo sem passar de DT. Descansar com as feridas tratadas também recupera PV.'),
       fala(['Jogadora', 'Tirei 6, a rolagem alta foi 5.'], ['Mestre', 'Cinco mais três: você recupera oito pontos de vida.']),
       Pp('<strong>Ep. 2:</strong> dá para <strong>dividir</strong> a pomada: cura a <strong>RB + 3</strong> em duas pessoas, em vez da RA + 3 numa só (o botão Dividir aparece no resultado). Ervas estranhas também viram pomada, com DT mais alta. O elixir calmante (aqui, a cuia de chimarrão) recupera PD igual ao total de Disciplina, ou de Persuasão em outra pessoa.'),
-      row(pomada >= 0 ? bt('Usar o kit de primeiros socorros de ' + f.nome, () => usarItem(f, pomada), 'red') : bt('Dar um kit de primeiros socorros para ' + f.nome, () => { const ex = f.itens.find(x => x.nome === 'Kit de primeiros socorros'); if (ex) ex.qtd = (ex.qtd ?? 0) + 1; else f.itens.push({ nome: 'Kit de primeiros socorros', qtd: 1 }); salvar(); renderTudo(); toast('Kit de primeiros socorros na mochila de ' + f.nome + '.'); }, 'red'),
+      row(pomada >= 0 ? bt('Usar o kit de primeiros socorros de ' + f.nome, () => usarItem(f, pomada), 'red') : bt('Dar um kit de primeiros socorros para ' + f.nome, () => { if (!cargaPode(f, CG.comMais(f.itens, 'Kit de primeiros socorros', 1), 'Dar um kit de primeiros socorros')) return; const ex = f.itens.find(x => x.nome === 'Kit de primeiros socorros' && !x.guardado); if (ex) ex.qtd = (ex.qtd ?? 0) + 1; else f.itens.push({ nome: 'Kit de primeiros socorros', qtd: 1 }); salvar(); renderTudo(); toast('Kit de primeiros socorros na mochila de ' + f.nome + '.'); }, 'red'),
         bt('Teste de lesão', () => abrirRolagem(f, { per: 'vigor', atr: 'fisico', especial: 'feri', dt: 7 + 3 * f.feri })))] },
     { t: 'Rituais', c: [
       Pp('Um ritual é um teste prolongado de <strong>Ocultismo</strong> contra DT 7, uma rodada por vez. Passou: a <strong>RA</strong> soma no alvo. Falhou: a <strong>RB</strong> vira dano de PD em <strong>todos</strong> que estão conjurando.'),
@@ -4178,6 +4376,7 @@ function blocoCasa() {
       linha('Armas de fogo sem treino', 'uma redução de passo', 'Policial, militar e Segredo do Aço sabem usar; o resto ataca pior.'),
       linha('Armas e itens de 2016', 'catálogo na ficha', 'Faca +1, machado +3, bastão +1, pé de cabra +2, pá +2 (Físico + Luta); pistola +2, espingarda +3 (Físico + Pontaria).'),
       linha('Falha em ritual cobra a RB em PD', h('input', { type: 'checkbox', id: 'g-ritfalha', checked: C.ritualFalhaCusto !== false || null, onchange: e => { C.ritualFalhaCusto = e.target.checked; up(); } }), 'Ligado: quem falha perde PD igual à RB (como sempre foi). Desligado: a falha só não faz efeito.'),
+      linha('Capacidade do inventário pelo Físico', h('input', { type: 'checkbox', id: 'g-carga', checked: C.carga !== false || null, onchange: e => { C.carga = e.target.checked; up(); } }), 'Ligado: cada personagem carrega espaços iguais ao Físico (+3 com a mochila impermeável); até 2 acima rola Físico um passo abaixo; mais que isso, não pega nada. Desligado: o inventário volta a não ter limite.'),
       linha('Mesa de Pontaria (×2)', h('span', { class: 'row' }, h('input', { type: 'checkbox', id: 'g-x2', checked: C.pontariaX2 !== false || null, onchange: e => { C.pontariaX2 = e.target.checked; up(); } }), ' alvo ', h('input', { type: 'number', id: 'g-x2r', min: 5, max: 50, value: C.alvoX2 ?? 25, onchange: e => { C.alvoX2 = Math.max(5, Math.min(50, +e.target.value || 25)); up(); } }), '% do raio'), 'Em ataque com Pontaria, o dado que cai no alvo do centro vale o dobro. Com 25% do raio, cada dado tem cerca de 8% de chance.'),
       linha('Rituais', '1º círculo DT 7 · 2º círculo DT 9 · 3º círculo cerimônia', 'Mente + Ocultismo, pagando os PD antes. 1º e 2º círculo: um teste contra a DT. 3º círculo: cerimônia prolongada (paga 6 PD para começar), cada teste que passa soma a RA até a meta 20 (15 em Âncora Temporal e Martírio de Sangue). Falhou: a RB vira dano de PD em quem conjura.')),
       h('div', { class: 'campo', style: { marginTop: '8px' } }, 'Benefício de cada nível (aplicado à mão na evolução)'),
