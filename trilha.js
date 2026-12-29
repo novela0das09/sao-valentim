@@ -16,10 +16,14 @@
   function faixas() { return (T.cat && T.cat.faixas) || {}; }
   /* o que toca: o arquivo anexado; sem arquivo, o vídeo pelo player oficial do YouTube */
   function arqDe(fid) { const f = faixas()[fid]; if (!f) return ''; return f.arq && SV.sons.item(f.arq) ? f.arq : f.yt ? 'y:' + f.yt : ''; }
+  /* baixada: tem arquivo anexado que existe na biblioteca; YouTube: só o vídeo. Sem nenhum dos dois, fica escondida */
+  const baixada = fid => { const f = faixas()[fid]; return !!(f && f.arq && SV.sons.item(f.arq)); };
+  const temAudio = fid => !!arqDe(fid);
   function tocandoFid() { const m = SV.sons.musicaAtual(); if (!m) return ''; return Object.keys(faixas()).find(k => arqDe(k) === m.id) || ('#' + m.id); }
 
-  function linha(fid, extra) {
+  function linha(fid, extra, mostrarSem) {
     const f = faixas()[fid]; if (!f) return '';
+    if (!mostrarSem && !arqDe(fid)) return '';
     if (T.busca && !norm(f.nome + ' ' + f.origem + ' ' + f.uso).includes(norm(T.busca))) return '';
     const tem = arqDe(fid), on = tocandoFid() === fid, env = T.enviando[fid];
     return `<div class="tr-f${on ? ' on' : ''}">
@@ -30,13 +34,17 @@
         : tem ? `<label class="tr-anexa pq${env ? ' env' : ''}" title="Anexar um arquivo seu (toca no lugar do vídeo)"><input type="file" accept="audio/*" data-anexar="${esc(fid)}" hidden>${env ? '…' : '+'}</label>` : ''}
     </div>`;
   }
-  const opcoes = sel => `<option value="">—</option>` + Object.entries(faixas()).sort((a, b) => a[1].nome.localeCompare(b[1].nome)).map(([k, f]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(f.nome)}${arqDe(k) ? '' : ' (sem arquivo)'}</option>`).join('');
+  const opcoes = sel => { const es = Object.entries(faixas()).sort((a, b) => a[1].nome.localeCompare(b[1].nome)), op = ([k, f], fim = '') => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(f.nome)}${fim}</option>`;
+    const bx = es.filter(([k]) => baixada(k)), yt = es.filter(([k]) => !baixada(k) && temAudio(k)), sel0 = sel && !temAudio(sel) && faixas()[sel] ? [[sel, faixas()[sel]]] : [];
+    return `<option value="">—</option>` + (bx.length ? `<optgroup label="Baixadas">${bx.map(e => op(e)).join('')}</optgroup>` : '') + (yt.length ? `<optgroup label="YouTube">${yt.map(e => op(e)).join('')}</optgroup>` : '') + sel0.map(e => op(e, ' (sem áudio)')).join(''); };
   function slot(rotulo, desc, fid, caminho) {
     const tem = fid && arqDe(fid), on = fid && tocandoFid() === fid;
     return `<div class="tr-slot${on ? ' on' : ''}"><div><b>${esc(rotulo)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</div>
       <select class="campo" data-slot="${esc(caminho)}" aria-label="Música para ${esc(rotulo)}">${opcoes(fid)}</select>
       <button class="tr-play" type="button" ${tem ? `data-tocar="${esc(fid)}"` : 'disabled'} aria-label="Tocar ${esc(rotulo)}">${on ? '■' : '▶'}</button></div>`;
   }
+  /* um grupo do catálogo com a contagem do que aparece (a busca também filtra) */
+  const grupo = (titulo, ks, vazio) => { const ls = ks.map(k => linha(k)).filter(Boolean); return `<p class="tr-sub tr-grupo">${esc(titulo)} (${ls.length})</p>` + (ls.join('') || `<p class="vazio">${esc(vazio)}</p>`); };
   const bloco = (id, titulo, sub, corpo) => `<details class="tr-bl" data-bl="${esc(id)}"${T.abertos.has(id) || T.busca ? ' open' : ''}><summary><b>${esc(titulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</summary>${corpo}</details>`;
 
   const ABAS = [['catalogo', 'Catálogo'], ['sessoes', 'Sessões'], ['viloes', 'Vilões'], ['cats', 'Categorias'], ['pers', 'Personagens'], ['motivos', 'Motivos']];
@@ -46,7 +54,9 @@
     if (T.aba === 'catalogo') {
       const ks = Object.keys(faixas()).sort((a, b) => String(faixas()[a].nome).localeCompare(String(faixas()[b].nome)));
       return bloco('yt', 'Importar do YouTube', 'playlist ou vídeos', `<form data-form="tr-yt" class="tr-nova"><textarea class="campo" name="links" rows="3" placeholder="Cole o link da playlist e/ou de vídeos, um por linha"></textarea><button class="btn sm red" type="submit">${T.importando ? esc(T.importando) : 'Importar'}</button></form><p class="vazio">Cada vídeo vira uma música do catálogo, com o nome do YouTube, e toca pelo player oficial. Músicas que já estão no catálogo só ganham o link.</p>`) +
-        (ks.map(k => linha(k)).join('') || '<p class="vazio">Nenhuma música.</p>');
+        grupo('Baixadas', ks.filter(baixada), 'Nenhuma música baixada' + (T.busca ? ' com essa busca.' : '. Anexe um arquivo no + de uma música sem áudio.')) +
+        grupo('YouTube', ks.filter(k => !baixada(k) && temAudio(k)), 'Nenhuma música do YouTube' + (T.busca ? ' com essa busca.' : '.')) +
+        (() => { const sem = ks.filter(k => !temAudio(k)), ls = sem.map(k => linha(k, '', true)).filter(Boolean); return ls.length ? bloco('semaudio', 'Sem áudio (' + ls.length + ')', 'escondidas da lista: anexe um arquivo para a música aparecer em Baixadas', ls.join('')) : ''; })();
     }
     if (T.aba === 'sessoes') return arr(C.sessoes).map((s, i) => bloco('s:' + s.id, s.nome, s.tema,
       `<p class="tr-dir">${esc(s.direcao || '')}</p>${arr(s.faixas).map(f => linha(f)).join('')}`)).join('');
@@ -58,7 +68,7 @@
           (arr(v.candidatas).length ? `<p class="tr-sub">Candidatas</p>${arr(v.candidatas).map(f => linha(f)).join('')}` : ''))).join('');
     }
     if (T.aba === 'cats') return arr(C.cats).map(c => {
-      const fs = Object.entries(faixas()).filter(([, f]) => arr(f.cats).includes(c.id)).sort((a, b) => (a[1].ordem ?? 999) - (b[1].ordem ?? 999));
+      const fs = Object.entries(faixas()).filter(([k, f]) => arr(f.cats).includes(c.id) && temAudio(k)).sort((a, b) => (baixada(b[0]) - baixada(a[0])) || (a[1].ordem ?? 999) - (b[1].ordem ?? 999));
       return bloco('c:' + c.id, c.nome + ' (' + fs.length + ')', c.desc, fs.map(([k]) => linha(k)).join('') || '<p class="vazio">Nenhuma faixa.</p>');
     }).join('');
     if (T.aba === 'pers') return `<p class="tr-dir">Cada personagem pode ter um motivo próprio; com o tempo, deforme-o ou misture com o tema de uma Máscara.</p>` +
@@ -90,7 +100,7 @@
       <div class="tr-abas" role="tablist">${ABAS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${T.aba === k}" data-aba="${k}">${n}</button>`).join('')}</div>
       <div class="tr-corpo">${corpoAba()}</div>
       <div class="tr-pe">
-        ${sem ? `<p class="vazio">${sem} de ${Object.keys(faixas()).length} músicas ainda sem arquivo: toque no <b>+</b> para anexar (MP3 até 15 MB).</p>` : ''}
+        ${sem ? `<p class="vazio">${sem} de ${Object.keys(faixas()).length} músicas sem áudio estão escondidas. Para anexar um arquivo (MP3 até 15 MB), abra "Sem áudio" no fim do Catálogo.</p>` : ''}
         ${bloco('regras', 'Regras de ouro', '', `<ul class="tr-reg">${arr(T.cat.regras).map(r => `<li>${esc(r)}</li>`).join('')}</ul>`)}
         ${bloco('nova', 'Nova faixa', '', `<form data-form="tr-nova" class="tr-nova"><input class="campo" name="nome" placeholder="Nome da música" required><input class="campo" name="uso" placeholder="Onde usar"><select class="campo" name="cat">${arr(T.cat.cats).map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('')}</select><button class="btn sm red" type="submit">Adicionar</button></form>`)}
         ${bloco('reimp', 'Reimportar catálogo', '', `<form data-form="tr-imp"><p class="vazio">Mantém os arquivos já anexados e as escolhas de vilões, personagens e motivos.</p><input class="campo" type="file" name="arq" accept=".json,application/json"><button class="btn sm" type="submit">Importar</button></form>`)}

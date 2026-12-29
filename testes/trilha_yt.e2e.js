@@ -41,8 +41,17 @@ async function entra(p, nome, gm) { await p.goto(U); await p.waitForSelector('#e
   ok('Música nova entra com o nome do YouTube', fx['y-AAAAAAAAAA2'] && fx['y-AAAAAAAAAA2'].nome === 'Pikmin 2 OST - Submerged Castle');
   ok('Vídeo que já estava não duplica; indisponível fica de fora', !fx['y-BLACKFAIRY1'] && !fx['y-AAAAAAAAAA3'] && !fx['forest'].yt);
   await gm.evaluate(() => SV.trilha.render && SV.trilha.render()); await sleep(300);
-  const nomes = await gm.evaluate(() => [...document.querySelectorAll('#trilha .tr-corpo .tr-txt b')].map(x => x.textContent));
-  ok('Catálogo em ordem alfabética, sem sessões', nomes.join('|') === [...nomes].sort((a, b) => a.localeCompare(b)).join('|') && nomes.length === 4, nomes.join(' | '));
+  const nomes = await gm.evaluate(() => [...document.querySelectorAll('#trilha .tr-corpo > .tr-f .tr-txt b')].map(x => x.textContent));
+  ok('Catálogo só com o que toca, em ordem alfabética (a sem áudio fica escondida)', nomes.join('|') === [...nomes].sort((a, b) => a.localeCompare(b)).join('|') && nomes.length === 3 && !nomes.includes('Forest'), nomes.join(' | '));
+  const grupos = await gm.evaluate(() => [...document.querySelectorAll('#trilha .tr-grupo')].map(x => x.textContent));
+  ok('Separado em Baixadas e YouTube, com a contagem', grupos.join('|') === 'Baixadas (0)|YouTube (3)', grupos.join(' | '));
+  const sem = await gm.evaluate(() => { const d = document.querySelector('#trilha details[data-bl="semaudio"]'); return d && { fechado: !d.open, t: d.querySelector('summary').textContent, anexa: !!d.querySelector('input[data-anexar="forest"]') }; });
+  ok('A sem áudio fica num bloco fechado no fim, ainda com o + para anexar', sem && sem.fechado && /Sem áudio \(1\)/.test(sem.t) && sem.anexa, JSON.stringify(sem));
+  /* uma música com arquivo anexado vai para Baixadas */
+  await gm.evaluate(async () => { const k = SV.db.key(); await SV.db.set('sons_arq/' + k, 'data:audio/mpeg;base64,AAAA'); await SV.db.set('sons/lib/' + k, { id: 'a:' + k, nome: 'Forest', tipo: 'musica', criado: Date.now() }); await SV.db.set('mestre/trilha/faixas/forest/arq', 'a:' + k); }); await sleep(800);
+  await gm.evaluate(() => SV.trilha.render && SV.trilha.render()); await sleep(300);
+  const g2 = await gm.evaluate(() => { const out = {}; let atual = ''; for (const el of document.querySelectorAll('#trilha .tr-corpo > *')) { if (el.classList.contains('tr-grupo')) { atual = el.textContent; out[atual] = []; } else if (el.classList.contains('tr-f') && atual) out[atual].push(el.querySelector('.tr-txt b').textContent); } return out; });
+  ok('Com arquivo anexado, a música aparece em Baixadas', JSON.stringify(g2['Baixadas (1)']) === '["Forest"]' && (g2['YouTube (3)'] || []).length === 3, JSON.stringify(g2));
   // tocar pelo clique
   await ana.mouse.click(600, 400); await sleep(300); // o toque do jogador (no mapa) que libera o som
   await gm.evaluate(() => document.querySelector('#trilha [data-tocar="black-fairy"]').click()); await sleep(2500);
