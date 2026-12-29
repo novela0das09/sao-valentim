@@ -1040,7 +1040,7 @@
         <div class="faixa"><span>Alcance</span><input type="range" min="3" max="80" step="1" value="${c.raio}" data-cfg="raio" aria-label="Alcance da voz"><b>${c.raio} m</b></div>
         <label class="campo-rot" style="display:block;margin-top:10px">Servidor TURN <small>(para quem não consegue ouvir ou ser ouvido: internet de celular, roteador fechado). Cole aqui a lista de servidores (ExpressTURN, Metered…) no formato abaixo.</small>
           <textarea class="campo" data-ice rows="3" placeholder='[{"urls":"turn:...","username":"...","credential":"..."}]' style="width:100%;font-family:monospace;font-size:12px">${esc(Array.isArray((SV.voz.cfg || {}).ice) ? JSON.stringify(SV.voz.cfg.ice) : '')}</textarea></label>
-        <p class="vazio" style="margin:4px 0 0">${Array.isArray((SV.voz.cfg || {}).ice) && SV.voz.cfg.ice.length ? '✓ TURN configurado (' + SV.voz.cfg.ice.length + ' servidor' + (SV.voz.cfg.ice.length > 1 ? 'es' : '') + '). Quem já está na call precisa sair e entrar de novo.' : 'Sem TURN: só funciona quando a ligação direta entre os dois fecha.'}</p></div>`;
+        <p class="vazio" id="turn-status" style="margin:4px 0 0">${Array.isArray((SV.voz.cfg || {}).ice) && SV.voz.cfg.ice.length ? turnStatus() : 'Sem TURN: só funciona quando a ligação direta entre os dois fecha.'}</p></div>`;
     }
     let privHTML = '', cheiaHTML = '';
     if (gm) {
@@ -1266,6 +1266,30 @@
       ${V.semMic && V.joined ? '<p class="vazio" style="margin:0">Você está só ouvindo (sem microfone).</p>' : ''}
       ${linhas || `<p class="vazio" style="margin:0">${V.joined ? 'Ninguém mais na call.' : peers.length ? peers.length + ' na call agora.' : 'Ninguém na call agora.'}</p>`}`;
   };
+  /* o TURN aceita o usuário e a senha salvos? Testa uma vez por configuração, no navegador do mestre */
+  const TT = { chave: '', res: null, rodando: false };
+  function turnStatus() {
+    const ice = (SV.voz.cfg || {}).ice, chave = JSON.stringify(ice), n = ice.length, base = n + ' servidor' + (n > 1 ? 'es' : '');
+    if (TT.chave === chave && TT.res) return TT.res.ok ? '✓ TURN funcionando (' + base + '). Quem já está na call precisa sair e entrar de novo.' : '✗ O TURN recusou: ' + TT.res.erro + '. Quem depende dele fica em "conectando…". Pegue um usuário e senha novos no site do serviço e cole aqui.';
+    if (TT.chave !== chave && !TT.rodando && window.RTCPeerConnection) {
+      TT.rodando = true; TT.chave = chave; TT.res = null;
+      (async () => {
+        let res = { ok: false, erro: 'sem resposta do servidor' };
+        try {
+          const pc = new RTCPeerConnection({ iceServers: ice, iceTransportPolicy: 'relay' }); pc.createDataChannel('t');
+          let erro = '';
+          pc.onicecandidateerror = e => { const c = +e.errorCode; erro = c === 401 ? 'usuário ou senha inválidos (401)' : c === 701 ? 'servidor fora do ar ou bloqueado (701)' : (c ? 'erro ' + c : '') + (e.errorText ? ' ' + e.errorText : ''); };
+          pc.onicecandidate = e => { if (e.candidate && e.candidate.type === 'relay') res = { ok: true }; };
+          await pc.setLocalDescription(await pc.createOffer());
+          await new Promise(r => { const t = setTimeout(r, 9000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; });
+          pc.close(); if (!res.ok && erro) res.erro = erro;
+        } catch (e) { res = { ok: false, erro: 'lista de servidores inválida' }; }
+        TT.res = res; TT.rodando = false;
+        const el = document.getElementById('turn-status'); if (el && TT.chave === JSON.stringify((SV.voz.cfg || {}).ice)) { el.textContent = turnStatus(); el.style.color = res.ok ? '' : 'var(--red, #c44)'; }
+      })();
+    }
+    return 'Testando o TURN (' + base + ')…';
+  }
   function eventosVoz() {
     const box = $('#voz');
     box.addEventListener('click', e => {

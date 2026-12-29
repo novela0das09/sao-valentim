@@ -333,6 +333,10 @@ main { position: relative; min-height: 0; }
 /* call */
 .voz { position: fixed; z-index: 20; right: max(14px, env(safe-area-inset-right, 0px)); top: calc(max(8px, env(safe-area-inset-top, 0px)) + 60px); width: min(330px, calc(100vw - 28px)); max-height: calc(100vh - 100px); overflow: auto; padding: 14px; border: 1px solid var(--line-2); border-radius: 6px; background: rgba(19, 16, 16, .96); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 10px; }
 .voz h3 { margin: 0; font: 22px/1 var(--f-display); display: flex; align-items: center; gap: 8px; }
+.voz h3 svg { width: 22px; height: 22px; flex: none; }
+.voz .btn svg { width: 17px; height: 17px; flex: none; margin-right: 6px; vertical-align: -3px; }
+.voz .btn { display: inline-flex; align-items: center; justify-content: center; }
+.voz svg:not([width]) { max-width: 24px; max-height: 24px; }
 .voz h3 .x { margin-left: auto; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 20px; }
 .par { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .par .av.fala { box-shadow: 0 0 0 2px var(--ok), 0 0 12px var(--ok); }
@@ -883,7 +887,7 @@ main { position: relative; min-height: 0; }
 <script src="sons.js?v=15"></script>
 <script src="progressao.js?v=1"></script>
 <script src="carga.js?v=1"></script>
-<script src="app.js?v=144"></script>
+<script src="app.js?v=145"></script>
 <script src="elenco.js?v=7"></script>
 <script src="docs.js?v=10"></script>
 <script src="quadro.js?v=7"></script>
