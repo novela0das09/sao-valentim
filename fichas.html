@@ -1724,7 +1724,7 @@ const ITEM_CAT = {
   'Lanterna': { txt: 'Luz forte. Tira a penumbra de uma zona; contra criaturas que fogem da luz, faz recuar.' },
   'Isqueiro': { txt: 'Fogo pequeno: acende vela, papel ou pano. Contra algumas criaturas, o fogo é o que mais machuca.' },
   'Celular': { txt: 'Lanterna fraca, câmera, gravador e mapa. A bateria acaba: a cada cena usando, role d6; no 1, apagou. Sem sinal no vale.' },
-  'Máscara do Ponto': { masc: true, txt: 'Meia-máscara de gesso, sem boca, com um sinal riscado por dentro. Vestir: 1 ação e 2 PD, uma vez por cena; quando o mestre passa para a próxima cena, ela sai do rosto. Enquanto estiver no rosto: +5 PV máximos e +5 PD máximos (não cura: só aumenta o limite); você vê quem está tocado pelas três e percebe o ponto fraco do que examinar com calma (o mestre conta o que a máscara mostra); e pode fazer uma pergunta e escutar: a máscara não fala, quem responde são ecos e vozes que ela já ouviu, verdadeiros e pela metade. Ela cobra mais do que PD, e do outro lado também escutam.' },
+  'Máscara do Ponto': { masc: true, txt: 'Meia-máscara de gesso, fria até no sol. Não tem boca. Por dentro, alguém riscou um sinal com a unha. Quem a encosta no rosto sente cheiro de cortina velha e ouve, muito longe, uma plateia prendendo a respiração. Dizem que ela empresta o fôlego de quem já não precisa dele, e que mostra o que está marcado. Dizem também que nunca empresta de graça, e que do lado de dentro alguém escuta de volta.' },
   'Câmera fotográfica': { txt: 'Câmera digital com cartão de memória: tira quantas fotos você precisar. Rever uma foto com calma pode dar uma pista nova (o mestre decide).' },
   'Gravador de voz': { txt: 'Grava conversas e sons. Ouvir de novo dá +1 passo em Recapitular sobre aquela cena.' },
   'Rádio de pilha': { txt: 'Pega as rádios da região. Às vezes, o que não devia estar no ar.' },
@@ -3514,14 +3514,14 @@ function vestirMascara(f) {
   S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Vestiu a ' + MASC, tot: '−' + MASC_CUSTO, v: '', vt: 'PD' });
   salvar(); ponteSalvar(true); renderTudo();
   try { if (PONTE && PONTE.avisarMestre) PONTE.avisarMestre(f.nome + ' vestiu a Máscara do Ponto.'); } catch (e) {}
-  toast('A máscara está no rosto: +' + MASC_PV + ' PV e +' + MASC_PD + ' PD máximos até o fim da cena. Conte ao mestre o que você observa.');
+  toast('A máscara está no rosto. Você respira mais fundo do que devia. Conte ao mestre o que você observa.');
 }
 function tirarMascara(f, quieto) {
   if (!f.mascara || !f.mascara.ativa) return false;
   f.mascara.ativa = false; f.pv.m = Math.max(1, f.pv.m - MASC_PV); f.pd.m = Math.max(1, f.pd.m - MASC_PD);
   f.pv.v = Math.min(f.pv.v, f.pv.m); f.pd.v = Math.min(f.pd.v, f.pd.m);
   S.hist.unshift({ t: Date.now(), quem: f.nome, fid: f.id, cat: 'item', o: 'Tirou a ' + MASC, tot: '•', v: '' });
-  if (!quieto) { salvar(); ponteSalvar(true); renderTudo(); toast('Máscara fora do rosto. O limite de PV e PD voltou ao normal.'); }
+  if (!quieto) { salvar(); ponteSalvar(true); renderTudo(); toast('A máscara saiu do rosto. O fôlego emprestado vai embora junto.'); }
   return true;
 }
 /* vestida mas sem o item (deu, tirou da mochila): o efeito sai junto */
@@ -3694,7 +3694,7 @@ function addItemCat(f, k) {
 }
 function catalogoItens(f) {
   const g = UIS.catG || 'Todos', q = String(UIS.catQ || '').toLowerCase();
-  const lista = Object.entries(ITEM_CAT).filter(([k, x]) => (ehMestre() || !x.municao) && (g === 'Todos' || grupoItem(x) === g) && (!q || (k + ' ' + x.txt).toLowerCase().includes(q)));
+  const lista = Object.entries(ITEM_CAT).filter(([k, x]) => (ehMestre() || (!x.municao && !x.masc)) && (g === 'Todos' || grupoItem(x) === g) && (!q || (k + ' ' + x.txt).toLowerCase().includes(q)));
   const det = x => { const a = x.arma; if (!a) return null; return h('span', { class: 'cat-arma' }, (a.per === 'pontaria' ? 'Físico + Pontaria' : 'Físico + Luta') + ' · ', h('b', null, 'RA+' + a.bonus), a.dtipo ? ' · ' + a.dtipo : ''); };
   return h('div', { class: 'cat-it', role: 'region', 'aria-label': 'Catálogo de itens' },
     h('div', { class: 'cat-topo' }, h('b', null, 'Catálogo de itens'), h('span', null, 'Achou alguma coisa? Toque para pôr na mochila.'),
@@ -4290,7 +4290,7 @@ const CR_ETAPA = [
         h('textarea', { id: 'cr-relo-' + i, rows: 2, placeholder: 'Como se conhecem e de onde vem esse vínculo', 'aria-label': 'Origem da relação', oninput: e => { r.origem = e.target.value; } }, r.origem || '')))),
       h('div', null, h('button', { class: 'btn sm ghost', type: 'button', id: 'cr-rel-mais', onclick: () => { c.rel.push({ nome: '', pts: 0, quem: 'outro', fid: '', npc: '', tipo: '', origem: '' }); renderCriar(); setTimeout(() => $('#cr-relq-' + (c.rel.length - 1))?.focus(), 20); } }, '+ Adicionar vínculo')),
       h('div', { class: 'campo' }, 'Itens para começar (até 2)'),
-      h('div', { class: 'opcoes' }, Object.entries(ITEM_CAT).filter(([, x]) => !x.cidade).map(([k, x]) => opc(c.itens.includes(k), () => { if (c.itens.includes(k)) c.itens = c.itens.filter(y => y !== k); else if (c.itens.length < 2) c.itens.push(k); else { toast('Até 2 itens. Tire um antes.'); return; } renderCriar(); }, h('b', null, k), h('span', null, x.txt))))]; },
+      h('div', { class: 'opcoes' }, Object.entries(ITEM_CAT).filter(([, x]) => !x.cidade && !x.masc).map(([k, x]) => opc(c.itens.includes(k), () => { if (c.itens.includes(k)) c.itens = c.itens.filter(y => y !== k); else if (c.itens.length < 2) c.itens.push(k); else { toast('Até 2 itens. Tire um antes.'); return; } renderCriar(); }, h('b', null, k), h('span', null, x.txt))))]; },
   (c) => { const { p, a } = crPerFinal(c), s = crSug(c);
     const tr = [...PER.filter(([k]) => p[k] !== 'd4').map(([k, n]) => n + ' ' + p[k]), ...APT.filter(([k]) => a[k] !== 'd4').map(([k, n]) => 'Aptidão (' + n + ') ' + a[k])];
     const rels = c.rel.filter(r => r.nome.trim());
